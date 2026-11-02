@@ -1,0 +1,2 @@
+# anonymizer — Funzionalità da aggiungere
+
