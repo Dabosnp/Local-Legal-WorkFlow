@@ -16,8 +16,8 @@ Il nome del modello sta in un solo punto: la variabile `LOCAL_MODEL` in `compose
 `LOCAL_MODEL_THINK` in `compose.yml` vale `"true"` (acceso) o `"false"` (spento). Dopo una
 modifica: `docker compose up -d`.
 
-Ollama non legge questa variabile da solo: va passata a ogni richiesta. Oggi la usa il comando di
-prova; `core` dovrà leggerla e inviarla a Ollama.
+Ollama non legge questa variabile da solo: `core` la legge e la invia a ogni richiesta. Il comando
+qui sotto serve a provare Ollama senza passare da `core`.
 
 ```
 docker compose exec ollama sh -c 'ollama run --think=$LOCAL_MODEL_THINK $LOCAL_MODEL "Perché il cielo è azzurro?"'
@@ -54,8 +54,4 @@ Domanda generica in italiano, contesto 32768, modello già caricato:
 
 La qualità con il contesto verrà valutata insieme al RAG.
 
-## Da gestire quando si costruisce `core`
-
-- Leggere `LOCAL_MODEL_THINK` e inviarla a Ollama a ogni richiesta.
-- Con il ragionamento acceso, il testo arriva nella risposta chiuso da `</think>`: va tolto prima
-  di mostrarla all'utente.
+Tramite `core` il ragionamento arriva nel campo separato `reasoning`, non nel testo della risposta.
