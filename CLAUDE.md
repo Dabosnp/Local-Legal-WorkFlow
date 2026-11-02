@@ -48,6 +48,8 @@ sviluppato, non per i suoi componenti. Si costruisce quindi in modo lineare, a m
 - `TASKS.md`: ordine di costruzione e stato dei task. Aggiornalo a ogni passo.
 - `funzionalita/<servizio>.md`: cosa vogliamo dal servizio. Le funzionalità elencate qui
   diventano task in `TASKS.md` quando si arriva a quel servizio.
+- `TUNING.md`: considerazioni su prestazioni e memoria da valutare durante i test veri. Non
+  applicarle senza conferma.
 
 ## Regole fisse
 
