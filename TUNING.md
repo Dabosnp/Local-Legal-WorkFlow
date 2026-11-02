@@ -36,6 +36,20 @@ Misure del 2026-11-02, su PC di sviluppo: solo CPU, 8 core, 25,8 GB di RAM.
 - **Da capire nei test:** se la velocità è accettabile e che qualità offre la versione a 4 bit
   con il RAG.
 
+## Embedder
+
+### Frequenza e costo del controllo
+
+- **Oggi:** ogni 30 secondi rilegge tutti i file e ne calcola l'impronta (hash).
+- **Da capire nei test:** se su un archivio grande e su una cartella di rete questo pesa troppo.
+  In quel caso si possono confrontare prima data e dimensione del file, o allungare l'intervallo.
+
+### Dimensione degli estratti
+
+- **Oggi:** 1000 caratteri con 150 di sovrapposizione.
+- **Da capire nei test:** se gli estratti tagliano articoli e clausole in modo da peggiorare le
+  risposte del RAG.
+
 ## Memoria di WSL
 
 ### Cache della macchina virtuale

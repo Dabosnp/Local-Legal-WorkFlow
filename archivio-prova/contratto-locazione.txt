@@ -1,0 +1,11 @@
+DOCUMENTO DI PROVA - DATI INTERAMENTE SINTETICI
+
+Contratto di locazione ad uso abitativo tra Mario Fittizio (locatore) e Giulia Inventata (conduttrice).
+
+Art. 1 - Oggetto. Il locatore concede in locazione l'immobile sito in Via degli Esempi 1, Città di Prova.
+
+Art. 2 - Durata. La locazione ha durata di quattro anni, rinnovabile per altri quattro.
+
+Art. 3 - Canone. Il canone mensile è di 1.200 euro, da pagare entro il giorno 5 di ogni mese.
+
+Art. 4 - Recesso. La conduttrice può recedere con preavviso di sei mesi mediante lettera raccomandata.
