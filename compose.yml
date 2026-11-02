@@ -1,0 +1,19 @@
+name: local-legal-workflow
+
+services:
+  ollama:
+    image: ollama/ollama:0.40.13
+    environment:
+      LOCAL_MODEL: SparkLLM/Spark-X2.5-4B:latest
+      LOCAL_MODEL_THINK: "false" # "true" accende il ragionamento, "false" lo spegne
+      OLLAMA_CONTEXT_LENGTH: 32768
+    volumes:
+      - ollama-data:/root/.ollama
+    healthcheck:
+      test: ["CMD", "ollama", "list"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  ollama-data:

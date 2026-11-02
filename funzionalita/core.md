@@ -1,0 +1,2 @@
+# core — Funzionalità da aggiungere
+
