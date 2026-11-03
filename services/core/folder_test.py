@@ -46,11 +46,11 @@ for model in (main.LOCAL_MODEL, main.CLOUD_MODEL):
     print(f"\n===== {model}")
     for name, messages, expected, excluded in CASES:
         start = time.time()
-        response = httpx.post(
-            "http://localhost:8000/v1/chat/completions",
-            json={"model": model, "messages": messages, **({"archive_scope": "all"} if excluded == "all" else {})},
-            timeout=None,
-        )
+        body = {"model": model, "messages": messages, **({"archive_scope": "all"} if excluded == "all" else {})}
+        if model == main.CLOUD_MODEL:  # Approve the preview, as the Open WebUI filter does.
+            preview = httpx.post("http://localhost:8000/v1/cloud/preview", json=body, timeout=None)
+            body["cloud_confirmation"] = preview.json()["confirmation"]
+        response = httpx.post("http://localhost:8000/v1/chat/completions", json=body, timeout=None)
         response.raise_for_status()
         answer = response.json()["choices"][0]["message"]["content"]
         sources = answer.split("**Documenti consultati**")[-1]

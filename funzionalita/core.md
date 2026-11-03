@@ -18,7 +18,13 @@ Con il modello cloud:
 3. `core` rimette i dati originali nella risposta, anche in streaming, prima di mostrarla;
 4. i percorsi dei file non vanno mai al cloud: contengono i nomi dei fascicoli, cioè spesso dei
    clienti, e l'anonymizer non sempre li riconosce;
-5. se l'anonimizzazione fallisce, la chat mostra un errore e al cloud non parte nulla.
+5. se l'anonimizzazione fallisce, la chat mostra un errore e al cloud non parte nulla;
+6. parte solo il testo che l'utente ha visto e confermato: `POST /v1/cloud/preview` restituisce il
+   testo anonimizzato e un codice (impronta SHA-256 di quel testo); la richiesta al cloud deve
+   portare lo stesso codice in `cloud_confirmation`, altrimenti `core` la rifiuta (403). Se il
+   testo cambia dopo l'anteprima, il codice non corrisponde più e non parte nulla;
+7. i compiti automatici di Open WebUI (titoli, tag) chiesti al modello cloud li fa il modello
+   locale: non escono e non chiedono conferma.
 
 Limiti noti:
 
@@ -31,8 +37,3 @@ Limiti noti:
 Test: `docker compose exec core python smoke_test.py` (locale) e
 `docker compose exec core python cloud_test.py` (cloud).
 
-## Da aggiungere
-
-- **Anteprima prima dell'invio al cloud:** con il modello cloud, `core` mostra il testo
-  anonimizzato che sta per uscire e lo invia solo dopo la conferma dell'utente. Senza conferma
-  non parte nulla.

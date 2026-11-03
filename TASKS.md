@@ -18,6 +18,6 @@ Stato: `[ ]` da fare, `[~]` in corso, `[x]` confermato.
 - [x] 11. `embedder`: salva nell'indice il fascicolo (sottocartella di primo livello) di ogni documento
 - [x] 12. RAG in `core`: se la chat cita un fascicolo, la ricerca resta in quella cartella
 - [x] 13. `open-webui`: attiva e disattiva la ricerca sul singolo fascicolo
-- [ ] 14. Flusso cloud: anteprima del testo anonimizzato e invio solo dopo conferma
+- [x] 14. Flusso cloud: anteprima del testo anonimizzato e invio solo dopo conferma
 - [ ] 15. `open-webui`: tasto per sincronizzare subito l'archivio
 - [ ] 16. Altre funzionalità aggiuntive di Open WebUI

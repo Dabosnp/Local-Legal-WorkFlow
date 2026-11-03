@@ -9,6 +9,13 @@ Spento (normale): se la chat nomina un fascicolo, la ricerca resta in quel fasci
 ricerca va su tutto l'archivio e in fondo alla risposta compare "Ricerca in tutto l'archivio".
 In chat l'interruttore compare sotto la casella di testo o nel menu Integrazioni.
 
+### Conferma d'invio al cloud
+
+Filter sempre attivo: `services/open-webui/functions/conferma_cloud.py`. Con il modello
+`cloud-anonimizzato` chiede a `core` l'anteprima e la mostra in una finestra di conferma con il
+testo anonimizzato che uscirà. Solo se l'utente conferma, la richiesta parte con il codice di
+conferma. Annullando, o se la finestra scade, la chat mostra "Invio al cloud annullato".
+
 ### Installazione automatica delle funzioni
 
 A ogni avvio del container, `services/open-webui/install_functions.py` installa o aggiorna tutte
@@ -19,6 +26,5 @@ Verifica: `docker compose logs open-webui | grep install_functions`
 
 ## Da aggiungere
 
-- **Conferma d'invio al cloud:** anteprima del testo anonimizzato con il tasto per inviarlo.
 - **Sincronizza archivio:** tasto che avvia subito l'indicizzazione dei documenti nuovi e mostra
   quando ha finito.
