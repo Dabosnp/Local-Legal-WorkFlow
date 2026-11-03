@@ -16,6 +16,12 @@ Filter sempre attivo: `services/open-webui/functions/conferma_cloud.py`. Con il 
 testo anonimizzato che uscirà. Solo se l'utente conferma, la richiesta parte con il codice di
 conferma. Annullando, o se la finestra scade, la chat mostra "Invio al cloud annullato".
 
+### Pulsante "Sincronizza archivio"
+
+Action di Open WebUI: `services/open-webui/functions/sincronizza_archivio.py`. Il pulsante sta
+nella barra sotto i messaggi della chat. Chiama l'embedder, mostra "Sincronizzazione in corso…"
+e poi il riepilogo: nuovi o aggiornati, rimossi, file senza testo e non riusciti.
+
 ### Installazione automatica delle funzioni
 
 A ogni avvio del container, `services/open-webui/install_functions.py` installa o aggiorna tutte
@@ -26,5 +32,3 @@ Verifica: `docker compose logs open-webui | grep install_functions`
 
 ## Da aggiungere
 
-- **Sincronizza archivio:** tasto che avvia subito l'indicizzazione dei documenti nuovi e mostra
-  quando ha finito.

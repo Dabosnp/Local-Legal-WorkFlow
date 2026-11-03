@@ -1,11 +1,14 @@
 import hashlib
+import json
 import logging
 import os
+import threading
 import time
 import uuid
 from email import policy
 from email.parser import BytesParser
 from html.parser import HTMLParser
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 import docx
@@ -18,6 +21,7 @@ QDRANT_URL = os.environ["QDRANT_URL"]
 EMBEDDING_MODEL = os.environ["EMBEDDING_MODEL"]
 COLLECTION = f"{QDRANT_URL}/collections/archivio"
 SCAN_INTERVAL_SECONDS = 30
+SYNC_PORT = 8001  # POST /sync: scan now (used by the Open WebUI button)
 CHUNK_SIZE = 1000
 CHUNK_OVERLAP = 150
 EXTENSIONS = {".txt", ".pdf", ".docx", ".eml"}
@@ -179,6 +183,8 @@ def index_file(path, file_hash, chunks, replace):
 
 
 def scan(skipped):
+    """Bring the index in line with the archive and return what changed."""
+    report = {"indexed": [], "removed": [], "no_text": [], "failed": []}
     ensure_folder_index()
     indexed = indexed_files()
     seen = set()
@@ -195,22 +201,59 @@ def scan(skipped):
             if not chunks:
                 log.warning("no text found, skipped: %s", path)
                 skipped.add((path, file_hash))
+                report["no_text"].append(path)
                 continue
             index_file(path, file_hash, chunks, replace=path in indexed)
             log.info("indexed: %s (%d chunks)", path, len(chunks))
+            report["indexed"].append(path)
         except Exception as error:  # One bad file must not stop the others.
             log.error("failed: %s (%s)", path, type(error).__name__)
+            report["failed"].append(path)
     for path in indexed.keys() - seen:
         delete_file(path)
         log.info("removed: %s", path)
+        report["removed"].append(path)
+    return report
+
+
+scan_lock = threading.Lock()  # The timed scan and the button never run at the same time.
+skipped_files = set()
+
+
+def locked_scan():
+    with scan_lock:
+        return scan(skipped_files)
+
+
+class SyncHandler(BaseHTTPRequestHandler):
+    def do_POST(self):
+        if self.path != "/sync":
+            self.send_error(404)
+            return
+        log.info("sync requested")
+        try:
+            status, body = 200, locked_scan()
+        except Exception as error:  # Qdrant or the archive may be temporarily unavailable.
+            log.error("sync failed (%s)", type(error).__name__)
+            status, body = 503, {"error": "Indice o archivio non raggiungibili"}
+        data = json.dumps(body).encode()
+        self.send_response(status)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(data)))
+        self.end_headers()
+        self.wfile.write(data)
+
+    def log_message(self, *args):  # Requests are already logged above.
+        pass
 
 
 def main():
-    log.info("watching %s every %ds", ARCHIVE_DIR, SCAN_INTERVAL_SECONDS)
-    skipped = set()
+    log.info("watching %s every %ds, sync on port %d", ARCHIVE_DIR, SCAN_INTERVAL_SECONDS, SYNC_PORT)
+    server = ThreadingHTTPServer(("0.0.0.0", SYNC_PORT), SyncHandler)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
     while True:
         try:
-            scan(skipped)
+            locked_scan()
         except Exception as error:  # Qdrant or the archive may be temporarily unavailable.
             log.error("scan failed (%s)", type(error).__name__)
         time.sleep(SCAN_INTERVAL_SECONDS)
