@@ -14,7 +14,7 @@ Stato: `[ ]` da fare, `[~]` in corso, `[x]` confermato.
 - [x] 7. `anonymizer`: anonimizza un testo con Rizzo PII, da solo
 - [x] 8. `litellm`: invia un testo di prova a un provider cloud
 - [x] 9. Flusso cloud in `core`: anonimizzazione e poi invio tramite `litellm`
-- [ ] 10. `embedder`: indicizza le email `.eml` dell'archivio
+- [x] 10. `embedder`: indicizza le email `.eml` dell'archivio
 - [ ] 11. `embedder`: salva nell'indice il fascicolo (sottocartella di primo livello) di ogni documento
 - [ ] 12. RAG in `core`: se la chat cita un fascicolo, la ricerca resta in quella cartella
 - [ ] 13. `open-webui`: attiva e disattiva la ricerca sul singolo fascicolo

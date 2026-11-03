@@ -3,6 +3,9 @@ import logging
 import os
 import time
 import uuid
+from email import policy
+from email.parser import BytesParser
+from html.parser import HTMLParser
 from pathlib import Path
 
 import docx
@@ -17,12 +20,51 @@ COLLECTION = f"{QDRANT_URL}/collections/archivio"
 SCAN_INTERVAL_SECONDS = 30
 CHUNK_SIZE = 1000
 CHUNK_OVERLAP = 150
-EXTENSIONS = {".txt", ".pdf", ".docx"}
+EXTENSIONS = {".txt", ".pdf", ".docx", ".eml"}
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
 logging.getLogger("httpx").setLevel(logging.WARNING)
 log = logging.getLogger("embedder")
 client = httpx.Client(timeout=300.0)
+
+
+class HtmlText(HTMLParser):
+    """Collect the visible text of an HTML email body."""
+
+    def __init__(self):
+        super().__init__()
+        self.parts = []
+        self.hidden = 0
+
+    def handle_starttag(self, tag, attrs):
+        if tag in ("script", "style"):
+            self.hidden += 1
+        elif tag in ("br", "p", "div", "tr", "li"):
+            self.parts.append("\n")
+
+    def handle_endtag(self, tag):
+        if tag in ("script", "style") and self.hidden:
+            self.hidden -= 1
+
+    def handle_data(self, data):
+        if not self.hidden:
+            self.parts.append(data)
+
+
+def read_email(path):
+    message = BytesParser(policy=policy.default).parsebytes(path.read_bytes())
+    headers = [
+        f"{label}: {message[name]}"
+        for label, name in (("Oggetto", "subject"), ("Da", "from"), ("A", "to"), ("Cc", "cc"), ("Data", "date"))
+        if message[name]
+    ]
+    body = message.get_body(preferencelist=("plain", "html"))
+    text = body.get_content() if body else ""
+    if body and body.get_content_subtype() == "html":
+        parser = HtmlText()
+        parser.feed(text)
+        text = "".join(parser.parts)
+    return "\n".join(headers) + "\n\n" + text
 
 
 def read_pages(path):
@@ -33,6 +75,8 @@ def read_pages(path):
     if suffix == ".pdf":
         pages = PdfReader(path).pages
         return [(number, page.extract_text() or "") for number, page in enumerate(pages, 1)]
+    if suffix == ".eml":
+        return [(None, read_email(path))]
     paragraphs = docx.Document(path).paragraphs
     return [(None, "\n".join(paragraph.text for paragraph in paragraphs))]
 
