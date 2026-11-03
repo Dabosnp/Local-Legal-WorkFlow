@@ -3,7 +3,10 @@
 ## Stato attuale
 
 Ogni 30 secondi controlla la cartella dell'archivio e aggiorna l'indice in Qdrant: file nuovi,
-modificati e cancellati.
+modificati e cancellati. `POST http://embedder:8001/sync`, solo dalla rete interna di Docker,
+avvia subito lo stesso controllo e risponde a lavoro finito con l'elenco dei file indicizzati,
+rimossi, senza testo e non riusciti. Il controllo automatico e quello su richiesta non lavorano
+mai insieme.
 
 - Formati: `.txt`, `.pdf` con testo, `.docx`, email `.eml` (oggetto, mittente, destinatari,
   data e testo, anche HTML; gli allegati no). Le scansioni senza testo vengono saltate e segnalate
@@ -18,7 +21,3 @@ Prima installazione: `docker compose exec ollama sh -c 'ollama pull $EMBEDDING_M
 
 Test: `docker compose exec embedder python search.py Quanto si paga di affitto al mese`
 
-## Da aggiungere
-
-- **Sincronizzazione su richiesta:** poter avviare subito il controllo dell'archivio, senza
-  aspettare i 30 secondi, e sapere quando ha finito (serve al tasto in Open WebUI).
