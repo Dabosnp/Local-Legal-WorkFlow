@@ -45,6 +45,8 @@ services:
 
   open-webui:
     image: ghcr.io/open-webui/open-webui:v0.12.5
+    # Next to the server, install our functions (services/open-webui/functions) at every start.
+    command: ["bash", "-c", "python /opt/llw/install_functions.py & exec bash start.sh"]
     ports:
       - "127.0.0.1:3000:8080"
     environment:
@@ -54,6 +56,7 @@ services:
       ENABLE_OLLAMA_API: "false"
     volumes:
       - open-webui-data:/app/backend/data
+      - ./services/open-webui:/opt/llw:ro
     depends_on:
       core:
         condition: service_healthy

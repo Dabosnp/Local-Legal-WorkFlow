@@ -115,7 +115,7 @@ def format_chunk(chunk, with_path=True):
     return f"[File: {chunk['path']}{page}]\n{chunk['text']}"
 
 
-def format_sources(chunks, folder=None):
+def format_sources(chunks, folder=None, whole_archive=False):
     """List the consulted documents from the index data, never from the model's text."""
     lines = []
     for chunk in chunks:
@@ -123,7 +123,11 @@ def format_sources(chunks, folder=None):
         line = f"- {chunk['path']}{page}"
         if line not in lines:
             lines.append(line)
-    scope = f"Ricerca limitata al fascicolo **{folder}**.\n" if folder else ""
+    scope = ""
+    if folder:
+        scope = f"Ricerca limitata al fascicolo **{folder}**.\n"
+    elif whole_archive:
+        scope = "Ricerca in **tutto l'archivio**: filtro fascicolo disattivato.\n"
     return "\n\n---\n" + scope + "**Documenti consultati** (dal più pertinente):\n" + "\n".join(lines)
 
 
@@ -216,12 +220,16 @@ async def models():
 async def chat_completions(request: Request):
     payload = await request.json()
     cloud = payload.get("model") == CLOUD_MODEL
+    # Set by the "Tutto l'archivio" switch in Open WebUI; not forwarded to the models.
+    whole_archive = payload.pop("archive_scope", None) == "all"
 
     sources = ""
     question = last_user_text(payload["messages"])
     if question and not question.startswith(WEBUI_TASK_PREFIX):
         try:
-            folder = mentioned_folder(payload["messages"], await list_folders())
+            folder = None
+            if not whole_archive:
+                folder = mentioned_folder(payload["messages"], await list_folders())
             chunks = await retrieve(question, folder)
         except httpx.HTTPError as error:
             # Never answer without the archive while the user believes it was consulted.
@@ -230,7 +238,7 @@ async def chat_completions(request: Request):
         # Folder names are often client names: keep them out of the log.
         log.info("retrieved %d chunks%s", len(chunks), " from one case folder" if folder else "")
         if chunks:
-            sources = format_sources(chunks, folder)
+            sources = format_sources(chunks, folder, whole_archive)
             context = "\n\n".join(format_chunk(chunk, with_path=not cloud) for chunk in chunks)
             instructions = RAG_INSTRUCTIONS + (FOLDER_INSTRUCTIONS if folder else "")
             payload["messages"] = [

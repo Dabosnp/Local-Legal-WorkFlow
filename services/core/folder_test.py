@@ -29,6 +29,13 @@ CASES = [
         None,
         None,
     ),
+    (
+        # What Open WebUI sends while the "Tutto l'archivio" switch is on.
+        "fascicolo citato ma interruttore Tutto l'archivio acceso",
+        [{"role": "user", "content": "Quanto costano i lavori della perizia di Rossi?"}],
+        None,
+        "all",
+    ),
 ]
 
 chunks = asyncio.run(main.retrieve("perizia", "Rossi"))
@@ -41,7 +48,7 @@ for model in (main.LOCAL_MODEL, main.CLOUD_MODEL):
         start = time.time()
         response = httpx.post(
             "http://localhost:8000/v1/chat/completions",
-            json={"model": model, "messages": messages},
+            json={"model": model, "messages": messages, **({"archive_scope": "all"} if excluded == "all" else {})},
             timeout=None,
         )
         response.raise_for_status()
@@ -51,4 +58,6 @@ for model in (main.LOCAL_MODEL, main.CLOUD_MODEL):
             ok = expected in sources and excluded not in sources and "Ricerca limitata" in answer
         else:
             ok = "Rossi/" in sources and "Bianchi/" in sources and "Ricerca limitata" not in answer
+            if excluded == "all":
+                ok = ok and "tutto l'archivio" in answer
         print(f"\n[{'OK' if ok else 'DA CONTROLLARE'}] ({time.time() - start:.0f}s) {name}\n{answer}")
