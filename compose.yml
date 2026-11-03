@@ -83,6 +83,23 @@ services:
     # a runtime non serve internet. Healthcheck già definito nell'immagine.
     build: https://github.com/Rizzo-AI-Academy/rizzo-pii.git#v2.0.0
 
+  litellm:
+    image: ghcr.io/berriai/litellm:v1.104.8
+    command: ["--config", "/app/config.yaml", "--port", "4000"]
+    environment:
+      # Chiavi nel file .env, mai nel repository.
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      LITELLM_MASTER_KEY: ${LITELLM_MASTER_KEY:-} # chiave richiesta a chi chiama litellm
+      LITELLM_LOCAL_MODEL_COST_MAP: "True" # non scarica il listino prezzi all'avvio
+      LITELLM_TELEMETRY: "False"
+    volumes:
+      - ./services/litellm/config.yaml:/app/config.yaml:ro
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://localhost:4000/health/liveliness')"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
 volumes:
   ollama-data:
   open-webui-data:

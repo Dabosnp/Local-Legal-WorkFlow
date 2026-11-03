@@ -12,6 +12,6 @@ Stato: `[ ]` da fare, `[~]` in corso, `[x]` confermato.
 - [x] 5. RAG in `core`: le risposte usano i documenti dell'archivio
 - [x] 6. Fonti in `core`: file e pagina aggiunti dai dati dell'indice, non dal modello
 - [x] 7. `anonymizer`: anonimizza un testo con Rizzo PII, da solo
-- [ ] 8. `litellm`: invia un testo di prova a un provider cloud
+- [x] 8. `litellm`: invia un testo di prova a un provider cloud
 - [ ] 9. Flusso cloud in `core`: anonimizzazione e poi invio tramite `litellm`
 - [ ] 10. Funzionalità aggiuntive di Open WebUI
