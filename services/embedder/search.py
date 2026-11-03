@@ -17,4 +17,7 @@ if len(sys.argv) > 1:
     response.raise_for_status()
     for point in response.json()["result"]["points"]:
         payload = point["payload"]
-        print(f"{point['score']:.3f} {payload['path']} pagina={payload['page']}: {payload['text'][:80]!r}")
+        print(
+            f"{point['score']:.3f} {payload['path']} fascicolo={payload.get('folder')} "
+            f"pagina={payload['page']}: {payload['text'][:80]!r}"
+        )
