@@ -2,9 +2,27 @@
 
 ## Stato attuale
 
-Passaggio tra Open WebUI e Ollama, senza altra logica:
+Open WebUI mostra due modelli, entrambi serviti da `core`:
 
-- espone solo il modello indicato da `LOCAL_MODEL`;
-- invia a Ollama il ragionamento secondo `LOCAL_MODEL_THINK`.
+- **modello locale** (`LOCAL_MODEL`): risponde Ollama, con il ragionamento secondo
+  `LOCAL_MODEL_THINK`;
+- **`cloud-anonimizzato`**: risponde Claude tramite `litellm`.
 
-Test: `docker compose exec core python smoke_test.py`
+Per entrambi `core` aggiunge gli estratti dell'archivio (vedi `rag.md`) e le fonti in fondo.
+
+Con il modello cloud:
+
+1. tutta la conversazione, estratti compresi, viene anonimizzata con `anonymizer` in una sola
+   chiamata, così lo stesso dato ha lo stesso segnaposto in tutti i messaggi;
+2. a `litellm` va solo il testo anonimizzato;
+3. `core` rimette i dati originali nella risposta, anche in streaming, prima di mostrarla;
+4. se l'anonimizzazione fallisce, la chat mostra un errore e al cloud non parte nulla.
+
+Limiti noti:
+
+- i nomi dei file degli estratti vanno al cloud dentro il testo e vengono anonimizzati solo se
+  il modello li riconosce come dati personali (es. `contratto-rossi.pdf`);
+- delle parti non testuali dei messaggi (es. immagini) al cloud va solo il testo.
+
+Test: `docker compose exec core python smoke_test.py` (locale) e
+`docker compose exec core python cloud_test.py` (cloud).

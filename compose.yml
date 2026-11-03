@@ -25,6 +25,9 @@ services:
       <<: *model-settings
       OLLAMA_URL: http://ollama:11434
       QDRANT_URL: http://qdrant:6333
+      ANONYMIZER_URL: http://anonymizer:5005
+      LITELLM_URL: http://litellm:4000
+      LITELLM_MASTER_KEY: ${LITELLM_MASTER_KEY:-}
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://localhost:8000/health')"]
       interval: 10s
@@ -34,6 +37,10 @@ services:
       ollama:
         condition: service_healthy
       qdrant:
+        condition: service_healthy
+      anonymizer:
+        condition: service_healthy
+      litellm:
         condition: service_healthy
 
   open-webui:
