@@ -78,6 +78,11 @@ services:
       qdrant:
         condition: service_healthy
 
+  anonymizer:
+    # Rizzo PII ufficiale, costruito dal suo repository: il modello è dentro l'immagine e
+    # a runtime non serve internet. Healthcheck già definito nell'immagine.
+    build: https://github.com/Rizzo-AI-Academy/rizzo-pii.git#v2.0.0
+
 volumes:
   ollama-data:
   open-webui-data:

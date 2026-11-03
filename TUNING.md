@@ -59,6 +59,15 @@ Misure del 2026-11-02, su PC di sviluppo: solo CPU, 8 core, 25,8 GB di RAM.
   per quelli sbagliati: una soglia va scelta con cautela.
 - **Da capire nei test:** se tanti estratti non pertinenti peggiorano le risposte o i tempi.
 
+## anonymizer
+
+### Dimensione e memoria
+
+- **Oggi:** immagine da 6,83 GB (l'autore ne dichiara 2,65), circa 770 MB di RAM a riposo dopo
+  il caricamento del modello; 0,1 s per un testo di 240 caratteri.
+- **Da capire nei test:** tempi e memoria su documenti lunghi; se valga la pena alleggerire
+  l'immagine.
+
 ## Memoria di WSL
 
 ### Cache della macchina virtuale
