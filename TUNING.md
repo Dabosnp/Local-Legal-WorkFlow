@@ -50,6 +50,15 @@ Misure del 2026-11-02, su PC di sviluppo: solo CPU, 8 core, 25,8 GB di RAM.
 - **Da capire nei test:** se gli estratti tagliano articoli e clausole in modo da peggiorare le
   risposte del RAG.
 
+## RAG
+
+### Quanti estratti usare
+
+- **Oggi:** i 5 più vicini, senza soglia minima di pertinenza.
+- **Misura:** nelle prime ricerche, punteggi da 0,57 a 0,74 per gli estratti giusti, ma fino a 0,56
+  per quelli sbagliati: una soglia va scelta con cautela.
+- **Da capire nei test:** se tanti estratti non pertinenti peggiorano le risposte o i tempi.
+
 ## Memoria di WSL
 
 ### Cache della macchina virtuale
