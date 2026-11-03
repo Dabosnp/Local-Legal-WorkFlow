@@ -14,3 +14,13 @@ modificati e cancellati.
 Prima installazione: `docker compose exec ollama sh -c 'ollama pull $EMBEDDING_MODEL'`
 
 Test: `docker compose exec embedder python search.py Quanto si paga di affitto al mese`
+
+## Da aggiungere
+
+- **Email `.eml`:** indicizzare oggetto, mittente, destinatari, data e testo del messaggio (anche
+  se in HTML). Gli allegati delle email per ora no. Nel cloud vanno solo anonimizzate, come il resto.
+- **Fascicolo:** salvare nell'indice la sottocartella di primo livello di ogni documento
+  (es. `archivio/Rossi/perizia.pdf` → fascicolo `Rossi`). I file direttamente nella radice non
+  hanno fascicolo.
+- **Sincronizzazione su richiesta:** poter avviare subito il controllo dell'archivio, senza
+  aspettare i 30 secondi, e sapere quando ha finito (serve al tasto in Open WebUI).

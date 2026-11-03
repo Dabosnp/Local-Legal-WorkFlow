@@ -26,3 +26,9 @@ Limiti noti:
 
 Test: `docker compose exec core python smoke_test.py` (locale) e
 `docker compose exec core python cloud_test.py` (cloud).
+
+## Da aggiungere
+
+- **Anteprima prima dell'invio al cloud:** con il modello cloud, `core` mostra il testo
+  anonimizzato che sta per uscire e lo invia solo dopo la conferma dell'utente. Senza conferma
+  non parte nulla.

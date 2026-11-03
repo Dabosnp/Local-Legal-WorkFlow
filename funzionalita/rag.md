@@ -12,3 +12,10 @@ con l'indicazione di file e pagina.
   consultati, non provano che il modello abbia usato proprio quelli.
 
 Test: `docker compose exec core python rag_test.py`
+
+## Da aggiungere
+
+- **Ricerca nel fascicolo:** se nella chat compare il nome di un fascicolo, la ricerca si limita
+  ai documenti di quella cartella per tutta la chat. Esempio: con `Rossi/perizia.pdf` e
+  `Bianchi/perizia.pdf`, una domanda sulla perizia di Rossi non deve restituire quella di Bianchi.
+- **Ritorno all'archivio intero:** il filtro si può disattivare da Open WebUI.
