@@ -114,7 +114,7 @@ def indexed_files():
             json={
                 "limit": 1000,
                 "offset": offset,
-                "with_payload": ["path", "file_hash"],
+                "with_payload": ["path", "file_hash", "folder"],
                 "with_vector": False,
             },
         )
@@ -123,7 +123,9 @@ def indexed_files():
         response.raise_for_status()
         result = response.json()["result"]
         for point in result["points"]:
-            files[point["payload"]["path"]] = point["payload"]["file_hash"]
+            payload = point["payload"]
+            # Chunks indexed before the case folder existed get indexed again.
+            files[payload["path"]] = payload["file_hash"] if "folder" in payload else None
         offset = result["next_page_offset"]
         if offset is None:
             return files
@@ -152,6 +154,8 @@ def index_file(path, file_hash, chunks, replace):
             "vector": vector,
             "payload": {
                 "path": path,
+                # Case folder: first-level subfolder, None for files in the archive root.
+                "folder": path.split("/")[0] if "/" in path else None,
                 "file_hash": file_hash,
                 "chunk_index": index,
                 "page": chunk["page"],
