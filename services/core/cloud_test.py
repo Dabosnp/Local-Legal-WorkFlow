@@ -32,8 +32,15 @@ async def check_anonymization():
         print("[2] anonymizer irraggiungibile: OK, invio bloccato")
 
 
+def confirm(body):
+    """Do what the Open WebUI filter does when the user approves the preview."""
+    response = httpx.post("http://localhost:8000/v1/cloud/preview", json=body, timeout=None)
+    response.raise_for_status()
+    return {**body, "cloud_confirmation": response.json()["confirmation"]}
+
+
 def ask(messages, stream=False):
-    body = {"model": main.CLOUD_MODEL, "messages": messages, "stream": stream}
+    body = confirm({"model": main.CLOUD_MODEL, "messages": messages, "stream": stream})
     if not stream:
         response = httpx.post(BASE, json=body, timeout=None)
         response.raise_for_status()
@@ -50,6 +57,20 @@ def ask(messages, stream=False):
 
 
 asyncio.run(check_anonymization())
+
+body = {"model": main.CLOUD_MODEL, "messages": MESSAGES}
+preview = httpx.post("http://localhost:8000/v1/cloud/preview", json=body, timeout=None).json()
+leaked = [secret for secret in SECRETS if secret in preview["preview"]]
+print("\n[anteprima] dati in chiaro:", leaked or "nessuno")
+for name, extra in (("senza conferma", {}), ("con conferma sbagliata", {"cloud_confirmation": "x"})):
+    response = httpx.post(BASE, json={**body, **extra}, timeout=None)
+    print(f"[invio {name}]", "OK, bloccato" if response.status_code == 403 else f"ERRORE {response.status_code}")
+changed = {**body, "messages": MESSAGES + [{"role": "user", "content": "Aggiungo: Luigi Verdi"}]}
+response = httpx.post(BASE, json={**changed, "cloud_confirmation": preview["confirmation"]}, timeout=None)
+print("[testo cambiato dopo l'anteprima]", "OK, bloccato" if response.status_code == 403 else f"ERRORE {response.status_code}")
+task = {"model": main.CLOUD_MODEL, "messages": [{"role": "user", "content": "### Task:\nGenera un titolo"}]}
+response = httpx.post(BASE, json=task, timeout=None)
+print("[compito di Open WebUI col modello cloud]", "OK, gestito in locale" if response.status_code == 200 else f"ERRORE {response.status_code}")
 
 for stream in (False, True):
     start = time.time()

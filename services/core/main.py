@@ -1,3 +1,4 @@
+import hashlib
 import json
 import logging
 import os
@@ -216,51 +217,110 @@ async def models():
     }
 
 
+def error(message, status=502):
+    return JSONResponse({"error": {"message": message}}, status)
+
+
+def read_request(payload):
+    """Split our own fields off the request and tell where it must go."""
+    # Set by the "Tutto l'archivio" switch in Open WebUI; not forwarded to the models.
+    whole_archive = payload.pop("archive_scope", None) == "all"
+    # Set by the "Conferma invio al cloud" filter after the user approved the preview.
+    confirmation = payload.pop("cloud_confirmation", None)
+    question = last_user_text(payload["messages"])
+    # Open WebUI background jobs (titles, tags) stay local: no preview to confirm for them.
+    webui_task = question.startswith(WEBUI_TASK_PREFIX)
+    cloud = payload.get("model") == CLOUD_MODEL and not webui_task
+    return question, webui_task, cloud, whole_archive, confirmation
+
+
+async def add_archive(payload, question, cloud, whole_archive):
+    """Put the archive excerpts in front of the conversation and return the sources text."""
+    folder = None
+    if not whole_archive:
+        folder = mentioned_folder(payload["messages"], await list_folders())
+    chunks = await retrieve(question, folder)
+    # Folder names are often client names: keep them out of the log.
+    log.info("retrieved %d chunks%s", len(chunks), " from one case folder" if folder else "")
+    if not chunks:
+        return ""
+    context = "\n\n".join(format_chunk(chunk, with_path=not cloud) for chunk in chunks)
+    instructions = RAG_INSTRUCTIONS + (FOLDER_INSTRUCTIONS if folder else "")
+    payload["messages"] = [
+        {"role": "system", "content": f"{instructions}\n\nESTRATTI:\n{context}"},
+        *payload["messages"],
+    ]
+    return format_sources(chunks, folder, whole_archive)
+
+
+async def cloud_messages(messages):
+    """Return exactly what would go to the cloud, its restore map and its confirmation code."""
+    anonymized, mapping = await anonymize(messages)
+    outgoing = [{"role": "system", "content": CLOUD_INSTRUCTIONS}, *anonymized]
+    text = json.dumps(outgoing, ensure_ascii=False, sort_keys=True)
+    return outgoing, mapping, hashlib.sha256(text.encode()).hexdigest()
+
+
+def format_preview(messages):
+    labels = {"system": "ISTRUZIONI ED ESTRATTI", "user": "UTENTE", "assistant": "ASSISTENTE"}
+    return "\n\n".join(
+        f"--- {labels.get(message['role'], message['role'].upper())} ---\n{message['content']}"
+        for message in messages
+    )
+
+
+@app.post("/v1/cloud/preview")
+async def cloud_preview(request: Request):
+    """Show what a cloud request would send, without sending anything."""
+    payload = await request.json()
+    question, webui_task, cloud, whole_archive, _ = read_request(payload)
+    if not cloud:
+        return {"cloud": False}
+    try:
+        if question:
+            await add_archive(payload, question, cloud, whole_archive)
+        outgoing, _, confirmation = await cloud_messages(payload["messages"])
+    except httpx.HTTPError as failure:
+        log.error("retrieval failed (%s)", type(failure).__name__)
+        return error("Archivio non raggiungibile")
+    except AnonymizationError as failure:
+        log.error("anonymization failed (%s): nothing sent to the cloud", failure)
+        return error("Anonimizzazione non riuscita: nulla è stato inviato al cloud")
+    return {"cloud": True, "preview": format_preview(outgoing), "confirmation": confirmation}
+
+
 @app.post("/v1/chat/completions")
 async def chat_completions(request: Request):
     payload = await request.json()
-    cloud = payload.get("model") == CLOUD_MODEL
-    # Set by the "Tutto l'archivio" switch in Open WebUI; not forwarded to the models.
-    whole_archive = payload.pop("archive_scope", None) == "all"
+    question, webui_task, cloud, whole_archive, confirmation = read_request(payload)
 
     sources = ""
-    question = last_user_text(payload["messages"])
-    if question and not question.startswith(WEBUI_TASK_PREFIX):
+    if question and not webui_task:
         try:
-            folder = None
-            if not whole_archive:
-                folder = mentioned_folder(payload["messages"], await list_folders())
-            chunks = await retrieve(question, folder)
-        except httpx.HTTPError as error:
+            sources = await add_archive(payload, question, cloud, whole_archive)
+        except httpx.HTTPError as failure:
             # Never answer without the archive while the user believes it was consulted.
-            log.error("retrieval failed (%s)", type(error).__name__)
-            return JSONResponse({"error": {"message": "Archivio non raggiungibile"}}, 502)
-        # Folder names are often client names: keep them out of the log.
-        log.info("retrieved %d chunks%s", len(chunks), " from one case folder" if folder else "")
-        if chunks:
-            sources = format_sources(chunks, folder, whole_archive)
-            context = "\n\n".join(format_chunk(chunk, with_path=not cloud) for chunk in chunks)
-            instructions = RAG_INSTRUCTIONS + (FOLDER_INSTRUCTIONS if folder else "")
-            payload["messages"] = [
-                {"role": "system", "content": f"{instructions}\n\nESTRATTI:\n{context}"},
-                *payload["messages"],
-            ]
+            log.error("retrieval failed (%s)", type(failure).__name__)
+            return error("Archivio non raggiungibile")
 
     restorer = None
     if cloud:
         try:
-            messages, mapping = await anonymize(payload["messages"])
-        except AnonymizationError as error:
-            log.error("anonymization failed (%s): nothing sent to the cloud", error)
-            message = "Anonimizzazione non riuscita: nulla è stato inviato al cloud"
-            return JSONResponse({"error": {"message": message}}, 502)
-        log.info("anonymized %d messages, %d values replaced", len(messages), len(mapping))
+            outgoing, mapping, expected = await cloud_messages(payload["messages"])
+        except AnonymizationError as failure:
+            log.error("anonymization failed (%s): nothing sent to the cloud", failure)
+            return error("Anonimizzazione non riuscita: nulla è stato inviato al cloud")
+        if confirmation != expected:
+            # Only text the user has seen and approved may leave.
+            log.warning("cloud request without a matching confirmation: nothing sent")
+            return error(
+                "Invio al cloud non confermato: nulla è stato inviato. "
+                "Riprova e conferma l'anteprima.",
+                403,
+            )
+        log.info("anonymized %d messages, %d values replaced", len(outgoing) - 1, len(mapping))
         restorer = Restorer(mapping)
-        payload = {
-            "model": "cloud",
-            "messages": [{"role": "system", "content": CLOUD_INSTRUCTIONS}, *messages],
-            "stream": bool(payload.get("stream")),
-        }
+        payload = {"model": "cloud", "messages": outgoing, "stream": bool(payload.get("stream"))}
         url, headers = f"{LITELLM_URL}/v1/chat/completions", {"Authorization": f"Bearer {LITELLM_KEY}"}
     else:
         payload["model"] = LOCAL_MODEL
