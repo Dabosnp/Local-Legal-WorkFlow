@@ -16,12 +16,16 @@ Con il modello cloud:
    chiamata, così lo stesso dato ha lo stesso segnaposto in tutti i messaggi;
 2. a `litellm` va solo il testo anonimizzato;
 3. `core` rimette i dati originali nella risposta, anche in streaming, prima di mostrarla;
-4. se l'anonimizzazione fallisce, la chat mostra un errore e al cloud non parte nulla.
+4. i percorsi dei file non vanno mai al cloud: contengono i nomi dei fascicoli, cioè spesso dei
+   clienti, e l'anonymizer non sempre li riconosce;
+5. se l'anonimizzazione fallisce, la chat mostra un errore e al cloud non parte nulla.
 
 Limiti noti:
 
-- i nomi dei file degli estratti vanno al cloud dentro il testo e vengono anonimizzati solo se
-  il modello li riconosce come dati personali (es. `contratto-rossi.pdf`);
+- un cognome da solo e il nome completo ricevono segnaposto diversi (`Rossi` → `[FULLNAME_3]`,
+  `Luca Rossi` → `[FULLNAME_1]`): il cloud non sa che sono la stessa persona. Con il filtro
+  fascicolo attivo `core` gli dice che gli estratti riguardano la pratica nominata, ma la risposta
+  può comunque contenere osservazioni superflue sulla differenza di nome;
 - delle parti non testuali dei messaggi (es. immagini) al cloud va solo il testo.
 
 Test: `docker compose exec core python smoke_test.py` (locale) e

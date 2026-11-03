@@ -140,12 +140,22 @@ def delete_file(path):
     response.raise_for_status()
 
 
+def ensure_folder_index():
+    """Index the case folder field, so core can list the folders and filter on them."""
+    response = client.put(
+        f"{COLLECTION}/index", json={"field_name": "folder", "field_schema": "keyword"}
+    )
+    if response.status_code != 404:  # 404: no collection yet, nothing to index.
+        response.raise_for_status()
+
+
 def index_file(path, file_hash, chunks, replace):
     # Embed first: if it fails, the previous version stays searchable.
     vectors = embed([chunk["text"] for chunk in chunks])
     response = client.put(COLLECTION, json={"vectors": {"size": len(vectors[0]), "distance": "Cosine"}})
     if response.status_code != 409:
         response.raise_for_status()
+    ensure_folder_index()
     if replace:
         delete_file(path)
     points = [
@@ -169,6 +179,7 @@ def index_file(path, file_hash, chunks, replace):
 
 
 def scan(skipped):
+    ensure_folder_index()
     indexed = indexed_files()
     seen = set()
     for file in sorted(ARCHIVE_DIR.rglob("*")):
