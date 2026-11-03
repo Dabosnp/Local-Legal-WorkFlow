@@ -24,7 +24,13 @@ RAG_INSTRUCTIONS = (
     "Sei l'assistente di uno studio legale. Di seguito trovi estratti dall'archivio dello studio. "
     "Se la domanda riguarda i documenti, rispondi usando solo questi estratti. Non citare i nomi "
     "dei file: le fonti vengono aggiunte automaticamente. Se la risposta non è negli estratti, "
-    "rispondi esattamente: \"Non ho trovato questa informazione nell'archivio.\"\n\nESTRATTI:\n"
+    "rispondi esattamente: \"Non ho trovato questa informazione nell'archivio.\""
+)
+# Without it the cloud can't tell that "[FULLNAME_3]" in the question (just the surname) is
+# "[FULLNAME_1]" in the documents (full name).
+FOLDER_INSTRUCTIONS = (
+    " Tutti gli estratti provengono dal fascicolo della pratica di cui parla l'utente: "
+    "riguardano la persona o la società che l'utente nomina."
 )
 CLOUD_INSTRUCTIONS = (
     "Nel testo i dati personali sono sostituiti da segnaposto come [FULLNAME_1] o [CF_1]. "
@@ -61,28 +67,55 @@ def last_user_text(messages):
     return ""
 
 
-async def retrieve(question):
-    """Return the archive chunks closest to the question."""
+async def list_folders():
+    """Return the case folders found in the index."""
+    response = await client.post(
+        f"{QDRANT_URL}/collections/archivio/facet", json={"key": "folder", "limit": 10000}
+    )
+    if response.status_code == 404:  # Nothing has been indexed yet.
+        return []
+    response.raise_for_status()
+    return [hit["value"] for hit in response.json()["result"]["hits"]]
+
+
+def mentioned_folder(messages, folders):
+    """Return the case folder named in the most recent user message that names one."""
+    # Longest names first, so "Rossi Srl" wins over "Rossi".
+    folders = sorted(folders, key=len, reverse=True)
+    for message in reversed(messages):
+        if message.get("role") != "user":
+            continue
+        text = message_text(message).lower()
+        for folder in folders:
+            if re.search(rf"(?<!\w){re.escape(folder.lower())}(?!\w)", text):
+                return folder
+    return None
+
+
+async def retrieve(question, folder=None):
+    """Return the archive chunks closest to the question, only from the folder if given."""
     response = await client.post(
         f"{OLLAMA_URL}/api/embed", json={"model": EMBEDDING_MODEL, "input": question}
     )
     response.raise_for_status()
-    response = await client.post(
-        f"{QDRANT_URL}/collections/archivio/points/query",
-        json={"query": response.json()["embeddings"][0], "limit": RAG_TOP_K, "with_payload": True},
-    )
+    query = {"query": response.json()["embeddings"][0], "limit": RAG_TOP_K, "with_payload": True}
+    if folder:
+        query["filter"] = {"must": [{"key": "folder", "match": {"value": folder}}]}
+    response = await client.post(f"{QDRANT_URL}/collections/archivio/points/query", json=query)
     if response.status_code == 404:  # Nothing has been indexed yet.
         return []
     response.raise_for_status()
     return [point["payload"] for point in response.json()["result"]["points"]]
 
 
-def format_chunk(chunk):
+def format_chunk(chunk, with_path=True):
     page = f", pagina {chunk['page']}" if chunk["page"] else ""
+    if not with_path:  # Paths hold client names (case folders): never send them to the cloud.
+        return f"[Estratto{page}]\n{chunk['text']}"
     return f"[File: {chunk['path']}{page}]\n{chunk['text']}"
 
 
-def format_sources(chunks):
+def format_sources(chunks, folder=None):
     """List the consulted documents from the index data, never from the model's text."""
     lines = []
     for chunk in chunks:
@@ -90,7 +123,8 @@ def format_sources(chunks):
         line = f"- {chunk['path']}{page}"
         if line not in lines:
             lines.append(line)
-    return "\n\n---\n**Documenti consultati** (dal più pertinente):\n" + "\n".join(lines)
+    scope = f"Ricerca limitata al fascicolo **{folder}**.\n" if folder else ""
+    return "\n\n---\n" + scope + "**Documenti consultati** (dal più pertinente):\n" + "\n".join(lines)
 
 
 async def anonymize(messages):
@@ -187,17 +221,20 @@ async def chat_completions(request: Request):
     question = last_user_text(payload["messages"])
     if question and not question.startswith(WEBUI_TASK_PREFIX):
         try:
-            chunks = await retrieve(question)
+            folder = mentioned_folder(payload["messages"], await list_folders())
+            chunks = await retrieve(question, folder)
         except httpx.HTTPError as error:
             # Never answer without the archive while the user believes it was consulted.
             log.error("retrieval failed (%s)", type(error).__name__)
             return JSONResponse({"error": {"message": "Archivio non raggiungibile"}}, 502)
-        log.info("retrieved %d chunks", len(chunks))
+        # Folder names are often client names: keep them out of the log.
+        log.info("retrieved %d chunks%s", len(chunks), " from one case folder" if folder else "")
         if chunks:
-            sources = format_sources(chunks)
-            context = "\n\n".join(format_chunk(chunk) for chunk in chunks)
+            sources = format_sources(chunks, folder)
+            context = "\n\n".join(format_chunk(chunk, with_path=not cloud) for chunk in chunks)
+            instructions = RAG_INSTRUCTIONS + (FOLDER_INSTRUCTIONS if folder else "")
             payload["messages"] = [
-                {"role": "system", "content": RAG_INSTRUCTIONS + context},
+                {"role": "system", "content": f"{instructions}\n\nESTRATTI:\n{context}"},
                 *payload["messages"],
             ]
 
