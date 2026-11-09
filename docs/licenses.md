@@ -1,0 +1,46 @@
+# Inventario delle licenze
+
+Verificato il 2026-11-09. Fonti: PyPI JSON (`https://pypi.org/pypi/<pacchetto>/json`, campi `license_expression`, `license`, classifier), `LICENSE` su GitHub al tag, API licenze di GitHub, model card su Hugging Face. Ciò che non è stato verificato è marcato "da verificare" con l'URL da consultare. Regola: Apache 2.0, MIT, BSD o eccezione approvata dall'owner (TRD §8, WORKFLOW §7).
+
+| Componente | Tipo | Versione | Licenza | Fonte | Stato | Note |
+|---|---|---|---|---|---|---|
+| Open WebUI | immagine | v0.13.3, `sha256:46b59158e6558eeb980bc828e0f1b30238ad24d82ed84d5e5eda1dab2a082f14` | BSD a 3 clausole con clausola 4 sul branding | https://github.com/open-webui/open-webui/blob/v0.13.3/LICENSE | verificata (testo letto); la clausola 4 va valutata dall'owner | Vieta di alterare il branding "Open WebUI" salvo: fino a 50 utenti finali in 30 giorni, permesso scritto o licenza enterprise (NF-10). Lo studio sta sotto soglia: da riconfermare se gli utenti crescono. Non è una licenza BSD pura: segnalato come escalation (WORKFLOW §7) |
+| Ollama | immagine | da fissare (ultima release GitHub letta: v0.40.15) | MIT | https://github.com/ollama/ollama (API licenze GitHub) | verificata | Digest da fissare nel piano del compose |
+| LiteLLM | immagine | v1.108.3, `sha256:f14d0a035d84d1a8bc98538faf5999e456641fd4cfa191822fd4be1934c1f4f6` | MIT fuori da `enterprise/`; `enterprise/` ha una licenza propria | https://github.com/BerriAI/litellm/blob/v1.108.3/LICENSE | verificata (intestazione del file letta) | Non usare funzioni sotto `enterprise/` (licenza commerciale, `enterprise/LICENSE.md` presente nell'immagine): da non attivare |
+| rizzo-pii | modello | da fissare (revisione) | MIT per `rizzoaiacademy/rizzo-pii-0.3B` (campo `license` della model card) | https://huggingface.co/rizzoaiacademy/rizzo-pii-0.3B | da verificare | Non è certo che sia il modello previsto dal progetto (esistono altre varianti ONNX di terzi): confermare l'identità e la revisione, poi rileggere la model card |
+| bge-m3 | modello | da fissare | MIT | https://huggingface.co/BAAI/bge-m3 | verificata (metadati HF) | Servito da Ollama |
+| bge-reranker-v2-m3 | modello | da fissare | Apache-2.0 | https://huggingface.co/BAAI/bge-reranker-v2-m3 | verificata (metadati HF) | |
+| Docling | pacchetto | 2.149.0 (ultima su PyPI) | MIT | https://pypi.org/pypi/docling/json | verificata | Versione da fissare nel piano dell'ingestione |
+| Modelli di Docling | modello | da fissare | `docling-layout-heron`: Apache-2.0; `docling-models`: CDLA-Permissive-2.0 e Apache-2.0 | https://huggingface.co/docling-project | da verificare | CDLA-Permissive-2.0 non è in elenco Apache/MIT/BSD: confermare con l'owner; elenco completo dei modelli usati da definire |
+| OCRmyPDF | pacchetto | 17.14.0 (ultima su PyPI) | MPL-2.0 | https://pypi.org/pypi/ocrmypdf/json | eccezione approvata dall'owner | Usato come strumento a riga di comando/libreria non modificata |
+| Ghostscript | pacchetto di sistema | da fissare | AGPL-3.0 (`LICENSE` di ArtifexSoftware/ghostpdl: "under the AGPL") | https://github.com/ArtifexSoftware/ghostpdl/blob/master/LICENSE | eccezione approvata dall'owner | Obblighi in caso di distribuzione delle immagini agli studi: fornire il sorgente corrispondente e le modifiche; da risolvere prima di distribuire. Non risolto qui |
+| Tesseract | pacchetto di sistema | da fissare | Apache-2.0 | https://github.com/tesseract-ocr/tesseract (API licenze GitHub) | verificata | |
+| tessdata `ita` | dati | da fissare | Apache-2.0 (repo `tessdata_fast`) | https://github.com/tesseract-ocr/tessdata_fast | verificata (licenza del repository) | Licenza del singolo file `ita` non letta |
+| LanceDB | pacchetto | 0.41.0 | Apache-2.0 (classifier PyPI "Apache Software License"; repo Apache-2.0) | https://pypi.org/pypi/lancedb/json | verificata | |
+| pylance | pacchetto | 14.0.2 | Apache-2.0 (classifier PyPI) | https://pypi.org/pypi/pylance/json | verificata | |
+| pyarrow | pacchetto | 26.0.1 | Apache-2.0 | https://pypi.org/pypi/pyarrow/json | verificata | |
+| SQLite | libreria | quella di Python 3.12 | pubblico dominio | https://www.sqlite.org/copyright.html | da verificare | Non letto in questa sessione |
+| cryptography | pacchetto | 50.0.2 (fissata in `services/core`) | Apache-2.0 OR BSD-3-Clause | https://pypi.org/pypi/cryptography/json, `importlib.metadata` | verificata | ADR 003 |
+| SQLCipher | libreria | scartata | BSD-3-Clause per SQLCipher Community (API licenze GitHub di sqlcipher/sqlcipher) | https://github.com/sqlcipher/sqlcipher | verificata | Scartata (ADR 003), documentata |
+| sqlcipher3 (`sqlcipher3-binary`) | pacchetto | 0.6.0 | MIT (campo `license` PyPI) | https://pypi.org/pypi/sqlcipher3-binary/json | verificata | Scartato (ADR 003); OpenSSL incorporato: da verificare |
+| FastAPI | pacchetto | 0.162.2 (ultima su PyPI) | MIT | https://pypi.org/pypi/fastapi/json | verificata | |
+| Uvicorn | pacchetto | 0.54.0 (ultima su PyPI) | BSD-3-Clause | https://pypi.org/pypi/uvicorn/json | verificata | |
+| pydantic | pacchetto | 2.14.3 (ultima su PyPI) | MIT | https://pypi.org/pypi/pydantic/json | verificata | |
+| pydantic-settings | pacchetto | 2.16.2 (ultima su PyPI) | MIT | https://pypi.org/pypi/pydantic-settings/json | verificata | |
+| httpx | pacchetto | 0.28.1 (ultima su PyPI) | BSD-3-Clause | https://pypi.org/pypi/httpx/json | verificata | |
+| PyTorch (CPU) | pacchetto | 2.15.0 (ultima su PyPI) | Apache-2.0 AND BSD-2-Clause AND BSD-3-Clause AND BSL-1.0 AND ISC AND MIT AND Zlib | https://pypi.org/pypi/torch/json | verificata | Licenze miste, tutte permissive |
+| transformers | pacchetto | 5.22.2 (ultima su PyPI) | Apache-2.0 | https://pypi.org/pypi/transformers/json | verificata | |
+| Python | runtime | 3.12 | PSF License | https://docs.python.org/3/license.html | da verificare | Non letto in questa sessione |
+| uv | strumento | 0.13.7 (ultima su PyPI) | MIT OR Apache-2.0 | https://pypi.org/pypi/uv/json | verificata | |
+| ruff | strumento | 0.17.4 | MIT | https://pypi.org/pypi/ruff/json | verificata | |
+| mypy | strumento | 2.4.1 | MIT | https://pypi.org/pypi/mypy/json | verificata | |
+| pytest | strumento | 9.2.0 | MIT | https://pypi.org/pypi/pytest/json | verificata | |
+| busybox | immagine | 1.37, `sha256:a7dbc319b1438115a207e11930dc4bb3e643dcb3ec0bdd694bb36cd8fad289ec` | GPL-2.0 | https://busybox.net/license.html | da verificare | Solo negli spike di test, non distribuito |
+| Modello locale (`LOCAL_MODEL`) | modello | da definire | da definire | - | da verificare | Nessun modello scelto |
+| API Anthropic | servizio | `claude-sonnet-5-5` | Termini di servizio, non una licenza | https://www.anthropic.com/legal | da verificare | DPA e zero data retention: domanda aperta |
+
+## Escalation (WORKFLOW §7)
+
+- Open WebUI: licenza con clausola di branding; compatibile con l'uso previsto (meno di 50 utenti) ma non BSD pura.
+- Modelli di Docling con CDLA-Permissive-2.0: fuori dall'elenco Apache/MIT/BSD e dalle eccezioni approvate.
+- Ghostscript (AGPL-3.0) e OCRmyPDF (MPL-2.0) sono eccezioni già approvate dall'owner.
