@@ -349,7 +349,21 @@ Eseguito il 2026-11-09 su `feat/002-decisioni`.
 ### Deviazioni dal piano
 - Piano: ADR 004 sul ramo (c) "Proposta"; deciso dall'owner di accettare l'egress di `webui` (vedi sopra).
 - Modifica del PRD (NF-01, F-48 e righe di rischio) autorizzata dall'owner, in commit separati.
+- Modifiche a `run.ps1` (aggiunto `ruff format --check`) e a `tests/security/check_secrets.py` (confine a sinistra, path vietati): passo preliminare chiesto dall'orchestratore, fuori dal perimetro originale del piano.
+- Decisione dell'ADR 004: ramo (c) dell'albero sostituito dall'accettazione dell'egress di `webui` da parte dell'owner; INV-2 riformulata.
 - Nel corso delle verifiche sono stati scaricati in `%TEMP%` alcuni file sorgente di Open WebUI per la lettura; nessun dato del repository.
+
+### Giro 2 (review: CHANGES REQUESTED)
+- **B1**: TRD allineato alla nuova INV-2 (tabella servizi, costo/budget di `litellm`, diagramma con reti `edge` e `llm`); ADR 002 cita INV-2 come riformulata in ADR 004.
+- **B2**: wrapper dell'ADR 002 specificato fail-closed (`set -eu`, lettura dei due file, `[ -n ... ]` prima di `exec`, escape `$$` in compose) e test del container che non parte con secret mancante o vuoto.
+- **B3**: specifica di `test_secrets.py` completata (output renderizzato con tutti i file compose, `ANTHROPIC_API_KEY` vietato in `environment:`, nessun `env_file`, sorgente `file:`, master key solo in `litellm` e `core`, `/proc/1/environ`, confronti via hash).
+- **Rete `llm`** (decisione dell'orchestratore): quarta rete `internal: true` per core e litellm; `litellm` su `llm` + `egress`, non su `internal`; `webui` non lo raggiunge. ADR 004, TRD §1, §2, §3.1. Nessun servizio in più.
+- **field_cipher**: byte di versione nell'AAD, `TextEncodingError` senza chain per i surrogati, `blind_index` rifiuta `NUL` nel contesto; 7 nuovi test (21 totali).
+- **ADR 003**: AAD con `tabella.colonna` e chiave primaria, normalizzazione del blind index, leak di uguaglianza/frequenza, limite 2^32, licenza SQLCipher allineata.
+- **check_secrets**: `.env.*` (tranne `.env.example`) e `secrets/` annidate; test di `main()` con repo git temporaneo.
+- **ADR 004**: test_egress.ps1 distingue BLOCCATO da ERRORE e verifica che il container giri; INV-2 originale marcata.
+- **Spike**: ERRORE al posto di BLOCCATO/NO quando una sonda non gira; controllo di `run_dual` (exit 3 se incompleto); controllo di `mktemp`. Non rieseguiti, solo `bash -n`.
+- **Annotazioni**: PRD F-50 e F-22, ADR 001 (`/audit/export`), escalation in `docs/licenses.md` (busybox, PyTorch, Python, SQLite).
 
 ## Esito review
 (compilato dal reviewer)
