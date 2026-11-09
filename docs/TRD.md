@@ -34,7 +34,7 @@ flowchart LR
   C --> A
   C -->|chat + embedding| O
   C -->|solo testo approvato| L
-  L --> CLOUD[Provider LLM UE]
+  L --> CLOUD[Anthropic - ADR 002]
 ```
 
 ### 1.1 Principio guida
@@ -106,10 +106,10 @@ La logica sensibile (pseudonimizzazione, bozze, approvazione, ri-identificazione
 
 ### 2.4 `litellm`
 
-- Unico detentore delle chiavi dei provider (Docker secrets o file con permessi ristretti, mai in `compose.yml`).
+- Unico detentore delle chiavi dei provider (secret file montato solo in `litellm`, mai in `compose.yml` né in `env_file`; ADR 002).
 - Accetta richieste solo con una chiave interna posseduta dal core.
 - Telemetria e logging dei payload disattivati; budget per studio.
-- Se si usa un solo provider, valutare via ADR la chiamata diretta dal core (un servizio in meno).
+- Si resta a LiteLLM, non alla chiamata diretta dal core: vedi ADR 002. Il budget di LiteLLM richiede un database e senza non è applicato; il costo per richiesta (`x-litellm-response-cost`) è disponibile.
 
 ### 2.5 `webui` (Open WebUI)
 
@@ -268,7 +268,7 @@ sequenceDiagram
 - Variabili principali: `LOCAL_MODEL`, `USE_GPU`, `BIND_ADDRESS`, `CLOUD_PROVIDER`, `CLOUD_MODEL`, `ANON_TIMEOUT_S`, `AUDIT_DB_KEY_FILE`.
 - Variabili RAG: `ARCHIVE_PATH` (percorso Windows della cartella), `ARCHIVE_PATH_PATTERN` (es. `{cliente}/{fascicolo}/**`), `ARCHIVE_SCAN_INTERVAL_S`, `EMBED_MODEL`, `RERANK_ENABLED`, `TOP_K`, `RELEVANCE_THRESHOLD`, `INGEST_SCHEDULE` (finestra oraria per indicizzazioni pesanti).
 - Il volume `rag-index` è incluso nel backup (F-34); la cartella dell'archivio no, è dello studio.
-- Segreti come file in `secrets/` (esclusa da git), montati come Docker secrets.
+- Segreti come file in `secrets/` (esclusa da git), montati come Docker secrets (ADR 002). `run.ps1 up` legge da `.env` solo `ANTHROPIC_API_KEY` e `LITELLM_MASTER_KEY` e li scrive in `secrets/` senza BOM né newline finale; la chiave Anthropic è montata solo in `litellm`, che la esporta con un entrypoint wrapper e la legge con `os.environ/`. Mai `env_file: .env`.
 
 ## 6. Struttura del repository
 
