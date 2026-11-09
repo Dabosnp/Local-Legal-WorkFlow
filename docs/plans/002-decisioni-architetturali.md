@@ -1,6 +1,6 @@
 # 002 — Decisioni architetturali (fase 1)
 
-Stato: IN CORSO
+Stato: IN REVIEW
 Requisiti: F-11, F-12, F-13, F-20, F-22, F-47, F-48, F-50, NF-01, NF-02, NF-03, NF-10 (PRD) · Sezioni TRD: 1, 2.1, 2.4, 2.5, 2.6, 3.2, 3.3, 5, 9
 Criticità: critica (tocca rete, segreti e invarianti INV-2, INV-3, INV-8)
 Branch: `feat/002-decisioni`, creato da `main` dopo il merge di `feat/001-fondamenta`
@@ -328,7 +328,28 @@ Un commit per passo, nell'ordine indicato.
 - BitLocker o un'altra cifratura del disco host come requisito operativo per coprire `rag-index`: da decidere in `docs/operations.md`.
 
 ## Log di implementazione
-(compilato dall'implementer)
+Eseguito il 2026-11-09 su `feat/002-decisioni`.
+
+- **Preliminare (note review 001)**: confine a sinistra `(?<![A-Za-z0-9_])` sui pattern `sk-` con test (`risk-` + 30 `a` non produce match); `check_secrets` fallisce se un path tracciato è `.env` o sta sotto `secrets/` (stampa solo il path), con test; `run.ps1 test` esegue anche `ruff format --check .`.
+- **Passo 1 (ADR 002)**: spike segreti, tabella reale in ADR: A e B non espongono la chiave in `docker inspect` né in `compose config`; C sì. Scelta A. LiteLLM v1.108.3 (LTS), digest `sha256:f14d0a035d84d1a8bc98538faf5999e456641fd4cfa191822fd4be1934c1f4f6`; busybox 1.37, digest indice `sha256:a7dbc319b1438115a207e11930dc4bb3e643dcb3ec0bdd694bb36cd8fad289ec`. `CLOUD_MODEL=claude-sonnet-5-5` (confermato su docs.anthropic.com, prezzo presente nella tabella di LiteLLM). Il **budget di LiteLLM senza database non è applicato** (avviso esplicito all'avvio): nell'MVP resta il costo per richiesta (`x-litellm-response-cost`).
+- **Passo 2 (ADR 003)**: cifratura applicativa; `cryptography==50.0.2`; `field_cipher.py` con 14 test. `sqlcipher3-binary` 0.6.0: solo wheel cp312 x86_64, un solo autore, nessun tipo. `pythonpath = ["."]` aggiunto a pytest.
+- **Passo 3 (ADR 004)**: lo spike ha mostrato che `edge` normale (S2, S3) e `edge` senza masquerade (S4) raggiungono internet su Docker Desktop 4.92.0; S5 (`gateway_mode_ipv4=isolated`) non creabile senza `--internal`. Ramo (c) dell'albero (proxy, sesto servizio) proposto; **l'owner ha deciso di accettare l'egress di `webui` e restare a 5 servizi** (commit dedicato): ADR 004 Accettata, INV-2 riformulata in TRD §3.3 e `CLAUDE.md`, NF-01 del PRD annotata come rivista. Rischio residuo mitigato da configurazione e test di configurazione di `webui` (da implementare con il compose).
+- **Passo 4 (ADR 005)**: Open WebUI v0.13.3, digest `sha256:46b59158e6558eeb980bc828e0f1b30238ad24d82ed84d5e5eda1dab2a082f14`. Il carattere `#` è un innesco dei suggerimenti: filtri con sintassi provvisoria `[cliente=...] [fascicolo=...]`; comportamento runtime da verificare. Functions non installabili in modo dichiarativo (UI o API).
+- **Passo 5 (ADR 009)**: header verificati su v0.13.3 e inoltrati anche verso le connessioni OpenAI; `ENABLE_FORWARD_USER_INFO_HEADERS` default False. TRD e `CLAUDE.md` allineati; INV-8 riformulata. PRD: F-48 e righe di rischio annotate come rinviate (commit separato, decisione dell'owner).
+- **Passo 6**: `docs/licenses.md`. Da segnalare: clausola di branding di Open WebUI; modelli Docling con CDLA-Permissive-2.0; identità di rizzo-pii da confermare.
+- **Passo 7**: stato delle ADR in `CLAUDE.md` e TRD §9.
+- **Verifiche**: `run.ps1 test` e `run.ps1 test-security` con exit 0; `check_secrets.py` exit 0; nessun container né rete `llw-spike*` residui; `git log -p main..HEAD -- .env secrets/` vuoto.
+
+### Domande aperte (non bloccanti)
+- Chi può approvare le bozze (solo l'autore o chiunque): da decidere prima del piano cloud.
+- BitLocker o altra cifratura del disco host per coprire `rag-index`: da decidere in `docs/operations.md`.
+- DPA e zero data retention di Anthropic (PRD domanda 2): non verificati.
+- Budget di spesa: LiteLLM richiede un database; limite da tenere nel core o nuova ADR.
+
+### Deviazioni dal piano
+- Piano: ADR 004 sul ramo (c) "Proposta"; deciso dall'owner di accettare l'egress di `webui` (vedi sopra).
+- Modifica del PRD (NF-01, F-48 e righe di rischio) autorizzata dall'owner, in commit separati.
+- Nel corso delle verifiche sono stati scaricati in `%TEMP%` alcuni file sorgente di Open WebUI per la lettura; nessun dato del repository.
 
 ## Esito review
 (compilato dal reviewer)
