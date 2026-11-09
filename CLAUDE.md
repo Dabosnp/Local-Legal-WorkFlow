@@ -73,5 +73,5 @@ Regole operative del progetto "AI privata per lo studio legale". Il cosa è in [
 - ADR accettate: 001 (Open WebUI come UI), 002 (LiteLLM e chiave Anthropic), 003 (cifratura applicativa), 004 (egress di webui accettato, 5 servizi), 005 (anteprima e filtri; prototipo E2E rinviato alla fase cloud), 006 (RAG nel core con LanceDB), 009 (nessun permesso per fascicolo nell'MVP).
 - ADR aperte: 007, 008.
 - Licenze: [docs/licenses.md](docs/licenses.md).
-- Piano 003 (infrastruttura Compose): completato, in attesa di review.
+- Piano 003 (infrastruttura Compose, fase 2): CHIUSO (merge in main).
 - Servizi implementati: skeleton di core e anonymizer; stack Compose a 5 servizi e 4 reti.

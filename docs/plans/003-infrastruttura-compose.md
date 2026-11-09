@@ -1,6 +1,6 @@
 # 003 — Infrastruttura Compose (fase 2)
 
-Stato: IN REVIEW
+Stato: CHIUSO
 Requisiti: NF-01, NF-02, NF-07, NF-08, F-20 (solo predisposizione dei segreti) (PRD) · Sezioni TRD: 2, 2.1, 2.2, 2.3, 2.4, 2.5, 3.1, 3.2, 3.3, 3.4, 5, 6
 Criticità: critica (tocca rete, segreti, anonymizer e le invarianti INV-2, INV-3, INV-5, INV-6)
 Branch: `feat/003-infrastruttura`, da `main` (dopo il merge di `feat/002-decisioni`)
@@ -626,4 +626,8 @@ Verifiche del giro 2: `.un.ps1 test` verde; `test-security` con stack spento: 8
 
 ## Esito review
 
-(compilato dal reviewer, Opus: criticità critica)
+### Giro 1 — Reviewer (Opus), 2026-11-09 — CHANGES REQUESTED
+Nessuna violazione di invarianti né del perimetro; deviazioni 1-8 accettate. Bloccanti: (1) `hash_hits` non rilevava segreti con `=`, spazi o virgolette (falso negativo INV-3 runtime); (2) sonde runtime INV-5 non verificate. Non bloccanti: Initialize-Volumes isolato, test instabile in test_settings, test della lunghezza minima della master key, sonda dell'IP di litellm su llm, commenti inline in Get-EnvValue, coerenza di licenses.md, nota sul `loc` dei 422.
+
+### Giro 2 — Reviewer (Opus), 2026-11-09 — APPROVED
+Verifiche rieseguite senza stack: run.ps1 test verde (core 35, anonymizer 7); pytest tests/security 81 passati e 10 saltati (docker); check_secrets = 0; check_image_pins = 0; ruff e mypy su tests/security verdi. Risultati runtime dal log "Giro 2". Entrambi i bloccanti risolti; il margine di 5 s su `--since` (06660e4) non indebolisce il test. Note residue: CR letterale in questo file e nota "confermare con l'owner" nella riga Docling di licenses.md, corretti dall'orchestratore prima del merge; l'approvazione delle licenze è stata data dall'owner direttamente nella sessione (domanda esplicita, 2026-11-09); facoltativo, verificare 501 nello stderr della sonda /analyze (rinviato).
