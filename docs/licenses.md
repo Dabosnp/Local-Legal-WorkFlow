@@ -44,3 +44,7 @@ Verificato il 2026-11-09. Fonti: PyPI JSON (`https://pypi.org/pypi/<pacchetto>/j
 - Open WebUI: licenza con clausola di branding; compatibile con l'uso previsto (meno di 50 utenti) ma non BSD pura.
 - Modelli di Docling con CDLA-Permissive-2.0: fuori dall'elenco Apache/MIT/BSD e dalle eccezioni approvate.
 - Ghostscript (AGPL-3.0) e OCRmyPDF (MPL-2.0) sono eccezioni già approvate dall'owner.
+- Presa d'atto dell'owner richiesta per componenti fuori da Apache/MIT/BSD puri:
+  - busybox (GPL-2.0): solo negli spike di test, non distribuito;
+  - PyTorch: pacchetto con licenze miste che includono BSL-1.0, ISC e Zlib, tutte permissive;
+  - Python (PSF License) e SQLite (pubblico dominio): licenze standard, non lette in questa sessione.

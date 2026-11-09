@@ -82,7 +82,7 @@ Priorità: **M** = Must (MVP), **S** = Should, **C** = Could.
 | F-47 | L'utente può restringere la ricerca a un **cliente** o a un **fascicolo** | M |
 | F-48 | Separazione per utente: un praticante vede solo i fascicoli a cui è abilitato; il filtro vale anche sui risultati della ricerca, non solo nell'interfaccia — **rinviato oltre l'MVP (ADR 009)** | M |
 | F-49 | In modalità Cloud, anche i brani recuperati dall'archivio passano dalla pseudonimizzazione e compaiono nell'**anteprima** prima dell'invio | M |
-| F-50 | Il titolare vede lo stato dell'indicizzazione: documenti indicizzati, in coda, falliti (con motivo, senza contenuti) | M |
+| F-50 | Il titolare (nell'MVP: admin Open WebUI, ADR 009) vede lo stato dell'indicizzazione: documenti indicizzati, in coda, falliti (con motivo, senza contenuti) | M |
 | F-51 | I metadati cliente/fascicolo vengono ricavati dalla struttura delle cartelle (es. `Archivio\<Cliente>\<Fascicolo>\…`) | M |
 | F-52 | Filtri aggiuntivi per data e tipo di atto | C |
 
@@ -105,7 +105,7 @@ Priorità: **M** = Must (MVP), **S** = Should, **C** = Could.
 |---|---|---|
 | F-20 | Ogni invio al cloud viene registrato: data/ora, utente, provider, modello, testo inviato (pseudonimizzato), numero e tipo di entità mascherate, correzioni manuali, costo stimato | M |
 | F-21 | Il registro non contiene mai i dati reali né la tabella di corrispondenza | M |
-| F-22 | Il titolare può esportare il registro in CSV | M |
+| F-22 | Il titolare (nell'MVP: admin Open WebUI, ADR 009) può esportare il registro in CSV | M |
 | F-23 | Export in PDF leggibile | S |
 
 ### 5.4 Installazione e manutenzione

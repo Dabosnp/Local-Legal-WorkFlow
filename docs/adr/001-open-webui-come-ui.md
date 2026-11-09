@@ -24,7 +24,7 @@ Si usa Open WebUI come interfaccia, come strato di presentazione sottile e sosti
 
 - L'interfaccia è sostituibile senza toccare le regole di sicurezza, che stanno nel core.
 - I nomi esatti delle variabili di configurazione vanno verificati sulla versione fissata e coperti da test (TRD §2.5).
-- Per decisione dell'owner, gli "admin Open WebUI" sostituiscono il ruolo "titolare" per gli endpoint amministrativi (`/rag/status`, `/rag/reindex`).
+- Per decisione dell'owner, gli "admin Open WebUI" sostituiscono il ruolo "titolare" per gli endpoint amministrativi (`/rag/status`, `/rag/reindex`, `/audit/export`; ADR 009).
 
 ## Invarianti/requisiti toccati
 
