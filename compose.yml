@@ -16,6 +16,61 @@ x-pyhealth: &pyhealth
   start_period: 15s
 
 services:
+  webui:
+    <<: *hardening
+    image: ghcr.io/open-webui/open-webui:v0.13.3@sha256:46b59158e6558eeb980bc828e0f1b30238ad24d82ed84d5e5eda1dab2a082f14
+    user: "10001:10001"
+    read_only: true
+    tmpfs: [/tmp]
+    networks: [internal, edge]
+    ports:
+      - "${BIND_ADDRESS:-127.0.0.1}:3000:8080"
+    secrets: [core_internal_key]
+    # Fail-closed wrapper (ADR 009): the key towards the core exists only in the process
+    # environment; it is not in `docker inspect` nor in `compose config`.
+    entrypoint:
+      - /bin/sh
+      - -c
+      - >-
+        set -eu;
+        c="$$(cat /run/secrets/core_internal_key)";
+        [ -n "$$c" ] || exit 1;
+        export OPENAI_API_KEYS="$$c";
+        cd /app/backend;
+        exec bash start.sh
+    environment:
+      HOME: /tmp
+      WEBUI_SECRET_KEY_FILE: /app/backend/data/.webui_secret_key
+      ENABLE_PERSISTENT_CONFIG: "false"
+      ENABLE_OPENAI_API: "true"
+      OPENAI_API_BASE_URLS: http://core:8000/v1
+      ENABLE_OLLAMA_API: "false"
+      ENABLE_WEB_SEARCH: "false"
+      BYPASS_EMBEDDING_AND_RETRIEVAL: "true"
+      ENABLE_DIRECT_CONNECTIONS: "false"
+      ENABLE_COMMUNITY_SHARING: "false"
+      ENABLE_VERSION_UPDATE_CHECK: "false"
+      OFFLINE_MODE: "true"
+      ENABLE_OTEL: "false"
+      SCARF_NO_ANALYTICS: "true"
+      DO_NOT_TRACK: "true"
+      ANONYMIZED_TELEMETRY: "false"
+      ENABLE_FORWARD_USER_INFO_HEADERS: "true"
+      ENABLE_IMAGE_GENERATION: "false"
+      ENABLE_CODE_INTERPRETER: "false"
+      ENABLE_CODE_EXECUTION: "false"
+    volumes:
+      - webui-data:/app/backend/data
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8080/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 120s
+    depends_on:
+      core: {condition: service_healthy}
+    mem_limit: 2g
+
   core:
     <<: *hardening
     build: services/core
