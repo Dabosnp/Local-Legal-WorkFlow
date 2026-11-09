@@ -329,12 +329,12 @@ sequenceDiagram
 
 | ADR | Tema | Stato |
 |---|---|---|
-| 001 | Open WebUI come interfaccia (vs LibreChat) | Da formalizzare |
-| 002 | LiteLLM vs chiamata diretta dal core | Aperta |
-| 003 | Cifratura SQLite: SQLCipher vs applicativa | Aperta |
-| 004 | Esposizione `webui` e isolamento egress su Docker Desktop | Aperta |
-| 005 | Anteprima e filtri archivio: Action/Function Open WebUI vs pagina servita dal core | Aperta |
-| 006 | RAG dentro il core con LanceDB embedded ed embedding via Ollama (vs servizi separati Qdrant + ingest) | Proposta |
+| 001 | Open WebUI come interfaccia (vs LibreChat) | Accettata |
+| 002 | LiteLLM vs chiamata diretta dal core; gestione della chiave Anthropic | Accettata |
+| 003 | Cifratura SQLite: SQLCipher vs applicativa | Accettata |
+| 004 | Esposizione `webui` e isolamento egress su Docker Desktop | Accettata (egress di `webui` accettato dall'owner, 5 servizi) |
+| 005 | Anteprima e filtri archivio: Action/Function Open WebUI vs pagina servita dal core | Accettata — prototipo E2E rinviato alla fase cloud |
+| 006 | RAG dentro il core con LanceDB embedded ed embedding via Ollama (vs servizi separati Qdrant + ingest) | Accettata |
 | 007 | Soglie di qualità RAG e tolleranza di regressione | Aperta — dopo la prima misura |
 | 008 | Accesso a un archivio su NAS/cartella di rete da Docker Desktop | Aperta |
 | 009 | Nessun permesso per fascicolo nell'MVP; identità dagli header di Open WebUI; INV-8 rivista | Accettata |

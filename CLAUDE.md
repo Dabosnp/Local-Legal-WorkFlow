@@ -11,6 +11,8 @@ Regole operative del progetto "AI privata per lo studio legale". Il cosa è in [
 - Si lavora su branch `feat/NNN-…` o `fix/…`, con un commit per passo del piano.
 - Regole di escalation: vale WORKFLOW §7 (invarianti, licenze, porte/reti/segreti, test di sicurezza poco chiari, doppio `CHANGES REQUESTED`).
 - Nessun servizio si aggiunge o si accorpa senza ADR (intestazione del TRD).
+- La chiave Anthropic sta solo nel container `litellm`, tramite secret file (ADR 002). Mai `env_file: .env`.
+- Dopo ogni aggiornamento di Docker Desktop rieseguire `bash tests/security/spike_egress.sh` (ADR 004).
 - Niente `git add -A` o `git add .` alla cieca: aggiungere i file per nome e controllare `git status`.
 
 ## Convenzioni (TRD §8)
@@ -67,7 +69,8 @@ Regole operative del progetto "AI privata per lo studio legale". Il cosa è in [
 ## Stato
 
 - Piano 001 (fondamenta del repository): CHIUSO (merge in main).
-- Piano 002 (decisioni architetturali, fase 1): APPROVATO, da implementare.
-- ADR accettate: 001 (Open WebUI come UI), 006 (RAG nel core con LanceDB).
-- ADR 009 (permessi archivio, fase 1): da scrivere.
+- Piano 002 (decisioni architetturali, fase 1): completato, in attesa di review.
+- ADR accettate: 001 (Open WebUI come UI), 002 (LiteLLM e chiave Anthropic), 003 (cifratura applicativa), 004 (egress di webui accettato, 5 servizi), 005 (anteprima e filtri; prototipo E2E rinviato alla fase cloud), 006 (RAG nel core con LanceDB), 009 (nessun permesso per fascicolo nell'MVP).
+- ADR aperte: 007, 008.
+- Licenze: [docs/licenses.md](docs/licenses.md).
 - Servizi implementati: nessuno.
