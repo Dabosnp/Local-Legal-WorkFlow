@@ -19,21 +19,15 @@ flowchart LR
   B[Browser avvocato] -->|localhost:3000| W
   subgraph HOST["PC dello studio — Docker Desktop"]
     subgraph INT["rete internal (internal: true, nessun internet)"]
-      W[webui<br/>Open WebUI]
-      C[core<br/>FastAPI]
+      W[webui<br/>Open WebUI<br/>reti: internal + edge]
+      C[core<br/>FastAPI<br/>reti: internal + llm]
       A[anonymizer<br/>regole + rizzo-pii]
       O[ollama<br/>modello locale]
     end
-    subgraph LLMN["rete llm (internal: true) — solo core e litellm"]
-      C
-      L[litellm<br/>gateway]
+    subgraph LLMN["rete llm (internal: true) + egress"]
+      L[litellm<br/>gateway<br/>reti: llm + egress]
     end
-    subgraph EDG["rete edge (accesso a internet, ADR 004)"]
-      W
-    end
-    subgraph EGR["rete egress"]
-      L
-    end
+    EDG(("rete edge<br/>internet, ADR 004")) --- W
   end
   ARC[(Cartella archivio<br/>sola lettura)] -.bind mount ro.-> C
   W -->|API OpenAI-compatibile| C
@@ -117,7 +111,7 @@ La logica sensibile (pseudonimizzazione, bozze, approvazione, ri-identificazione
 - Unico detentore delle chiavi dei provider (secret file montato solo in `litellm`, mai in `compose.yml` né in `env_file`; ADR 002).
 - Accetta richieste solo con una chiave interna posseduta dal core.
 - Telemetria e logging dei payload disattivati; costo per richiesta (`x-litellm-response-cost`); il budget non è applicato senza database (ADR 002).
-- Si resta a LiteLLM, non alla chiamata diretta dal core: vedi ADR 002. Il budget di LiteLLM richiede un database e senza non è applicato; il costo per richiesta (`x-litellm-response-cost`) è disponibile.
+- Si resta a LiteLLM, non alla chiamata diretta dal core: vedi ADR 002.
 
 ### 2.5 `webui` (Open WebUI)
 
@@ -192,7 +186,7 @@ I container solo su rete `internal: true` non possono pubblicare porte. `webui` 
 | ID | Invariante | Test |
 |---|---|---|
 | INV-1 | Nessun invio al cloud senza: pseudonimizzazione riuscita → bozza → approvazione → hash coerente | `tests/security/test_fail_closed.py` |
-| INV-2 | Solo `litellm` e `webui` hanno una rete con accesso a internet; `core`, `anonymizer` e `ollama` non lo hanno (tranne il job `models-pull`). `webui` ha telemetria, aggiornamenti e download disattivati, verificati da test di configurazione (ADR 004) | `tests/security/test_egress.ps1` |
+| INV-2 | Solo `litellm` e `webui` hanno una rete con accesso a internet; `core`, `anonymizer` e `ollama` non lo hanno (tranne il job `models-pull`). `webui` ha telemetria, aggiornamenti e download disattivati, verificati da test di configurazione (ADR 004). `webui` non raggiunge `litellm` (rete `llm` dedicata a core↔litellm) | `tests/security/test_egress.ps1` |
 | INV-3 | Chiavi provider solo in `litellm` | `tests/security/test_secrets.py` |
 | INV-4 | Tabella di corrispondenza mai nei log, nel registro, nel payload verso litellm | `tests/security/test_mapping_leak.py` |
 | INV-5 | Nessun testo in chiaro nei log | `tests/security/test_logs_no_pii.py` |

@@ -1,6 +1,6 @@
 # 002 — Decisioni architetturali (fase 1)
 
-Stato: IN REVIEW
+Stato: CHIUSO
 Requisiti: F-11, F-12, F-13, F-20, F-22, F-47, F-48, F-50, NF-01, NF-02, NF-03, NF-10 (PRD) · Sezioni TRD: 1, 2.1, 2.4, 2.5, 2.6, 3.2, 3.3, 5, 9
 Criticità: critica (tocca rete, segreti e invarianti INV-2, INV-3, INV-8)
 Branch: `feat/002-decisioni`, creato da `main` dopo il merge di `feat/001-fondamenta`
@@ -286,16 +286,16 @@ Un commit per passo, nell'ordine indicato.
      - `powershell -NoProfile -ExecutionPolicy Bypass -File run.ps1 test-security; echo "exit=$?"` → `exit=0`.
 
 ## Criteri di accettazione
-- [ ] Le ADR 002, 003, 004, 005 e 009 esistono e seguono `docs/adr/_template.md`: Stato, Data, Contesto, Decisione, Alternative considerate, Conseguenze, Invarianti/requisiti toccati. Ogni fatto esterno ha una fonte oppure è marcato "da verificare".
-- [ ] ADR 002 riporta la tabella reale di `spike_secrets.sh` e sceglie un meccanismo in cui la chiave Anthropic non compare in `docker inspect` né in `compose config` ed è montata solo in `litellm`. `CLOUD_MODEL` ha un default confermato in `.env.example`.
-- [ ] ADR 003 confronta le due opzioni con dati verificati. Il prototipo passa `ruff`, `ruff format --check`, `mypy --strict` e `pytest`. `uv sync --locked` funziona e `cryptography` è fissata con `==`.
-- [ ] ADR 004 riporta i risultati reali di S-ctrl e S0–S4 (S5 se applicabile) e la mitigazione scelta. Se la mitigazione richiede un servizio in più, lo stato è "Proposta" e la cosa è segnalata all'owner.
-- [ ] Dopo ogni spike non restano container né reti `llw-spike*`.
-- [ ] ADR 005 indica tag e digest di Open WebUI e dichiara il rinvio del prototipo E2E.
-- [ ] ADR 009 riporta i nomi degli header verificati sul tag. TRD non contiene più "solo titolare" né "visibili solo al titolare". INV-8 ha il nuovo testo in TRD e `CLAUDE.md`. TRD §9 contiene la riga 009.
-- [ ] `docs/licenses.md` copre tutti i componenti elencati al passo 6.
-- [ ] `run.ps1 test` e `run.ps1 test-security` restituiscono 0. `check_secrets.py` restituisce 0. La CI è verde.
-- [ ] `git log --oneline main..feat/002-decisioni` mostra 7 commit di passo (più l'eventuale `docs: add plan 002`). `git log -p main..HEAD -- .env secrets/` non stampa nulla.
+- [x] Le ADR 002, 003, 004, 005 e 009 esistono e seguono `docs/adr/_template.md`: Stato, Data, Contesto, Decisione, Alternative considerate, Conseguenze, Invarianti/requisiti toccati. Ogni fatto esterno ha una fonte oppure è marcato "da verificare".
+- [x] ADR 002 riporta la tabella reale di `spike_secrets.sh` e sceglie un meccanismo in cui la chiave Anthropic non compare in `docker inspect` né in `compose config` ed è montata solo in `litellm`. `CLOUD_MODEL` ha un default confermato in `.env.example`.
+- [x] ADR 003 confronta le due opzioni con dati verificati. Il prototipo passa `ruff`, `ruff format --check`, `mypy --strict` e `pytest`. `uv sync --locked` funziona e `cryptography` è fissata con `==`.
+- [x] ADR 004 riporta i risultati reali di S-ctrl e S0–S4 (S5 se applicabile) e la mitigazione scelta. Se la mitigazione richiede un servizio in più, lo stato è "Proposta" e la cosa è segnalata all'owner.
+- [x] Dopo ogni spike non restano container né reti `llw-spike*`.
+- [x] ADR 005 indica tag e digest di Open WebUI e dichiara il rinvio del prototipo E2E.
+- [x] ADR 009 riporta i nomi degli header verificati sul tag. TRD non contiene più "solo titolare" né "visibili solo al titolare". INV-8 ha il nuovo testo in TRD e `CLAUDE.md`. TRD §9 contiene la riga 009.
+- [x] `docs/licenses.md` copre tutti i componenti elencati al passo 6.
+- [ ] `run.ps1 test` e `run.ps1 test-security` restituiscono 0. `check_secrets.py` restituisce 0. La CI è verde. — *aperto: nessun push (accettato dall'owner)*
+- [x] `git log --oneline main..feat/002-decisioni` mostra 7 commit di passo (più l'eventuale `docs: add plan 002`). `git log -p main..HEAD -- .env secrets/` non stampa nulla.
 
 ## Rischi e invarianti toccate
 - **INV-3:**
@@ -366,4 +366,10 @@ Eseguito il 2026-11-09 su `feat/002-decisioni`.
 - **Annotazioni**: PRD F-50 e F-22, ADR 001 (`/audit/export`), escalation in `docs/licenses.md` (busybox, PyTorch, Python, SQLite).
 
 ## Esito review
-(compilato dal reviewer)
+### Giro 1 — Reviewer (Opus), 2026-11-09 — CHANGES REQUESTED
+Bloccanti: B1 TRD/ADR 002 non allineati alla nuova INV-2 e al budget LiteLLM; B2 wrapper ADR 002 fail-open; B3 specifica INV-3 incompleta. Più non bloccanti su field_cipher, ADR 003, check_secrets, spike, annotazioni PRD/ADR, licenze. Suggerita rete dedicata core↔litellm, adottata dall'orchestratore (rete `llm`).
+
+### Giro 2 — Reviewer (Opus), 2026-11-09 — APPROVED
+Verifiche: run.ps1 test exit 0 (core 21 test, anonymizer 1); run.ps1 test-security exit 0 (19 test); check_secrets.py exit 0; nessun .env/secrets/ né valori simili a chiavi in 69a6a62..HEAD; bash -n OK sugli spike (non rieseguiti).
+Bloccanti B1, B2, B3 risolti; non bloccanti del giro 1 corretti; rete llm coerente in ADR 004, TRD §1/§2/§3.1, ADR 002.
+Note residue: N1 byte NUL in ADR 003 (verificato all'atto del merge: assente in HEAD); N2 diagramma TRD §1 e N3 riga duplicata in TRD §2.4, corretti dall'orchestratore prima del merge, insieme alla menzione esplicita "webui non raggiunge litellm" in INV-2; N4 (spike_egress e spike_secrets escono con 0 anche con celle ERRORE) rinviato al piano 003, dove test_egress.ps1 sostituisce lo spike come gate.
