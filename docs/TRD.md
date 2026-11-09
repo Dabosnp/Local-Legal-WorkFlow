@@ -75,14 +75,15 @@ La logica sensibile (pseudonimizzazione, bozze, approvazione, ri-identificazione
     - `studio-cloud-anonimizzato` → se la richiesta usa l'archivio, prima il retrieval; poi domanda **e brani recuperati** vanno all'anonymizer, si crea una **bozza** e si restituisce in chat l'anteprima con le entità evidenziate e un `draft_id`. **Non invia nulla.**
     - Filtri cliente/fascicolo passati come parametri del messaggio, interpretati dal core (sintassi proposta `[cliente=Rossi] [fascicolo=2026-014]`, perché `#` apre i suggerimenti di Open WebUI: ADR 005); una Filter Function è opzionale.
 - **Endpoint archivio**
-  - `GET /rag/status` → documenti indicizzati, in coda, falliti con codice di errore (mai contenuti). Solo titolare.
-  - `POST /rag/reindex` → reindicizzazione completa o di una sottocartella. Solo titolare.
-  - `GET /rag/source/{chunk_id}` → file, pagina ed estratto del brano citato, previa verifica dei permessi.
+  - `GET /rag/status` → documenti indicizzati, in coda, falliti con codice di errore (mai contenuti). Solo admin Open WebUI (ADR 009).
+  - `POST /rag/reindex` → reindicizzazione completa o di una sottocartella. Solo admin Open WebUI (ADR 009).
+  - `GET /rag/source/{chunk_id}` → file, pagina ed estratto del brano citato, previa verifica della chiave interna (ADR 009).
 - **Endpoint bozze**
   - `GET /drafts/{id}` → testo pseudonimizzato, entità, hash SHA-256.
   - `PATCH /drafts/{id}` → aggiunta/rimozione mascherature; ricalcola l'hash.
   - `POST /drafts/{id}/approve` → vedi flusso 4.2.
-- **Registro**: `GET /audit/export?format=csv`. Record con hash concatenato (ognuno include l'hash del precedente) per renderlo tamper-evident.
+- **Accesso e identità (ADR 009)**: il core accetta richieste solo con una chiave interna posseduta da `webui` (solo `webui` e `core`); l'identità dell'utente viene dagli header inoltrati da Open WebUI (`X-OpenWebUI-User-Id`, `-Name`, `-Email`, `-Role`, `X-OpenWebUI-Chat-Id`) e serve al registro (F-20). Gli endpoint admin (`/rag/status`, `/rag/reindex`, `/audit/export`) richiedono il ruolo `admin`.
+- **Registro**: `GET /audit/export?format=csv` (solo admin). Record con hash concatenato (ognuno include l'hash del precedente) per renderlo tamper-evident.
 - **Salute**: `GET /health` (liveness), `GET /ready` (dipendenze raggiungibili). Nessun contenuto.
 
 ### 2.2 `anonymizer`
@@ -117,7 +118,8 @@ La logica sensibile (pseudonimizzazione, bozze, approvazione, ri-identificazione
 - Disattivati: RAG interno, web search, connessioni dirette ad altri provider, telemetria, controllo aggiornamenti. **Nomi esatti delle variabili verificati sulla versione fissata e coperti da test.**
 - Action "Approva e invia" che chiama `POST /drafts/{id}/approve`; contiene solo codice di collegamento, nessuna logica di sicurezza. Anteprima come messaggio markdown del core; modifica delle mascherature e approvazione tramite Action Function (ADR 005, Open WebUI v0.13.3 con digest fissato; prototipo E2E rinviato alla fase cloud).
 - Branding non modificato (vincolo di licenza).
-- Il RAG interno di Open WebUI resta **disattivato**: il retrieval è solo nel core, dove valgono permessi e verifica delle citazioni.
+- Inoltro dell'identità: `ENABLE_FORWARD_USER_INFO_HEADERS=true` (default `False`, verificato su v0.13.3); gli header sono inviati anche verso le connessioni OpenAI (ADR 009). La chiave della connessione OpenAI verso il core è la chiave interna.
+- Il RAG interno di Open WebUI resta **disattivato**: il retrieval è solo nel core, dove valgono il pre-filtro di accesso e la verifica delle citazioni.
 
 ### 2.6 RAG (dentro `core`)
 
@@ -132,7 +134,7 @@ Il RAG è un modulo del core (`services/core/rag/`) con due parti: un **worker d
 | Parsing | Docling per PDF e DOCX (struttura, intestazioni, numero di pagina) | Versione fissata, modelli inclusi nell'immagine in build |
 | OCR | OCRmyPDF + Tesseract `ita` per PDF senza testo | Documenti con poco testo estratto marcati `low_text` nello stato |
 | Chunking | Strutturale (articoli, clausole, paragrafi, sezioni di atti), 300–800 token, overlap ridotto | Ogni chunk conserva file, pagina/e, titolo di sezione |
-| Metadati | `cliente`, `fascicolo` dalla struttura delle cartelle tramite regola configurabile (`ARCHIVE_PATH_PATTERN`), più hash file, data, tipo file | File fuori schema → `fascicolo = null`, visibili solo al titolare |
+| Metadati | `cliente`, `fascicolo` dalla struttura delle cartelle tramite regola configurabile (`ARCHIVE_PATH_PATTERN`), più hash file, data, tipo file | File fuori schema → `fascicolo = null` (nell'MVP visibile a tutti, ADR 009) |
 | Embedding | `bge-m3` via Ollama, a lotti | Coda persistente su SQLite con ripresa dopo riavvio |
 | Indice | **LanceDB embedded** nel volume `rag-index`: vettori densi + indice full-text (BM25) sugli stessi chunk | Backup = copia della cartella; nessun servizio aggiuntivo (ADR 006) |
 
@@ -140,7 +142,7 @@ Cancellazione o rinomina di un file → rimozione o aggiornamento dei relativi c
 
 #### Retrieval
 
-1. Filtro **obbligatorio** sui fascicoli consentiti all'utente (dalla tabella permessi del core), applicato come pre-filtro nella query sull'indice, mai a posteriori sui risultati mostrati.
+1. **Pre-filtro di accesso** configurato, sempre invocato e applicato nella query sull'indice, mai a posteriori sui risultati mostrati. Nell'MVP consente tutto (ADR 009); è il punto di estensione per F-48.
 2. Filtri opzionali cliente/fascicolo richiesti dall'utente.
 3. Ricerca **ibrida**: densa (bge-m3) + full-text BM25, fuse con Reciprocal Rank Fusion. Il full-text aiuta su "art. 1453 c.c.", numeri di RG, nomi.
 4. Reranking con `bge-reranker-v2-m3` su CPU sui primi 30 candidati, attivabile da `RERANK_ENABLED` (default acceso sulla fascia consigliata, da misurare sulla base).
@@ -186,7 +188,7 @@ I container solo su rete `internal: true` non possono pubblicare porte. `webui` 
 | INV-5 | Nessun testo in chiaro nei log | `tests/security/test_logs_no_pii.py` |
 | INV-6 | Immagini fissate per versione/digest, mai `latest` | check in CI |
 | INV-7 | Nessun dato reale di clienti nel repository | review + scan |
-| INV-8 | Il retrieval non restituisce mai brani di fascicoli non consentiti all'utente | `tests/security/test_rag_permissions.py` |
+| INV-8 | Il retrieval applica sempre il pre-filtro di accesso configurato nella query sull'indice, mai a posteriori; nell'MVP il filtro consente tutto (ADR 009). Gli endpoint amministrativi rispondono solo con chiave interna valida e ruolo admin Open WebUI. | `tests/security/test_rag_permissions.py` |
 | INV-9 | Nessuna citazione mostrata senza brano recuperato corrispondente | `tests/integration/test_citations.py` |
 | INV-10 | L'archivio è montato read-only e il core non vi scrive | `tests/security/test_archive_readonly.py` |
 | INV-11 | In modalità cloud nessun brano dell'archivio raggiunge litellm senza pseudonimizzazione e approvazione | `tests/security/test_fail_closed.py` |
@@ -223,7 +225,7 @@ sequenceDiagram
   U->>W: domanda (archivio-locale, filtro fascicolo opz.)
   W->>C: /v1/chat/completions
   C->>O: embedding della domanda
-  C->>C: ricerca ibrida con filtro permessi + reranking
+  C->>C: ricerca ibrida con pre-filtro di accesso + reranking
   alt nessun brano pertinente
     C-->>W: "Nell'archivio non ho trovato nulla di pertinente"
   else brani trovati
@@ -335,3 +337,4 @@ sequenceDiagram
 | 006 | RAG dentro il core con LanceDB embedded ed embedding via Ollama (vs servizi separati Qdrant + ingest) | Proposta |
 | 007 | Soglie di qualità RAG e tolleranza di regressione | Aperta — dopo la prima misura |
 | 008 | Accesso a un archivio su NAS/cartella di rete da Docker Desktop | Aperta |
+| 009 | Nessun permesso per fascicolo nell'MVP; identità dagli header di Open WebUI; INV-8 rivista | Accettata |

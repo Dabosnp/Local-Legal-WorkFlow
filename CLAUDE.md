@@ -31,7 +31,7 @@ Regole operative del progetto "AI privata per lo studio legale". Il cosa è in [
 | INV-5 | Nessun testo in chiaro nei log | `tests/security/test_logs_no_pii.py` |
 | INV-6 | Immagini fissate per versione/digest, mai `latest` | check in CI (`tests/security/check_image_pins.py`) |
 | INV-7 | Nessun dato reale di clienti nel repository | review + scan (`tests/security/check_secrets.py`) |
-| INV-8 | Il retrieval non restituisce mai brani di fascicoli non consentiti all'utente. **rivista da ADR 009 (fase 1)**: nell'MVP non c'è filtro per fascicolo o utente | `tests/security/test_rag_permissions.py` (da definire secondo ADR 009) |
+| INV-8 | Il retrieval applica sempre il pre-filtro di accesso configurato nella query sull'indice, mai a posteriori; nell'MVP il filtro consente tutto (ADR 009). Gli endpoint amministrativi rispondono solo con chiave interna valida e ruolo admin Open WebUI | `tests/security/test_rag_permissions.py` (specifica in ADR 009) |
 | INV-9 | Nessuna citazione mostrata senza brano recuperato corrispondente | `tests/integration/test_citations.py` |
 | INV-10 | L'archivio è montato read-only e il core non vi scrive | `tests/security/test_archive_readonly.py` |
 | INV-11 | In modalità cloud nessun brano dell'archivio raggiunge litellm senza pseudonimizzazione e approvazione | `tests/security/test_fail_closed.py` |
@@ -40,7 +40,7 @@ Regole operative del progetto "AI privata per lo studio legale". Il cosa è in [
 
 - Nessun permesso per fascicolo o per utente.
 - Tutti gli utenti Open WebUI vedono tutto l'archivio.
-- Gli endpoint "solo titolare" (`/rag/status`, `/rag/reindex`) diventano "solo admin Open WebUI".
+- Gli endpoint amministrativi (`/rag/status`, `/rag/reindex`, `/audit/export`) sono "solo admin Open WebUI" (ADR 009).
 - Provider cloud: Anthropic tramite LiteLLM.
 
 ## Comandi (`run.ps1`)
