@@ -73,7 +73,7 @@ La logica sensibile (pseudonimizzazione, bozze, approvazione, ri-identificazione
     - `studio-locale` → inoltra a Ollama, senza archivio.
     - `archivio-locale` → retrieval sull'archivio (vedi 2.6) + Ollama, risposta con citazioni verificate.
     - `studio-cloud-anonimizzato` → se la richiesta usa l'archivio, prima il retrieval; poi domanda **e brani recuperati** vanno all'anonymizer, si crea una **bozza** e si restituisce in chat l'anteprima con le entità evidenziate e un `draft_id`. **Non invia nulla.**
-    - Filtri cliente/fascicolo passati come parametri del messaggio (es. `#cliente:Rossi #fascicolo:2026-014`) o tramite una Function di Open WebUI `[ADR 005]`.
+    - Filtri cliente/fascicolo passati come parametri del messaggio, interpretati dal core (sintassi proposta `[cliente=Rossi] [fascicolo=2026-014]`, perché `#` apre i suggerimenti di Open WebUI: ADR 005); una Filter Function è opzionale.
 - **Endpoint archivio**
   - `GET /rag/status` → documenti indicizzati, in coda, falliti con codice di errore (mai contenuti). Solo titolare.
   - `POST /rag/reindex` → reindicizzazione completa o di una sottocartella. Solo titolare.
@@ -115,7 +115,7 @@ La logica sensibile (pseudonimizzazione, bozze, approvazione, ri-identificazione
 
 - Unica connessione: il core come backend OpenAI.
 - Disattivati: RAG interno, web search, connessioni dirette ad altri provider, telemetria, controllo aggiornamenti. **Nomi esatti delle variabili verificati sulla versione fissata e coperti da test.**
-- Action "Approva e invia" che chiama `POST /drafts/{id}/approve`; contiene solo codice di collegamento, nessuna logica di sicurezza.
+- Action "Approva e invia" che chiama `POST /drafts/{id}/approve`; contiene solo codice di collegamento, nessuna logica di sicurezza. Anteprima come messaggio markdown del core; modifica delle mascherature e approvazione tramite Action Function (ADR 005, Open WebUI v0.13.3 con digest fissato; prototipo E2E rinviato alla fase cloud).
 - Branding non modificato (vincolo di licenza).
 - Il RAG interno di Open WebUI resta **disattivato**: il retrieval è solo nel core, dove valgono permessi e verifica delle citazioni.
 
