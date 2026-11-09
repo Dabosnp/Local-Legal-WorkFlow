@@ -483,19 +483,19 @@ Convenzioni valide per tutti i passi:
 
 ## Criteri di accettazione
 
-- [ ] `.\run.ps1 test` verde su core e anonymizer.
-- [ ] `uv run --project services/core pytest tests/security` verde senza stack (statico sul config renderizzato e unit); mypy e ruff su `tests/security` verdi come in CI.
-- [ ] `check_image_pins.py` restituisce 0 (compose e Dockerfile); `check_secrets.py` restituisce 0; `secrets/` e `.env` non tracciati.
-- [ ] `test_secrets.py` statico: nessun `env_file`, nessuna `ANTHROPIC_API_KEY` in environment, sentinella assenti dal renderizzato, `anthropic_api_key` solo `file:` e solo in litellm, `litellm_master_key` solo in litellm e core.
-- [ ] `test_secrets.py` runtime: nessun hash dei segreti in `/proc/1/environ` dei container diversi da litellm né in `docker inspect`.
-- [ ] Wrapper di litellm: con un secret vuoto o mancante il container esce con codice diverso da 0; con entrambi presenti parte (test a tre casi).
-- [ ] `test_networks.py` e `test_egress.ps1`: webui non è su `llm` e non raggiunge `litellm:4000`; litellm non è su `internal`; `internal` e `llm` sono `internal: true`.
-- [ ] `test_egress.ps1`: core, anonymizer, ollama BLOCCATO; litellm RAGGIUNTO; porta di webui solo su `BIND_ADDRESS:3000`; nessun ERRORE; un container fermo produce ERRORE ed exit 2.
-- [ ] `Measure-Command { .\run.ps1 up }` < 180 s con immagini in cache; 5 servizi healthy; `/ready` del core `ready`, e `not_ready` (503) dopo `docker compose stop litellm`.
-- [ ] `models-pull` scarica i due modelli e lascia ollama fuori da `llw_egress`; dopo un'interruzione, il successivo `up` lo scollega.
-- [ ] `test_webui_config.py` e `test_logs_no_pii.py`, statici e runtime, verdi; `/analyze` risponde 501 con `stub: true`.
-- [ ] Tutti i container girano con uid diverso da 0, oppure la deroga è approvata dall'owner.
-- [ ] `docs/licenses.md`, `docs/operations.md` e lo Stato di `CLAUDE.md` aggiornati.
+- [x] `.\run.ps1 test` verde su core e anonymizer.
+- [x] `uv run --project services/core pytest tests/security` verde senza stack (statico sul config renderizzato e unit); mypy e ruff su `tests/security` verdi come in CI.
+- [x] `check_image_pins.py` restituisce 0 (compose e Dockerfile); `check_secrets.py` restituisce 0; `secrets/` e `.env` non tracciati.
+- [x] `test_secrets.py` statico: nessun `env_file`, nessuna `ANTHROPIC_API_KEY` in environment, sentinella assenti dal renderizzato, `anthropic_api_key` solo `file:` e solo in litellm, `litellm_master_key` solo in litellm e core.
+- [x] `test_secrets.py` runtime: nessun hash dei segreti in `/proc/1/environ` dei container diversi da litellm né in `docker inspect`.
+- [x] Wrapper di litellm: con un secret vuoto o mancante il container esce con codice diverso da 0; con entrambi presenti parte (test a tre casi).
+- [x] `test_networks.py` e `test_egress.ps1`: webui non è su `llm` e non raggiunge `litellm:4000`; litellm non è su `internal`; `internal` e `llm` sono `internal: true`.
+- [x] `test_egress.ps1`: core, anonymizer, ollama BLOCCATO; litellm RAGGIUNTO; porta di webui solo su `BIND_ADDRESS:3000`; nessun ERRORE; un container fermo produce ERRORE ed exit 2.
+- [x] `Measure-Command { .\run.ps1 up }` < 180 s con immagini in cache; 5 servizi healthy; `/ready` del core `ready`, e `not_ready` (503) dopo `docker compose stop litellm`.
+- [x] `models-pull` scarica i due modelli e lascia ollama fuori da `llw_egress`; dopo un'interruzione, il successivo `up` lo scollega.
+- [x] `test_webui_config.py` e `test_logs_no_pii.py`, statici e runtime, verdi; `/analyze` risponde 501 con `stub: true`.
+- [x] Tutti i container girano con uid diverso da 0, oppure la deroga è approvata dall'owner.
+- [x] `docs/licenses.md`, `docs/operations.md` e lo Stato di `CLAUDE.md` aggiornati.
 
 ## Rischi e invarianti toccate
 
@@ -611,6 +611,18 @@ Dipendenze Python fissate (licenze verificate su PyPI il 2026-11-09): fastapi 0.
 - Warning di Starlette: `TestClient` con `httpx` è deprecato (consiglia `httpx2`); da affrontare in un piano successivo.
 - La licenza di Python (PSF) resta "da verificare" e busybox è accettato dall'owner in `docs/licenses.md`. Il modello locale `qwen3:1.7b` è un default provvisorio.
 - R8: il secret file `core_internal_key` risulta leggibile dal webui non-root su Docker Desktop (il wrapper non esce e `/health` risponde 200); i permessi non sono stati ispezionati stampando valori.
+
+### Giro 2 (review: CHANGES REQUESTED)
+
+Commit di correzione:
+- 348a366 `hash_hits` confronta anche la stringa intera e il valore dopo il primo `=` (falso negativo INV-3 con segreti che contengono `=`, spazi o virgolette); nel test di environ è applicato a ogni entry separata da NUL; nuovo `test_hash_hits.py` con sentinella contenente `=` e spazi. Nel test del core `token_hex(2)` sostituito con 30 caratteri.
+- 7414da0 il test runtime INV-5 ora richiede `analyze_rejected` nei log dell'anonymizer e un evento `request` in quelli del core, e controlla l'exit code della sonda `/health`; altrimenti `pytest.fail("sonda non eseguita")`. La sonda `/analyze` esce comunque con codice diverso da 0 (501): è provata solo dall'evento nei log.
+- 918a213 `Initialize-Volumes` con `--network none` e `chown -R -h`; `Get-EnvValue` toglie i commenti inline ` #...` (valori senza virgolette) e gestisce la virgoletta di chiusura, come compose; test per master key corta (< 32), commenti inline e `#` senza spazio; test statico su `Initialize-Volumes`.
+- 68fbb4a `test_egress.ps1` sonda anche l'IP di litellm su `llw_llm` da webui, anonymizer e ollama (BLOCCATO atteso), con controllo positivo da core; riga busybox coerente in `docs/licenses.md`; nota R19 (`loc` nei 422) tra i rischi.
+- 06660e4 il test runtime INV-5 falliva in circa 1 esecuzione su 4 con la nuova verifica (`docker logs --since` troncato al secondo e clock host/VM diversi di frazioni di secondo): margine di 5 s su `since` (il marker è unico). Dopo la correzione 8 esecuzioni su 8 verdi.
+- 55dda3e `docs/licenses.md`: PSF, SQLite, PyTorch, busybox, modelli Docling e Open WebUI marcati "eccezione approvata dall'owner, 2026-11-09" (approvazione comunicata dal coordinatore); sezione Escalation svuotata.
+
+Verifiche del giro 2: `.un.ps1 test` verde; `test-security` con stack spento: 81 passati e 10 saltati; dopo `.un.ps1 up` (48 s, 5 healthy): 10 test runtime passati e `test_egress.ps1` conforme, inclusa la colonna "IP su llm" BLOCCATO per webui, anonymizer e ollama; ruff, format e mypy su `tests/security` verdi. Stack spento con `run.ps1 down` (senza `-v`).
 
 ## Esito review
 
