@@ -68,11 +68,14 @@ def load_raw(path: Path) -> Any:
 
 
 def hash_hits(text: str, hashes: set[str]) -> bool:
-    """True if any token of `text` (split on NUL, `=`, whitespace, quotes) hashes to `hashes`."""
-    for token in re.split(r"[\0=\s\"']+", text):
-        if token and sha256_hex(token) in hashes:
-            return True
-    return False
+    """True if `text`, its value after the first `=`, or any token hashes to `hashes`.
+
+    Tokens are split on NUL, `=`, whitespace and quotes. The whole string and the part after
+    the first `=` are hashed too, so secrets that contain those characters are still found.
+    """
+    candidates = {text, text.partition("=")[2]}
+    candidates.update(re.split(r"[\0=\s\"']+", text))
+    return any(c and sha256_hex(c) in hashes for c in candidates)
 
 
 def walk_strings(node: Any) -> Iterator[str]:

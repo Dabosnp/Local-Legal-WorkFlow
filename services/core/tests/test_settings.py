@@ -51,7 +51,7 @@ def test_load_settings_exits_without_leaking(
 ) -> None:
     from llw_core import settings as mod
 
-    value = secrets.token_hex(2)
+    value = secrets.token_hex(15)  # 30 chars: below the minimum of 32
     (secrets_dir / "core_internal_key").write_text(value, encoding="utf-8")
     monkeypatch.setitem(Settings.model_config, "secrets_dir", str(secrets_dir))
     monkeypatch.setenv("AUDIT_DB_KEY_FILE", str(secrets_dir / "audit_db_key"))

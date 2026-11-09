@@ -120,7 +120,7 @@ def test_runtime_proc_environ_clean_outside_litellm() -> None:
             name, _, value = entry.partition("=")
             if name in FORBIDDEN_ENV:
                 pytest.fail(f"variabile vietata in {svc}: environ")
-            if hash_hits(value, hashes) or hash_hits(entry, hashes):
+            if hash_hits(entry, hashes) or hash_hits(value, hashes):
                 pytest.fail(f"segreto trovato in {svc}: environ")
 
 
