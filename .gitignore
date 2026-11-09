@@ -10,3 +10,7 @@ __pycache__/
 # Indice RAG, database e archivio non stanno mai nel repository (INV-7).
 data/
 volumes/
+
+# Cartella archivio di default (vuota): solo il segnaposto e tracciato.
+archive-default/*
+!archive-default/.gitkeep
