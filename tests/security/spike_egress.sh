@@ -134,4 +134,13 @@ if [ "$FAILED" -ne 0 ]; then
   echo "misura incompleta: almeno un container non e stato creato" >&2
   exit 3
 fi
+# Any ERRORE cell means the measurement is not valid: exit non-zero (never report it as a pass).
+for cell in "${TCP[@]}" "${DNS[@]}" "${HTTP[@]}" "${HOSTPORT[@]}"; do
+  case "$cell" in
+    ERRORE*)
+      echo "misura non valida: almeno una cella e ERRORE" >&2
+      exit 4
+      ;;
+  esac
+done
 exit 0

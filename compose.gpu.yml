@@ -1,0 +1,10 @@
+# Override per la GPU NVIDIA (USE_GPU=1 in .env). Si aggiunge a compose.yml.
+services:
+  ollama:
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]

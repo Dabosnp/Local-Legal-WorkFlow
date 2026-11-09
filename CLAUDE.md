@@ -49,13 +49,13 @@ Regole operative del progetto "AI privata per lo studio legale". Il cosa è in [
 
 | Comando | Stato |
 |---|---|
-| `.\run.ps1 up` / `down` / `logs` | Implementati (`docker compose`); richiedono `compose.yml`, non ancora presente |
+| `.\run.ps1 up` / `down` / `logs` | Implementati (`up`: segreti, build, init dei volumi, `--wait`; `down` senza `-v`) |
 | `.\run.ps1 test` | Implementato (ruff, mypy, pytest sui servizi) |
-| `.\run.ps1 test-security` | Implementato (esegue `tests/security` se contiene test) |
+| `.\run.ps1 test-security` | Implementato (statici e unit sempre; runtime e `test_egress.ps1` se lo stack è attivo) |
+| `.\run.ps1 models-pull` | Implementato (scarica `LOCAL_MODEL` ed `EMBED_MODEL`; egress temporaneo per ollama) |
 | `.\run.ps1 eval-anon` | stub |
 | `.\run.ps1 eval-rag` | stub |
 | `.\run.ps1 reindex` | stub |
-| `.\run.ps1 models-pull` | stub |
 | `.\run.ps1 backup` | stub |
 
 ## Mappa dei documenti
@@ -73,4 +73,5 @@ Regole operative del progetto "AI privata per lo studio legale". Il cosa è in [
 - ADR accettate: 001 (Open WebUI come UI), 002 (LiteLLM e chiave Anthropic), 003 (cifratura applicativa), 004 (egress di webui accettato, 5 servizi), 005 (anteprima e filtri; prototipo E2E rinviato alla fase cloud), 006 (RAG nel core con LanceDB), 009 (nessun permesso per fascicolo nell'MVP).
 - ADR aperte: 007, 008.
 - Licenze: [docs/licenses.md](docs/licenses.md).
-- Servizi implementati: nessuno.
+- Piano 003 (infrastruttura Compose, fase 2): CHIUSO (merge in main).
+- Servizi implementati: skeleton di core e anonymizer; stack Compose a 5 servizi e 4 reti.

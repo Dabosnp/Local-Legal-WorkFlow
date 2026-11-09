@@ -1,8 +1,14 @@
-﻿# Punto di ingresso unico per i comandi del progetto (PowerShell 5.1).
+# Punto di ingresso unico per i comandi del progetto (PowerShell 5.1).
+# File ASCII puro: PowerShell 5.1 legge come ANSI i file senza BOM.
 param([Parameter(Position=0)][string]$Command)
 
 $ErrorActionPreference = 'Stop'
 $Root = $PSScriptRoot
+. (Join-Path $Root 'scripts\secrets.ps1')
+
+# Busybox (strumento di test e di inizializzazione dei volumi, mai incluso nelle immagini).
+$Busybox = 'busybox:1.37@sha256:a7dbc319b1438115a207e11930dc4bb3e643dcb3ec0bdd694bb36cd8fad289ec'
+$Project = 'llw'
 
 function Show-Usage {
     Write-Host 'Uso: .\run.ps1 <comando>'
@@ -10,30 +16,148 @@ function Show-Usage {
     Write-Host 'Comandi:'
     Write-Host '  up | down | logs   Gestione dei servizi (docker compose)'
     Write-Host '  test               Lint, tipi e test dei servizi'
-    Write-Host '  test-security      Test di sicurezza (tests/security)'
+    Write-Host '  test-security      Test di sicurezza (statici sempre, runtime se lo stack e attivo)'
+    Write-Host '  models-pull        Scarica i modelli (LOCAL_MODEL, EMBED_MODEL) in Ollama'
     Write-Host '  eval-anon          Valutazione anonymizer (non ancora implementato)'
     Write-Host '  eval-rag           Valutazione RAG (non ancora implementato)'
     Write-Host '  reindex            Reindicizzazione archivio (non ancora implementato)'
-    Write-Host '  models-pull        Download dei modelli (non ancora implementato)'
     Write-Host '  backup             Backup (non ancora implementato)'
 }
 
 function Get-ComposeArgs {
     $composeFile = Join-Path $Root 'compose.yml'
     if (-not (Test-Path $composeFile)) {
-        Write-Host 'File compose.yml non trovato: nessun servizio è ancora definito.'
+        Write-Host 'File compose.yml non trovato.'
         exit 1
     }
     $composeArgs = @('compose', '-f', $composeFile)
     $envFile = Join-Path $Root '.env'
     if (Test-Path $envFile) {
-        # Si legge soltanto USE_GPU; il resto di .env non viene letto né stampato.
+        # Si legge soltanto USE_GPU; il resto di .env non viene letto ne stampato.
         $line = Select-String -Path $envFile -Pattern '^\s*USE_GPU\s*=\s*1\s*$' -Quiet
         if ($line) {
             $composeArgs += @('-f', (Join-Path $Root 'compose.gpu.yml'))
         }
     }
     return $composeArgs
+}
+
+function Invoke-Docker {
+    # Esegue docker senza che lo stderr nativo diventi un errore terminante (PowerShell 5.1).
+    param([string[]]$DockerArgs)
+    $prev = $ErrorActionPreference
+    $ErrorActionPreference = 'Continue'
+    try {
+        & docker @DockerArgs | Out-Host
+        return $LASTEXITCODE
+    }
+    finally {
+        $ErrorActionPreference = $prev
+    }
+}
+
+function Get-DockerOutput {
+    # Come Invoke-Docker, ma restituisce lo stdout (righe) e scarta lo stderr.
+    param([string[]]$DockerArgs)
+    $prev = $ErrorActionPreference
+    $ErrorActionPreference = 'Continue'
+    try {
+        $out = & docker @DockerArgs 2>$null
+        if ($LASTEXITCODE -ne 0) { return @() }
+        return @($out)
+    }
+    finally {
+        $ErrorActionPreference = $prev
+    }
+}
+
+function Initialize-Volumes {
+    # I volumi named nascono root: i servizi girano come uid 10001 e devono poterli scrivere.
+    # Idempotente. Evita un servizio di init, che sarebbe un sesto servizio.
+    foreach ($vol in @('webui-data', 'ollama-models')) {
+        $rc = Invoke-Docker @('run', '--rm', '--network', 'none', '-v', ("{0}_{1}:/v" -f $Project, $vol), $Busybox, 'chown', '-R', '-h', '10001:10001', '/v')
+        if ($rc -ne 0) {
+            Write-Host ("Inizializzazione del volume {0} non riuscita." -f $vol)
+            exit 1
+        }
+    }
+}
+
+function Disconnect-OllamaEgress {
+    # Residuo di un models-pull interrotto: ollama non deve restare sulla rete egress.
+    $a = Get-ComposeArgs
+    $id = (Get-DockerOutput ($a + @('ps', '-aq', 'ollama')) | Select-Object -First 1)
+    if (-not $id) { return }
+    $nets = (Get-DockerOutput @('inspect', '-f', '{{json .NetworkSettings.Networks}}', $id)) -join ''
+    if ($nets -match ('"{0}_egress"' -f $Project)) {
+        Write-Host 'ollama risulta collegato a egress (models-pull interrotto): lo scollego.'
+        $rc = Invoke-Docker @('network', 'disconnect', ('{0}_egress' -f $Project), $id)
+        if ($rc -ne 0) {
+            Write-Host 'Scollegamento di ollama da egress non riuscito.'
+            exit 1
+        }
+    }
+}
+
+function Invoke-Up {
+    $a = Get-ComposeArgs
+    Sync-Secrets -EnvFile (Join-Path $Root '.env') -SecretsDir (Join-Path $Root 'secrets')
+    $rc = Invoke-Docker ($a + @('build'))
+    if ($rc -ne 0) { exit $rc }
+    $rc = Invoke-Docker ($a + @('up', '--no-start'))
+    if ($rc -ne 0) { exit $rc }
+    Initialize-Volumes
+    Disconnect-OllamaEgress
+    $rc = Invoke-Docker ($a + @('up', '-d', '--wait', '--wait-timeout', '180'))
+    exit $rc
+}
+
+function Invoke-ModelsPull {
+    $a = Get-ComposeArgs
+    $envFile = Join-Path $Root '.env'
+    $local = 'qwen3:1.7b'
+    $embed = 'bge-m3'
+    if (Test-Path $envFile) {
+        # Si leggono soltanto le righe LOCAL_MODEL ed EMBED_MODEL.
+        $v = Get-EnvValue -EnvFile $envFile -Name 'LOCAL_MODEL'
+        if ($v) { $local = $v }
+        $v = Get-EnvValue -EnvFile $envFile -Name 'EMBED_MODEL'
+        if ($v) { $embed = $v }
+    }
+    $id = (Get-DockerOutput ($a + @('ps', '-q', 'ollama')) | Select-Object -First 1)
+    if (-not $id) {
+        Write-Host 'Avviare prima lo stack con .\run.ps1 up'
+        exit 1
+    }
+    $egress = '{0}_egress' -f $Project
+    $failed = $false
+    $rc = Invoke-Docker @('network', 'connect', $egress, $id)
+    if ($rc -ne 0) {
+        Write-Host 'Collegamento di ollama alla rete egress non riuscito.'
+        exit 1
+    }
+    try {
+        foreach ($model in @($local, $embed)) {
+            Write-Host ("Download del modello {0}" -f $model)
+            $rc = Invoke-Docker ($a + @('exec', '-T', 'ollama', 'ollama', 'pull', $model))
+            if ($rc -ne 0) {
+                Write-Host ("Download del modello {0} non riuscito." -f $model)
+                $failed = $true
+                break
+            }
+        }
+    }
+    finally {
+        Invoke-Docker @('network', 'disconnect', $egress, $id) | Out-Null
+    }
+    $nets = (Get-DockerOutput @('inspect', '-f', '{{json .NetworkSettings.Networks}}', $id)) -join ''
+    if ($nets -match ('"{0}"' -f $egress)) {
+        Write-Host 'ERRORE: ollama risulta ancora collegato a egress.'
+        exit 1
+    }
+    if ($failed) { exit 1 }
+    Write-Host 'Modelli scaricati; ollama non e collegato a egress.'
+    exit 0
 }
 
 function Invoke-ServiceChecks {
@@ -63,6 +187,17 @@ function Invoke-ServiceChecks {
     exit 0
 }
 
+function Test-StackRunning {
+    # 5 container running per il progetto llw; gestisce Docker non avviato senza eccezioni.
+    try {
+        $ids = Get-DockerOutput @('ps', '--filter', ('label=com.docker.compose.project={0}' -f $Project), '--filter', 'status=running', '-q')
+        return (@($ids | Where-Object { $_ }).Count -eq 5)
+    }
+    catch {
+        return $false
+    }
+}
+
 function Invoke-SecurityTests {
     $secDir = Join-Path $Root 'tests\security'
     $tests = @()
@@ -75,8 +210,27 @@ function Invoke-SecurityTests {
     }
     Push-Location $Root
     try {
+        $final = 0
+        # Mai -l ne --showlocals: stamperebbero i valori delle variabili locali.
         & uv run --project services/core pytest tests/security
-        exit $LASTEXITCODE
+        if ($LASTEXITCODE -ne 0) { $final = $LASTEXITCODE }
+        if (Test-StackRunning) {
+            $env:LLW_RUNTIME_TESTS = '1'
+            $envFile = Join-Path $Root '.env'
+            if ((Test-Path $envFile) -and -not $env:BIND_ADDRESS) {
+                # Si legge soltanto la riga BIND_ADDRESS.
+                $b = Get-EnvValue -EnvFile $envFile -Name 'BIND_ADDRESS'
+                if ($b) { $env:BIND_ADDRESS = $b }
+            }
+            & uv run --project services/core pytest -m docker tests/security
+            if ($LASTEXITCODE -ne 0) { $final = $LASTEXITCODE }
+            & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $secDir 'test_egress.ps1')
+            if ($LASTEXITCODE -ne 0) { $final = $LASTEXITCODE }
+        }
+        else {
+            Write-Host 'Stack non attivo: test runtime (egress, docker inspect, /proc/1/environ, log dei container) saltati. Avviare con .\run.ps1 up per eseguirli.'
+        }
+        exit $final
     }
     finally {
         Pop-Location
@@ -84,24 +238,22 @@ function Invoke-SecurityTests {
 }
 
 switch ($Command) {
-    'up' {
-        $a = Get-ComposeArgs
-        & docker @a up -d
-        exit $LASTEXITCODE
-    }
+    'up' { Invoke-Up }
     'down' {
+        # Mai -v: i volumi (registro cifrato, indice, modelli) non si cancellano.
         $a = Get-ComposeArgs
-        & docker @a down
-        exit $LASTEXITCODE
+        $rc = Invoke-Docker ($a + @('down'))
+        exit $rc
     }
     'logs' {
         $a = Get-ComposeArgs
-        & docker @a logs -f
-        exit $LASTEXITCODE
+        $rc = Invoke-Docker ($a + @('logs', '-f'))
+        exit $rc
     }
     'test' { Invoke-ServiceChecks }
     'test-security' { Invoke-SecurityTests }
-    { $_ -in @('eval-anon', 'eval-rag', 'reindex', 'models-pull', 'backup') } {
+    'models-pull' { Invoke-ModelsPull }
+    { $_ -in @('eval-anon', 'eval-rag', 'reindex', 'backup') } {
         Write-Host ("Comando '{0}' non ancora implementato (vedi docs/plans)." -f $Command)
         exit 1
     }
