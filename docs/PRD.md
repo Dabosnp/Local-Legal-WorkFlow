@@ -80,7 +80,7 @@ Priorità: **M** = Must (MVP), **S** = Should, **C** = Could.
 | F-45 | Il sistema **non mostra citazioni inventate**: ogni citazione deve corrispondere a un brano effettivamente recuperato; quelle non verificabili vengono rimosse e segnalate | M |
 | F-46 | Se nell'archivio non c'è nulla di pertinente, il sistema lo dice invece di rispondere a memoria | M |
 | F-47 | L'utente può restringere la ricerca a un **cliente** o a un **fascicolo** | M |
-| F-48 | Separazione per utente: un praticante vede solo i fascicoli a cui è abilitato; il filtro vale anche sui risultati della ricerca, non solo nell'interfaccia | M |
+| F-48 | Separazione per utente: un praticante vede solo i fascicoli a cui è abilitato; il filtro vale anche sui risultati della ricerca, non solo nell'interfaccia — **rinviato oltre l'MVP (ADR 009)** | M |
 | F-49 | In modalità Cloud, anche i brani recuperati dall'archivio passano dalla pseudonimizzazione e compaiono nell'**anteprima** prima dell'invio | M |
 | F-50 | Il titolare vede lo stato dell'indicizzazione: documenti indicizzati, in coda, falliti (con motivo, senza contenuti) | M |
 | F-51 | I metadati cliente/fascicolo vengono ricavati dalla struttura delle cartelle (es. `Archivio\<Cliente>\<Fascicolo>\…`) | M |
@@ -164,10 +164,10 @@ Priorità: **M** = Must (MVP), **S** = Should, **C** = Could.
 | Docker Desktop su Windows instabile o lento | Medio | Script di diagnosi, limiti di memoria WSL2 documentati, hardware di riferimento |
 | Modello locale insufficiente | Medio | Set di compiti di valutazione in italiano giuridico; cloud come opzione |
 | Citazioni sbagliate o inventate | Alto (fiducia, responsabilità art. 13) | Verifica meccanica citazione ↔ brano recuperato; risposta "non trovato" se manca contesto |
-| Praticante vede fascicoli non autorizzati tramite la ricerca | Alto | Filtro permessi applicato nel core durante il recupero, coperto da test |
+| Praticante vede fascicoli non autorizzati tramite la ricerca | Alto | Filtro permessi applicato nel core durante il recupero, coperto da test — **rinviato oltre l'MVP (ADR 009)**: nell'MVP tutti gli utenti vedono tutto, rischio accettato dall'owner |
 | Scansioni di bassa qualità (OCR scarso) | Medio | OCR italiano, segnalazione dei documenti con testo estratto scarso nello stato indicizzazione |
 | Indicizzazione lenta sulla fascia base | Medio | Indicizzazione notturna, incrementale; misura in fase di pilota |
-| Archivi disordinati (nessuna struttura cliente/fascicolo) | Medio | Regola di mappatura cartelle configurabile; fallback "senza fascicolo" visibile solo al titolare |
+| Archivi disordinati (nessuna struttura cliente/fascicolo) | Medio | Regola di mappatura cartelle configurabile; fallback "senza fascicolo" (nell'MVP visibile a tutti, ADR 009) |
 | Licenze dei componenti | Medio | Verifica licenza prima di ogni nuova dipendenza (vedi WORKFLOW) |
 | Supply chain (es. pacchetti PyPI compromessi) | Alto | Versioni e digest fissati, lockfile con hash, aggiornamenti solo dopo test |
 
