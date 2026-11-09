@@ -48,12 +48,8 @@ def _app(settings: Settings) -> FastAPI:
         return {"ok": "admin"}
 
     app.include_router(admin)
-    # PROBE-V1 (plan 004 step 2): stand-in for the /v1 routes that arrive at steps 3 and 5.
+    # PROBE-V1 (plan 004 step 2): stand-in for the /v1/chat/completions route (step 5).
     probe = APIRouter(prefix="/v1", dependencies=[Depends(require_internal_key)])
-
-    @probe.get("/models")
-    def models_probe() -> dict[str, str]:
-        return {"ok": "models"}
 
     @probe.post("/chat/completions")
     def chat_probe(user: Annotated[UserContext, Depends(require_user)]) -> dict[str, str]:
