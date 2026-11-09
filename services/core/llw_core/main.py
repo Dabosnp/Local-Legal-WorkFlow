@@ -3,8 +3,10 @@
 import logging
 import time
 import uuid
-from collections.abc import Awaitable, Callable
+from collections.abc import AsyncIterator, Awaitable, Callable
+from contextlib import asynccontextmanager
 
+import httpx
 from fastapi import FastAPI, Request, Response
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
@@ -14,6 +16,7 @@ from llw_core.api import openai_compat
 from llw_core.auth import key_digest
 from llw_core.errors import CoreError, ErrorCode, error_response
 from llw_core.health import ClientFactory, default_client, router
+from llw_core.llm.ollama import OllamaClient
 from llw_core.logging_json import configure_logging
 from llw_core.settings import Settings, load_settings
 
@@ -24,8 +27,31 @@ def create_app(
     settings: Settings | None = None, client_factory: ClientFactory = default_client
 ) -> FastAPI:
     configure_logging()
-    app = FastAPI(title="llw-core", docs_url=None, redoc_url=None, openapi_url=None)
-    app.state.settings = settings if settings is not None else load_settings()
+    resolved = settings if settings is not None else load_settings()
+    # One Ollama client for the whole app, built by the same factory used by /ready, so tests
+    # that inject a transport see every outgoing call.
+    ollama = OllamaClient(
+        client_factory(
+            httpx.Timeout(
+                connect=resolved.ollama_connect_timeout_s,
+                read=resolved.ollama_read_timeout_s,
+                write=10.0,
+                pool=5.0,
+            )
+        ),
+        resolved.ollama_url,
+    )
+
+    @asynccontextmanager
+    async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+        yield
+        await ollama.aclose()
+
+    app = FastAPI(
+        title="llw-core", docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan
+    )
+    app.state.settings = resolved
+    app.state.ollama = ollama
     app.state.client_factory = client_factory
     # Only the digest is kept: the plaintext key is not stored in app.state.
     app.state.internal_key_digest = key_digest(

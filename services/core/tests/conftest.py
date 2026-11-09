@@ -7,6 +7,11 @@ import pytest
 from llw_core.settings import Settings
 
 
+@pytest.fixture(autouse=True)
+def _local_model(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("LOCAL_MODEL", "test-model:1b")
+
+
 @pytest.fixture
 def secrets_dir(tmp_path: Path) -> Path:
     (tmp_path / "litellm_master_key").write_text(secrets.token_hex(24), encoding="utf-8")

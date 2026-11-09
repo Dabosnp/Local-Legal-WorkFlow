@@ -40,7 +40,9 @@ def _core_settings(tmp_path: Path) -> Settings:
         base64.b64encode(secrets.token_bytes(32)).decode(), encoding="utf-8"
     )
     return Settings(  # type: ignore[call-arg]
-        _secrets_dir=tmp_path, audit_db_key_file=tmp_path / "audit_db_key"
+        _secrets_dir=tmp_path,
+        audit_db_key_file=tmp_path / "audit_db_key",
+        local_model="test-model:1b",
     )
 
 

@@ -61,3 +61,17 @@ def test_load_settings_exits_without_leaking(
     out = capsys.readouterr()
     if value in out.out + out.err:
         pytest.fail("secret value leaked in output")
+
+
+def test_local_model_is_required(secrets_dir: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("LOCAL_MODEL", raising=False)
+    with pytest.raises(ValidationError) as info:
+        Settings(_secrets_dir=secrets_dir, audit_db_key_file=secrets_dir / "audit_db_key")  # type: ignore[call-arg]
+    assert [e["loc"] for e in info.value.errors(include_input=False)] == [("local_model",)]
+
+
+def test_local_model_defaults(settings: Settings) -> None:
+    assert settings.local_model == "test-model:1b"
+    assert settings.ollama_connect_timeout_s == 5.0
+    assert settings.ollama_read_timeout_s == 300.0
+    assert settings.ollama_think is False
