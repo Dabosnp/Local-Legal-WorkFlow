@@ -58,7 +58,7 @@ La logica sensibile (pseudonimizzazione, bozze, approvazione, ri-identificazione
 
 | Servizio | Immagine | Reti | Porte esposte | Ruolo |
 |---|---|---|---|---|
-| `webui` | Open WebUI, versione/digest fissati | internal + edge `[vedi 3.2]` | `3000` solo su localhost/LAN | Interfaccia chat, utenti, conversazioni |
+| `webui` | Open WebUI, versione/digest fissati | internal + edge (ADR 004) | `3000` solo su localhost/LAN | Interfaccia chat, utenti, conversazioni |
 | `core` | build `services/core` | internal | nessuna | API OpenAI-compatibile, routing, **ingestione e retrieval (RAG)**, bozze, approvazione, ri-identificazione, registro |
 | `anonymizer` | build `services/anonymizer` | internal | nessuna | Rilevamento entità e pseudonimizzazione, stateless |
 | `ollama` | Ollama, versione/digest fissati | internal | nessuna | Modello locale di chat **e modello di embedding**; GPU NVIDIA via `compose.gpu.yml` |
@@ -166,21 +166,21 @@ I brani recuperati sono parte del testo inviato: passano dall'anonymizer **insie
 networks:
   internal:
     internal: true   # nessuna uscita verso internet
-  egress: {}         # solo litellm (e il job models-pull)
+  egress: {}         # litellm (e il job models-pull); webui accede a internet via edge (ADR 004)
 ```
 
-La rete `edge` per la pubblicazione della UI è oggetto di ADR 004 (proposta, in attesa dell'owner): una rete `edge` normale dà accesso a internet su Docker Desktop.
+La rete `edge` per la pubblicazione della UI è decisa da ADR 004: una rete `edge` dà accesso a internet su Docker Desktop, rischio accettato per `webui`.
 
 ### 3.2 Esposizione della UI
 
-I container solo su rete `internal: true` non possono pubblicare porte. `webui` è quindi collegato anche a una rete `edge` dedicata, con porta pubblicata **solo su `127.0.0.1:3000`** per default (`BIND_ADDRESS` in `.env` per l'accesso dalla LAN). Lo spike di ADR 004 ha misurato che su Docker Desktop 4.92.0 un container collegato a una rete `edge` raggiunge internet (anche con il masquerading disattivato): il design con `webui` su `edge` violerebbe INV-2. ADR 004 propone `webui` solo su `internal` e un reverse proxy minimale su `edge` (sesto servizio): **in attesa dell'owner**. Il test di egress deve verificare che `webui` non raggiunga internet.
+I container solo su rete `internal: true` non possono pubblicare porte. `webui` è quindi collegato anche a una rete `edge` dedicata, con porta pubblicata **solo su `127.0.0.1:3000`** per default (`BIND_ADDRESS` in `.env` per l'accesso dalla LAN). Lo spike di ADR 004 ha misurato che su Docker Desktop 4.92.0 un container su una rete `edge` raggiunge internet. Decisione dell'owner (ADR 004, 2026-11-09): `webui` resta su `internal` + `edge` con porta su `${BIND_ADDRESS:-127.0.0.1}:3000`, senza proxy (5 servizi); l'egress di `webui` è un rischio residuo accettato e mitigato da configurazione (telemetria, aggiornamenti, web search, connessioni dirette e download disattivati, `OFFLINE_MODE`), verificata da test.
 
 ### 3.3 Invarianti tecniche (verificate da test)
 
 | ID | Invariante | Test |
 |---|---|---|
 | INV-1 | Nessun invio al cloud senza: pseudonimizzazione riuscita → bozza → approvazione → hash coerente | `tests/security/test_fail_closed.py` |
-| INV-2 | Solo `litellm` raggiunge internet | `tests/security/test_egress.ps1` |
+| INV-2 | Solo `litellm` e `webui` hanno una rete con accesso a internet; `core`, `anonymizer` e `ollama` non lo hanno (tranne il job `models-pull`). `webui` ha telemetria, aggiornamenti e download disattivati, verificati da test di configurazione (ADR 004) | `tests/security/test_egress.ps1` |
 | INV-3 | Chiavi provider solo in `litellm` | `tests/security/test_secrets.py` |
 | INV-4 | Tabella di corrispondenza mai nei log, nel registro, nel payload verso litellm | `tests/security/test_mapping_leak.py` |
 | INV-5 | Nessun testo in chiaro nei log | `tests/security/test_logs_no_pii.py` |

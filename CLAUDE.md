@@ -25,7 +25,7 @@ Regole operative del progetto "AI privata per lo studio legale". Il cosa è in [
 | ID | Invariante | Test |
 |---|---|---|
 | INV-1 | Nessun invio al cloud senza: pseudonimizzazione riuscita, bozza, approvazione, hash coerente | `tests/security/test_fail_closed.py` |
-| INV-2 | Solo `litellm` raggiunge internet | `tests/security/test_egress.ps1` |
+| INV-2 | Solo `litellm` e `webui` hanno una rete con accesso a internet; `core`, `anonymizer` e `ollama` non lo hanno (tranne `models-pull`). `webui` ha telemetria, aggiornamenti e download disattivati, verificati da test (ADR 004) | `tests/security/test_egress.ps1` |
 | INV-3 | Chiavi provider solo in `litellm` | `tests/security/test_secrets.py` |
 | INV-4 | Tabella di corrispondenza mai nei log, nel registro, nel payload verso litellm | `tests/security/test_mapping_leak.py` |
 | INV-5 | Nessun testo in chiaro nei log | `tests/security/test_logs_no_pii.py` |

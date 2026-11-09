@@ -122,7 +122,7 @@ Priorità: **M** = Must (MVP), **S** = Should, **C** = Could.
 
 | ID | Area | Requisito |
 |---|---|---|
-| NF-01 | Privacy | Solo il servizio gateway può raggiungere internet; tutti gli altri sono isolati a livello di rete |
+| NF-01 | Privacy | Solo il servizio gateway può raggiungere internet; tutti gli altri sono isolati a livello di rete (rivisto da ADR 004: anche `webui` ha accesso, rischio accettato e mitigato da configurazione) |
 | NF-02 | Privacy | Nessun testo in chiaro (prompt, risposte, nomi) nei log applicativi |
 | NF-03 | Privacy | Nessuna telemetria verso terzi da nessun componente |
 | NF-04 | Qualità anonimizzazione | Recall ≥ 99% su CF, P.IVA, IBAN; ≥ 97% su nomi di persona; precisione ≥ 85% (sul gold set) |
