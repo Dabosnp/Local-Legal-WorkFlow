@@ -8,7 +8,7 @@ Verificato il 2026-11-09. Fonti: PyPI JSON (`https://pypi.org/pypi/<pacchetto>/j
 | Ollama | immagine | 0.40.15, `sha256:0e59999e0e8f9fd4e704bd788a89b7e4cad399367fb1365f8c102ac662288761` (indice) | MIT | https://github.com/ollama/ollama (API licenze GitHub) | verificata | Fissata nel piano 003; gira come uid 10001 con `HOME=/tmp` |
 | LiteLLM | immagine | v1.108.3, `sha256:f14d0a035d84d1a8bc98538faf5999e456641fd4cfa191822fd4be1934c1f4f6` | MIT fuori da `enterprise/`; `enterprise/` ha una licenza propria | https://github.com/BerriAI/litellm/blob/v1.108.3/LICENSE | verificata (intestazione del file letta) | Non usare funzioni sotto `enterprise/` (licenza commerciale, `enterprise/LICENSE.md` presente nell'immagine): da non attivare |
 | rizzo-pii | modello | da fissare (revisione) | MIT per `rizzoaiacademy/rizzo-pii-0.3B` (campo `license` della model card) | https://huggingface.co/rizzoaiacademy/rizzo-pii-0.3B | da verificare | Non è certo che sia il modello previsto dal progetto (esistono altre varianti ONNX di terzi): confermare l'identità e la revisione, poi rileggere la model card |
-| bge-m3 | modello | da fissare | MIT | https://huggingface.co/BAAI/bge-m3 | verificata (metadati HF) | Servito da Ollama |
+| bge-m3 | modello | `bge-m3` (Ollama, circa 1,2 GB; layer modello `sha256:daec91ffb5dd`) | MIT | https://huggingface.co/BAAI/bge-m3; layer `license` su registry.ollama.ai (testo letto) | verificata (metadati HF e testo di licenza Ollama) | Servito da Ollama |
 | bge-reranker-v2-m3 | modello | da fissare | Apache-2.0 | https://huggingface.co/BAAI/bge-reranker-v2-m3 | verificata (metadati HF) | |
 | Docling | pacchetto | 2.149.0 (ultima su PyPI) | MIT | https://pypi.org/pypi/docling/json | verificata | Versione da fissare nel piano dell'ingestione |
 | Modelli di Docling | modello | da fissare | `docling-layout-heron`: Apache-2.0; `docling-models`: CDLA-Permissive-2.0 e Apache-2.0 | https://huggingface.co/docling-project | da verificare | CDLA-Permissive-2.0 non è in elenco Apache/MIT/BSD: confermare con l'owner; elenco completo dei modelli usati da definire |
@@ -40,7 +40,7 @@ Verificato il 2026-11-09. Fonti: PyPI JSON (`https://pypi.org/pypi/<pacchetto>/j
 | mypy | strumento | 2.4.1 | MIT | https://pypi.org/pypi/mypy/json | verificata | |
 | pytest | strumento | 9.2.0 | MIT | https://pypi.org/pypi/pytest/json | verificata | |
 | busybox | immagine | 1.37, `sha256:a7dbc319b1438115a207e11930dc4bb3e643dcb3ec0bdd694bb36cd8fad289ec` | GPL-2.0 | https://busybox.net/license.html | da verificare | Solo come strumento di test (spike, `test_egress.ps1`, `Initialize-Volumes`), non incluso nelle immagini del prodotto; accettato dall'owner |
-| Modello locale (`LOCAL_MODEL`) | modello | da definire | da definire | - | da verificare | Nessun modello scelto |
+| Modello locale (`LOCAL_MODEL`) | modello | `qwen3:1.7b` (Ollama, circa 1,4 GB; layer modello `sha256:3d0b790534fe`) | Apache-2.0 (layer `license` del manifest su registry.ollama.ai, testo letto) | https://registry.ollama.ai/v2/library/qwen3/manifests/1.7b | verificata (testo di licenza) | Default provvisorio del piano 003 (il piu piccolo con licenza permissiva); la scelta definitiva del modello resta da fare |
 | API Anthropic | servizio | `claude-sonnet-5-5` | Termini di servizio, non una licenza | https://www.anthropic.com/legal | da verificare | DPA e zero data retention: domanda aperta |
 
 ## Escalation (WORKFLOW §7)

@@ -1,0 +1,82 @@
+"""Static checks on run.ps1 and scripts/secrets.ps1 (INV-2, INV-3, INV-5)."""
+
+import re
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[2]
+RUN = (ROOT / "run.ps1").read_text(encoding="utf-8")
+SECRETS = (ROOT / "scripts" / "secrets.ps1").read_text(encoding="utf-8")
+EGRESS_TEST = ROOT / "tests" / "security" / "test_egress.ps1"
+
+
+def _function_body(text: str, name: str) -> str:
+    start = text.index(f"function {name}")
+    nxt = text.find("\nfunction ", start + 1)
+    return text[start : nxt if nxt != -1 else len(text)]
+
+
+def test_powershell_files_are_ascii_without_bom() -> None:
+    paths = [ROOT / "run.ps1", ROOT / "scripts" / "secrets.ps1"]
+    if EGRESS_TEST.exists():
+        paths.append(EGRESS_TEST)
+    for path in paths:
+        raw = path.read_bytes()
+        assert not raw.startswith(b"\xef\xbb\xbf"), path.name
+        assert all(b < 128 for b in raw), path.name
+
+
+def test_down_never_removes_volumes() -> None:
+    assert not re.search(r"down['\"]?\s*,?\s*['\"]?(-v|--volumes)\b", RUN)
+    block = RUN[RUN.index("'down' {") : RUN.index("'logs' {")]
+    code = [ln for ln in block.splitlines() if not ln.strip().startswith("#")]
+    assert not any("-v" in ln for ln in code)
+
+
+def test_models_pull_always_disconnects_egress() -> None:
+    body = _function_body(RUN, "Invoke-ModelsPull")
+    assert "finally" in body
+    finally_part = body[body.index("finally") :]
+    assert "'network', 'disconnect'" in finally_part
+    assert "'network', 'connect'" in body
+    assert "inspect" in finally_part  # post-check that egress is gone
+
+
+def test_up_disconnects_leftover_egress() -> None:
+    assert "Disconnect-OllamaEgress" in _function_body(RUN, "Invoke-Up")
+
+
+def test_env_file_is_never_read_in_full() -> None:
+    for text in (RUN, SECRETS):
+        for forbidden in ("Get-Content", "ReadAllText", "ReadAllLines", "Import-", "cat "):
+            assert forbidden not in text, forbidden
+    for match in re.finditer(r"Select-String[^\n]*", RUN + SECRETS):
+        assert "-Pattern" in match.group(0)
+        assert "^" in match.group(0)
+
+
+def test_no_secret_variable_is_printed() -> None:
+    for line in (RUN + SECRETS).splitlines():
+        if "Write-Host" in line or "Write-Output" in line:
+            assert not re.search(r"\$(v|value|k|m|b)\b", line), line
+            assert "ANTHROPIC_API_KEY=" not in line
+
+
+def test_pytest_never_gets_locals_flags() -> None:
+    for line in RUN.splitlines():
+        if "pytest" in line and not line.strip().startswith("#"):
+            assert "--showlocals" not in line
+            assert not re.search(r"\s-l(\s|$)", line)
+
+
+def test_security_tests_have_runtime_branch_and_message() -> None:
+    body = _function_body(RUN, "Invoke-SecurityTests")
+    assert "LLW_RUNTIME_TESTS" in body
+    assert "test_egress.ps1" in body
+    assert "Stack non attivo" in body
+
+
+@pytest.mark.parametrize("name", ["Sync-Secrets", "Get-EnvValue"])
+def test_secret_functions_exist(name: str) -> None:
+    assert f"function {name}" in SECRETS
