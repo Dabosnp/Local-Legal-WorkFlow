@@ -14,7 +14,16 @@ Il TRD (§2.4) lasciava aperta la scelta tra LiteLLM e la chiamata diretta dal c
    - `run.ps1 up` (piano futuro) legge da `.env` soltanto `ANTHROPIC_API_KEY` e `LITELLM_MASTER_KEY`, senza stamparle.
    - Le scrive in `secrets/anthropic_api_key` e `secrets/litellm_master_key` con `[IO.File]::WriteAllText` e `UTF8Encoding($false)`: niente BOM e niente newline finale (`Set-Content` di PowerShell 5.1 aggiunge BOM e CRLF che corrompono la chiave).
    - Compose monta `anthropic_api_key` **solo** nel servizio `litellm`.
-   - Un entrypoint wrapper esporta la variabile dal file: `sh -c 'export ANTHROPIC_API_KEY="$(cat /run/secrets/anthropic_api_key)" LITELLM_MASTER_KEY="$(cat /run/secrets/litellm_master_key)"; exec litellm --config ...'`.
+   - Un entrypoint wrapper esporta le variabili dai file ed è **fail-closed**: se un secret manca o è vuoto, il container non parte. Specifica (in compose ogni `$` va scritto `$$`):
+     ```sh
+     set -eu
+     k="$(cat /run/secrets/anthropic_api_key)"
+     m="$(cat /run/secrets/litellm_master_key)"
+     [ -n "$k" ] && [ -n "$m" ] || exit 1
+     export ANTHROPIC_API_KEY="$k" LITELLM_MASTER_KEY="$m"
+     exec litellm --config ...
+     ```
+     Con `set -eu` un file mancante interrompe lo script (`cat` fallisce); il controllo `[ -n ... ]` copre il file vuoto. Senza questo, la variabile uscirebbe vuota e LiteLLM partirebbe senza master key (fail-open).
    - `config.yaml` usa `api_key: os.environ/ANTHROPIC_API_KEY`.
 3. `LITELLM_MASTER_KEY` è una chiave interna, non del provider: si monta a `litellm` e a `core`; il core la legge con `secrets_dir=/run/secrets` di pydantic-settings.
 4. Versione fissata: `ghcr.io/berriai/litellm:v1.108.3` (release LTS del 2026-11-07), digest `sha256:f14d0a035d84d1a8bc98538faf5999e456641fd4cfa191822fd4be1934c1f4f6`.
@@ -54,10 +63,18 @@ Modello: la pagina "Models overview" di docs.anthropic.com elenca `claude-sonnet
 
 ### Specifica di `tests/security/test_secrets.py` (INV-3), da implementare con il compose
 
+Tutti i controlli statici lavorano sull'output renderizzato di `docker compose config`, con **tutti** i file compose (`compose.yml`, `compose.gpu.yml`), non sul testo dei file.
+
 - nessun servizio diverso da `litellm` monta `anthropic_api_key`;
-- nessun `env_file: .env` in nessun servizio;
-- nessuna `${ANTHROPIC_API_KEY}` in `compose*.yml`;
-- `docker inspect` dei container non contiene la chiave.
+- il secret `anthropic_api_key` ha solo sorgente `file:` (mai `environment:`);
+- `ANTHROPIC_API_KEY` è vietato in `environment:` di **qualsiasi** servizio, anche nella forma senza valore (`- ANTHROPIC_API_KEY`); è ammessa solo l'esportazione dentro il wrapper di `litellm`;
+- vietato qualsiasi `env_file`, non solo `.env`;
+- nessuna `${ANTHROPIC_API_KEY}` nei file compose;
+- `litellm_master_key` montato solo in `litellm` e `core`;
+- `docker inspect` (`.Config.Env`) dei container non contiene la chiave;
+- `/proc/1/environ` dei container diversi da `litellm` non contiene la chiave;
+- i confronti con il valore reale avvengono tramite hash (SHA-256 del valore e confronto con gli hash dei candidati), il valore non viene mai stampato, nemmeno nei messaggi di fallimento;
+- con un secret mancante o vuoto il container `litellm` non parte (exit non zero, niente servizio in ascolto).
 
 ## Alternative considerate
 
