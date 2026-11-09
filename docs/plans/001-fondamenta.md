@@ -1,6 +1,6 @@
 # 001 — Fondamenta del repository
 
-Stato: IN REVIEW
+Stato: CHIUSO
 Requisiti: F-30, F-31 (PRD) · Sezioni TRD: 3.3, 5, 6, 8
 Criticità: normale
 Branch: `feat/001-fondamenta`
@@ -209,18 +209,18 @@ Un commit per passo, nell'ordine indicato. Tutti i comandi si lanciano da Git Ba
     - Verifica: `for f in docs/PRD.md docs/TRD.md docs/WORKFLOW.md CLAUDE.md docs/operations.md; do grep -q "$f" README.md || echo "manca link $f"; done` non stampa nulla.
 
 ## Criteri di accettazione
-- [ ] `git check-ignore .env` stampa `.env`, e `git ls-files | grep -E '(^|/)\.env$'` è vuoto in ogni commit del branch (`git log -p --all -- .env` non stampa nulla).
-- [ ] La root non contiene più PRD.md, TRD.md e WORKFLOW.md, che sono in `docs/` con link funzionanti; `docs/adr/`, `docs/plans/` e `docs/operations.md` esistono.
-- [ ] `CLAUDE.md` contiene INV-1..INV-11; INV-8 è annotata "rivista da ADR 009 (fase 1)"; ci sono la decisione "solo admin Open WebUI", il provider Anthropic tramite LiteLLM e la sezione Stato.
-- [ ] Esistono i 5 agenti in `.claude/agents/` con frontmatter valido; il reviewer non ha Edit/Write e prevede i tre verdetti; esistono i due template.
-- [ ] Le cartelle di TRD §6 esistono; `.env.example` contiene tutte le 17 variabili ed è tracciato.
-- [ ] Per entrambi i servizi: `uv sync --locked`, `ruff check .`, `mypy` (strict) e `pytest` passano; `uv.lock` è committato.
-- [ ] `run.ps1 test` restituisce 0 se tutto passa e un codice non zero se un test fallisce. `run.ps1 test-security` restituisce 0. I 5 stub restituiscono 1 con messaggio in italiano. Il tutto con `powershell` 5.1.
-- [ ] I test di `check_image_pins` e `check_secrets` passano; entrambi gli script restituiscono 0 sul repository.
-- [ ] Il workflow CI è verde sul branch.
-- [ ] ADR 001 e 006 sono presenti con stato Accettata.
-- [ ] Il README è aggiornato con i link a `docs/`.
-- [ ] 10 commit sul branch `feat/001-fondamenta`, uno per passo, nell'ordine indicato.
+- [x] `git check-ignore .env` stampa `.env`, e `git ls-files | grep -E '(^|/)\.env$'` è vuoto in ogni commit del branch (`git log -p --all -- .env` non stampa nulla).
+- [x] La root non contiene più PRD.md, TRD.md e WORKFLOW.md, che sono in `docs/` con link funzionanti; `docs/adr/`, `docs/plans/` e `docs/operations.md` esistono.
+- [x] `CLAUDE.md` contiene INV-1..INV-11; INV-8 è annotata "rivista da ADR 009 (fase 1)"; ci sono la decisione "solo admin Open WebUI", il provider Anthropic tramite LiteLLM e la sezione Stato.
+- [x] Esistono i 5 agenti in `.claude/agents/` con frontmatter valido; il reviewer non ha Edit/Write e prevede i tre verdetti; esistono i due template.
+- [x] Le cartelle di TRD §6 esistono; `.env.example` contiene tutte le 17 variabili ed è tracciato.
+- [x] Per entrambi i servizi: `uv sync --locked`, `ruff check .`, `mypy` (strict) e `pytest` passano; `uv.lock` è committato.
+- [x] `run.ps1 test` restituisce 0 se tutto passa e un codice non zero se un test fallisce. `run.ps1 test-security` restituisce 0. I 5 stub restituiscono 1 con messaggio in italiano. Il tutto con `powershell` 5.1.
+- [x] I test di `check_image_pins` e `check_secrets` passano; entrambi gli script restituiscono 0 sul repository.
+- [ ] Il workflow CI è verde sul branch. — *aperto: nessun push, CI non eseguita (accettato dall'owner)*
+- [x] ADR 001 e 006 sono presenti con stato Accettata.
+- [x] Il README è aggiornato con i link a `docs/`.
+- [x] 10 commit sul branch `feat/001-fondamenta`, uno per passo, nell'ordine indicato.
 
 ## Rischi e invarianti toccate
 - **INV-7 e segreti.** `.env` contiene chiavi reali. Il passo 1 va committato **prima** di qualunque `git add` ampio, e da lì in poi sono vietati `git add -A` e `git add .` senza controllare `git status`. Nessun agente deve leggere `.env`.
@@ -277,4 +277,13 @@ Deviazioni e note:
 - Le caselle dei criteri di accettazione non sono state spuntate (spetta alla review).
 
 ## Esito review
-(compilato dal reviewer)
+Review 1 (reviewer, giro 1): APPROVED.
+Verifiche rieseguite: run.ps1 test (exit 0), run.ps1 test-security (13 passed, exit 0), check_secrets.py (exit 0), git log -p --all -- .env vuoto, .env non tracciato, working tree pulito. 10 commit, uno per passo, nell'ordine del piano.
+Nessun bloccante. Non bloccanti (1, 2 e 4 corretti come passo preliminare del piano 002; 3, 5 e 6 rimandati):
+1) check_secrets: aggiungere confine a sinistra al pattern sk- (falsi positivi su "risk-...", "disk-...").
+2) check_secrets: fallire se .env o secrets/* risultano tracciati.
+3) run.ps1: regex USE_GPU che tolleri un commento a fine riga.
+4) run.ps1 test: aggiungere ruff format --check, per allinearlo alla CI.
+5) ci.yml: action fissate per tag, non per digest.
+6) check_image_pins: estendere con il compose (build senza image, anchor, compose*.yaml).
+Accettati dall'owner: CI su GitHub non verificata (nessun push); estensione INV-6 rimandata al piano del compose.
