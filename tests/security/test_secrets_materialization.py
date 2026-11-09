@@ -127,3 +127,34 @@ def test_master_key_must_start_with_sk(tmp_path: Path) -> None:
         [f"ANTHROPIC_API_KEY={anthropic}", "LITELLM_MASTER_KEY=" + secrets.token_hex(20)],
     )
     assert _run(env, tmp_path / "secrets").returncode != 0
+
+
+def test_master_key_shorter_than_32_is_rejected(tmp_path: Path) -> None:
+    anthropic, _ = _values()
+    short = "sk-" + secrets.token_hex(10)  # 23 chars
+    env = _make_env(tmp_path, [f"ANTHROPIC_API_KEY={anthropic}", f"LITELLM_MASTER_KEY={short}"])
+    result = _run(env, tmp_path / "secrets")
+    assert result.returncode != 0
+    _fail_if_printed(result, (short,))
+
+
+def test_inline_comments_are_stripped_like_compose(tmp_path: Path) -> None:
+    anthropic, master = _values()
+    env = _make_env(
+        tmp_path,
+        [f"ANTHROPIC_API_KEY={anthropic} # my note", f'LITELLM_MASTER_KEY="{master}" # note'],
+    )
+    sdir = tmp_path / "secrets"
+    result = _run(env, sdir)
+    assert result.returncode == 0
+    assert sha256_hex((sdir / "anthropic_api_key").read_text()) == sha256_hex(anthropic)
+    assert sha256_hex((sdir / "litellm_master_key").read_text()) == sha256_hex(master)
+
+
+def test_hash_inside_value_without_space_is_kept(tmp_path: Path) -> None:
+    anthropic = "tk" + secrets.token_hex(8) + "#" + secrets.token_hex(8)
+    _, master = _values()
+    env = _make_env(tmp_path, [f"ANTHROPIC_API_KEY={anthropic}", f"LITELLM_MASTER_KEY={master}"])
+    sdir = tmp_path / "secrets"
+    assert _run(env, sdir).returncode == 0
+    assert sha256_hex((sdir / "anthropic_api_key").read_text()) == sha256_hex(anthropic)

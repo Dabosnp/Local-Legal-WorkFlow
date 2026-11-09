@@ -75,7 +75,7 @@ function Initialize-Volumes {
     # I volumi named nascono root: i servizi girano come uid 10001 e devono poterli scrivere.
     # Idempotente. Evita un servizio di init, che sarebbe un sesto servizio.
     foreach ($vol in @('webui-data', 'ollama-models')) {
-        $rc = Invoke-Docker @('run', '--rm', '-v', ("{0}_{1}:/v" -f $Project, $vol), $Busybox, 'chown', '-R', '10001:10001', '/v')
+        $rc = Invoke-Docker @('run', '--rm', '--network', 'none', '-v', ("{0}_{1}:/v" -f $Project, $vol), $Busybox, 'chown', '-R', '-h', '10001:10001', '/v')
         if ($rc -ne 0) {
             Write-Host ("Inizializzazione del volume {0} non riuscita." -f $vol)
             exit 1

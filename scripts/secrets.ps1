@@ -9,12 +9,14 @@ function Get-EnvValue {
     if ($hits.Count -eq 0) { return $null }
     $line = $hits[$hits.Count - 1].Line
     $value = $line.Substring($line.IndexOf('=') + 1).Trim()
-    if ($value.Length -ge 2) {
-        $first = $value[0]
-        $last = $value[$value.Length - 1]
-        if (($first -eq '"' -and $last -eq '"') -or ($first -eq "'" -and $last -eq "'")) {
-            $value = $value.Substring(1, $value.Length - 2)
-        }
+    # Like compose: a quoted value ends at the closing quote; an unquoted value ends at " #".
+    if ($value.Length -ge 2 -and ($value[0] -eq '"' -or $value[0] -eq "'")) {
+        $close = $value.IndexOf($value[0], 1)
+        if ($close -gt 0) { $value = $value.Substring(1, $close - 1) }
+    }
+    elseif ($value.Length -gt 0) {
+        $hash = $value.IndexOf(' #')
+        if ($hash -ge 0) { $value = $value.Substring(0, $hash).TrimEnd() }
     }
     return $value
 }

@@ -80,3 +80,9 @@ def test_security_tests_have_runtime_branch_and_message() -> None:
 @pytest.mark.parametrize("name", ["Sync-Secrets", "Get-EnvValue"])
 def test_secret_functions_exist(name: str) -> None:
     assert f"function {name}" in SECRETS
+
+
+def test_initialize_volumes_is_isolated_and_does_not_follow_symlinks() -> None:
+    body = _function_body(RUN, "Initialize-Volumes")
+    assert "'--network', 'none'" in body
+    assert "'-R', '-h'" in body
