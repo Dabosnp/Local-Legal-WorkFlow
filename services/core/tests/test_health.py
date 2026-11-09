@@ -9,8 +9,8 @@ from llw_core.settings import Settings
 Handler = Callable[[httpx.Request], httpx.Response]
 
 
-def _factory(handler: Handler) -> Callable[[float], httpx.AsyncClient]:
-    def make(timeout: float) -> httpx.AsyncClient:
+def _factory(handler: Handler) -> Callable[[float | httpx.Timeout], httpx.AsyncClient]:
+    def make(timeout: float | httpx.Timeout) -> httpx.AsyncClient:
         return httpx.AsyncClient(transport=httpx.MockTransport(handler), timeout=timeout)
 
     return make

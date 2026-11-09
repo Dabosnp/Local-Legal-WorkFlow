@@ -19,10 +19,10 @@ _CHECKS = (
     ("litellm", "litellm_url", "/health/liveliness"),
 )
 
-ClientFactory = Callable[[float], httpx.AsyncClient]
+ClientFactory = Callable[[float | httpx.Timeout], httpx.AsyncClient]
 
 
-def default_client(timeout: float) -> httpx.AsyncClient:
+def default_client(timeout: float | httpx.Timeout) -> httpx.AsyncClient:
     return httpx.AsyncClient(timeout=timeout)
 
 

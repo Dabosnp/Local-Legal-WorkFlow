@@ -8,7 +8,9 @@ from collections.abc import Awaitable, Callable
 from fastapi import FastAPI, Request, Response
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+from starlette.exceptions import HTTPException as StarletteHTTPException
 
+from llw_core.errors import CoreError, ErrorCode, error_response
 from llw_core.health import ClientFactory, default_client, router
 from llw_core.logging_json import configure_logging
 from llw_core.settings import Settings, load_settings
@@ -39,7 +41,7 @@ def create_app(
                 "request_failed",
                 extra={"request_id": request_id, "error_type": type(exc).__name__},
             )
-            response = JSONResponse(status_code=500, content={"error": "internal_error"})
+            response = error_response(ErrorCode.INTERNAL_ERROR)
         response.headers["X-Request-ID"] = request_id
         route = request.scope.get("route")
         template = getattr(route, "path", "unmatched")
@@ -54,14 +56,29 @@ def create_app(
         )
         return response
 
+    @app.exception_handler(CoreError)
+    async def core_error_handler(_: Request, exc: CoreError) -> JSONResponse:
+        _log.info("request_error", extra={"error_type": exc.code.value})
+        return error_response(exc.code)
+
     @app.exception_handler(RequestValidationError)
-    async def validation_handler(_: Request, exc: RequestValidationError) -> JSONResponse:
-        detail = [{"loc": e["loc"], "type": e["type"]} for e in exc.errors()]
-        return JSONResponse(status_code=422, content={"detail": detail})
+    async def validation_handler(_: Request, __: RequestValidationError) -> JSONResponse:
+        # No `detail`, no `input`: the body never echoes what the client sent (INV-5).
+        _log.info("request_error", extra={"error_type": ErrorCode.INVALID_REQUEST.value})
+        return error_response(ErrorCode.INVALID_REQUEST)
+
+    @app.exception_handler(StarletteHTTPException)
+    async def http_error_handler(_: Request, exc: StarletteHTTPException) -> JSONResponse:
+        code = {404: ErrorCode.NOT_FOUND, 405: ErrorCode.METHOD_NOT_ALLOWED}.get(
+            exc.status_code, ErrorCode.INTERNAL_ERROR
+        )
+        _log.info("request_error", extra={"error_type": code.value})
+        return error_response(code, exc.status_code)
 
     @app.exception_handler(Exception)
-    async def generic_handler(_: Request, __: Exception) -> JSONResponse:
-        return JSONResponse(status_code=500, content={"error": "internal_error"})
+    async def generic_handler(_: Request, exc: Exception) -> JSONResponse:
+        _log.error("request_error", extra={"error_type": type(exc).__name__})
+        return error_response(ErrorCode.INTERNAL_ERROR)
 
     app.include_router(router)
     return app
