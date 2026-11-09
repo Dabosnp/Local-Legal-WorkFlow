@@ -11,7 +11,7 @@ import logging
 import secrets
 import uuid
 from collections.abc import Callable
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -133,7 +133,8 @@ def test_runtime_logs_contain_no_marker() -> None:
         if needed not in found:
             pytest.fail(f"container {needed} non in esecuzione")
     marker = _marker()
-    since = datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
+    # 5 s of margin: host and VM clocks differ by sub-second amounts (the marker is unique).
+    since = (datetime.now(UTC) - timedelta(seconds=5)).strftime("%Y-%m-%dT%H:%M:%SZ")
     body = f'{{"text":"{marker}","conversation_id":"c"}}'
     net = f"container:{found['core']}"
     # The 501 of /analyze makes wget exit non-zero, so only `docker run` itself is checked
