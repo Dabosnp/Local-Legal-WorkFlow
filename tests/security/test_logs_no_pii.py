@@ -44,7 +44,7 @@ def _core_settings(tmp_path: Path) -> Settings:
     )
 
 
-def _fake_clients(timeout: float) -> httpx.AsyncClient:
+def _fake_clients(timeout: float | httpx.Timeout) -> httpx.AsyncClient:
     return httpx.AsyncClient(
         transport=httpx.MockTransport(lambda request: httpx.Response(200)), timeout=timeout
     )

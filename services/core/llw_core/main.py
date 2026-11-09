@@ -10,6 +10,8 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
+from llw_core.api import openai_compat
+from llw_core.auth import key_digest
 from llw_core.errors import CoreError, ErrorCode, error_response
 from llw_core.health import ClientFactory, default_client, router
 from llw_core.logging_json import configure_logging
@@ -25,6 +27,10 @@ def create_app(
     app = FastAPI(title="llw-core", docs_url=None, redoc_url=None, openapi_url=None)
     app.state.settings = settings if settings is not None else load_settings()
     app.state.client_factory = client_factory
+    # Only the digest is kept: the plaintext key is not stored in app.state.
+    app.state.internal_key_digest = key_digest(
+        app.state.settings.core_internal_key.get_secret_value()
+    )
 
     @app.middleware("http")
     async def request_log(
@@ -45,9 +51,11 @@ def create_app(
         response.headers["X-Request-ID"] = request_id
         route = request.scope.get("route")
         template = getattr(route, "path", "unmatched")
+        user_id = getattr(request.state, "user_id", None)
         _log.info(
             "request",
             extra={
+                "user_id": user_id,
                 "request_id": request_id,
                 "status_code": status,
                 "duration_ms": round((time.perf_counter() - start) * 1000, 2),
@@ -81,6 +89,7 @@ def create_app(
         return error_response(ErrorCode.INTERNAL_ERROR)
 
     app.include_router(router)
+    app.include_router(openai_compat.router)
     return app
 
 

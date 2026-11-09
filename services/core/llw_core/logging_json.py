@@ -14,6 +14,7 @@ from typing import Any
 SERVICE = "core"
 ALLOWED_FIELDS = (
     "request_id",
+    "user_id",
     "status_code",
     "duration_ms",
     "count",
@@ -36,7 +37,7 @@ class JsonFormatter(logging.Formatter):
             "event": str(record.msg),
         }
         for name in ALLOWED_FIELDS:
-            if name in record.__dict__:
+            if record.__dict__.get(name) is not None:
                 payload[name] = record.__dict__[name]
         if record.exc_info and record.exc_info[0] is not None:
             payload["error_type"] = record.exc_info[0].__name__
