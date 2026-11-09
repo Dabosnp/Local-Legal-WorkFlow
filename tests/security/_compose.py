@@ -8,8 +8,10 @@ rendered config. Only SHA-256 hashes of the sentinels are returned. The output o
 
 import hashlib
 import json
+import re
 import secrets
 import subprocess
+from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 
@@ -63,3 +65,43 @@ def render_compose(root: Path, tmp_dir: Path) -> tuple[dict[str, Any], dict[str,
 
 def load_raw(path: Path) -> Any:
     return yaml.safe_load(path.read_text(encoding="utf-8"))
+
+
+def hash_hits(text: str, hashes: set[str]) -> bool:
+    """True if any token of `text` (split on NUL, `=`, whitespace, quotes) hashes to `hashes`."""
+    for token in re.split(r"[\0=\s\"']+", text):
+        if token and sha256_hex(token) in hashes:
+            return True
+    return False
+
+
+def walk_strings(node: Any) -> Iterator[str]:
+    """Every string in a nested JSON-like structure, including dict keys."""
+    if isinstance(node, str):
+        yield node
+    elif isinstance(node, dict):
+        for key, value in node.items():
+            yield str(key)
+            yield from walk_strings(value)
+    elif isinstance(node, list):
+        for item in node:
+            yield from walk_strings(item)
+
+
+def docker(*args: str, timeout: int = 120) -> subprocess.CompletedProcess[bytes]:
+    """Run the docker CLI capturing raw bytes. The caller must never print the output."""
+    return subprocess.run(["docker", *args], capture_output=True, timeout=timeout, check=False)
+
+
+def containers(project: str = "llw") -> dict[str, str]:
+    """Map compose service name -> container id for the running containers of the project."""
+    fmt = '{{.Label "com.docker.compose.service"}} {{.ID}}'
+    out = docker(
+        "ps", "--filter", f"label=com.docker.compose.project={project}", "--format", fmt
+    ).stdout.decode()
+    result: dict[str, str] = {}
+    for line in out.splitlines():
+        name, _, cid = line.partition(" ")
+        if name and cid:
+            result[name] = cid
+    return result

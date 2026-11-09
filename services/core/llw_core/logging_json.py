@@ -54,3 +54,7 @@ def configure_logging(service: str = SERVICE) -> None:
         lg = logging.getLogger(name)
         lg.handlers = []
         lg.propagate = True
+    # No access log (it would repeat raw paths); HTTP client libraries log URLs at INFO.
+    logging.getLogger("uvicorn.access").disabled = True
+    for name in ("httpx", "httpcore"):
+        logging.getLogger(name).setLevel(logging.WARNING)

@@ -1,0 +1,136 @@
+# Local Legal WorkFlow - stack Compose (TRD 2, 3; ADR 001, 002, 003, 004, 005, 009).
+# Reti: internal (interna), llm (interna, solo core <-> litellm), edge (solo webui, porta
+# pubblicata), egress (solo litellm; ollama vi si collega solo durante `models-pull`).
+# Mai `env_file: .env` e mai ANTHROPIC_API_KEY in `environment` (INV-3).
+name: llw
+
+x-hardening: &hardening
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  restart: unless-stopped
+
+x-pyhealth: &pyhealth
+  interval: 10s
+  timeout: 5s
+  retries: 5
+  start_period: 15s
+
+services:
+  core:
+    <<: *hardening
+    build: services/core
+    image: llw-core:local
+    user: "10001:10001"
+    read_only: true
+    tmpfs: [/tmp]
+    networks: [internal, llm]
+    secrets: [litellm_master_key, core_internal_key, audit_db_key]
+    volumes:
+      - core-data:/data/core
+      - rag-index:/data/rag-index
+      - type: bind
+        source: ${ARCHIVE_PATH:-./archive-default}
+        target: /archive
+        read_only: true
+        bind:
+          create_host_path: false
+    healthcheck:
+      <<: *pyhealth
+      test: ["CMD", "python", "-c", "import urllib.request;urllib.request.urlopen('http://127.0.0.1:8000/health',timeout=3)"]
+    depends_on:
+      anonymizer: {condition: service_healthy}
+      ollama: {condition: service_healthy}
+      litellm: {condition: service_healthy}
+    mem_limit: 1g
+
+  anonymizer:
+    <<: *hardening
+    build: services/anonymizer
+    image: llw-anonymizer:local
+    user: "10001:10001"
+    read_only: true
+    tmpfs: [/tmp]
+    networks: [internal]
+    healthcheck:
+      <<: *pyhealth
+      test: ["CMD", "python", "-c", "import urllib.request;urllib.request.urlopen('http://127.0.0.1:8000/health',timeout=3)"]
+    mem_limit: 512m
+
+  ollama:
+    <<: *hardening
+    image: ollama/ollama:0.40.15@sha256:0e59999e0e8f9fd4e704bd788a89b7e4cad399367fb1365f8c102ac662288761
+    user: "10001:10001"
+    read_only: true
+    tmpfs: [/tmp]
+    networks: [internal]
+    environment:
+      OLLAMA_MODELS: /models
+      HOME: /tmp
+      OLLAMA_MAX_LOADED_MODELS: ${OLLAMA_MAX_LOADED_MODELS:-2}
+      OLLAMA_KEEP_ALIVE: ${OLLAMA_KEEP_ALIVE:-5m}
+    volumes:
+      - ollama-models:/models
+    healthcheck:
+      test: ["CMD", "ollama", "list"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+    mem_limit: 12g
+
+  litellm:
+    <<: *hardening
+    image: ghcr.io/berriai/litellm:v1.108.3@sha256:f14d0a035d84d1a8bc98538faf5999e456641fd4cfa191822fd4be1934c1f4f6
+    user: "10001:10001"
+    read_only: true
+    tmpfs: [/tmp]
+    networks: [llm, egress]
+    secrets: [anthropic_api_key, litellm_master_key]
+    # Fail-closed wrapper (ADR 002 variant A): the keys exist only in the environment of this
+    # process. Assignment and export are separate so that `set -e` sees a failing `cat`.
+    entrypoint:
+      - /bin/sh
+      - -c
+      - >-
+        set -eu;
+        k="$$(cat /run/secrets/anthropic_api_key)";
+        m="$$(cat /run/secrets/litellm_master_key)";
+        [ -n "$$k" ] && [ -n "$$m" ] || exit 1;
+        export ANTHROPIC_API_KEY="$$k" LITELLM_MASTER_KEY="$$m";
+        exec litellm --config /etc/litellm/config.yaml --port 4000
+    environment:
+      HOME: /tmp
+      LITELLM_LOCAL_MODEL_COST_MAP: "True"
+      LITELLM_TELEMETRY_DISABLED: "true"
+      LITELLM_CLOUD_MODEL: anthropic/${CLOUD_MODEL:-claude-sonnet-5-5}
+    volumes:
+      - ./config/litellm/config.yaml:/etc/litellm/config.yaml:ro
+    healthcheck:
+      <<: *pyhealth
+      test: ["CMD", "python", "-c", "import urllib.request;urllib.request.urlopen('http://127.0.0.1:4000/health/liveliness',timeout=3)"]
+      start_period: 60s
+    mem_limit: 1g
+
+networks:
+  internal:
+    internal: true
+  llm:
+    internal: true
+  edge: {}
+  egress: {}
+
+volumes:
+  webui-data:
+  core-data:
+  rag-index:
+  ollama-models:
+
+secrets:
+  anthropic_api_key:
+    file: ./secrets/anthropic_api_key
+  litellm_master_key:
+    file: ./secrets/litellm_master_key
+  core_internal_key:
+    file: ./secrets/core_internal_key
+  audit_db_key:
+    file: ./secrets/audit_db_key

@@ -1,0 +1,12 @@
+# LiteLLM (ADR 002). Keys come from the environment of the wrapper in compose.yml.
+model_list:
+  - model_name: claude-sonnet-5-5
+    litellm_params:
+      model: os.environ/LITELLM_CLOUD_MODEL
+      api_key: os.environ/ANTHROPIC_API_KEY
+
+general_settings:
+  master_key: os.environ/LITELLM_MASTER_KEY
+
+litellm_settings:
+  turn_off_message_logging: true
