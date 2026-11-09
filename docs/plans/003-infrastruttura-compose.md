@@ -1,6 +1,6 @@
 # 003 — Infrastruttura Compose (fase 2)
 
-Stato: IN CORSO
+Stato: IN REVIEW
 Requisiti: NF-01, NF-02, NF-07, NF-08, F-20 (solo predisposizione dei segreti) (PRD) · Sezioni TRD: 2, 2.1, 2.2, 2.3, 2.4, 2.5, 3.1, 3.2, 3.3, 3.4, 5, 6
 Criticità: critica (tocca rete, segreti, anonymizer e le invarianti INV-2, INV-3, INV-5, INV-6)
 Branch: `feat/003-infrastruttura`, da `main` (dopo il merge di `feat/002-decisioni`)
@@ -533,7 +533,83 @@ Invarianti: INV-2 (quattro reti, `models-pull`, `test_egress`), INV-3 (segreti, 
 
 ## Log di implementazione
 
-(compilato dall'implementer)
+Eseguito dall'implementer il 2026-11-09 sul branch `feat/003-infrastruttura`, un commit per passo. Prerequisito (rete `llm` e wrapper fail-closed in TRD/ADR 002/004) verificato in `main`.
+
+### Passi e verifiche
+
+| Passo | Esito |
+|---|---|
+| 1. Skeleton core | `.\run.ps1 test` verde (35 test core); build `llw-core` 237 MB, `id` = uid 10001 |
+| 2. Skeleton anonymizer | 7 test; build `llw-anonymizer` 210 MB; `/analyze` risponde 501 con `stub: true` |
+| 3. Infrastruttura test e `check_image_pins` | ruff, format, mypy e pytest su `tests/security` verdi; `check_image_pins.py` = 0 (compose e Dockerfile) |
+| 4. Segreti | 8 test di `Sync-Secrets` verdi (PowerShell 5.1); `git check-ignore secrets/...` = 0 |
+| 5. Compose, litellm, test INV-3 e reti | `up` dei 4 servizi in 22 s, tutti healthy, uid 10001, `/ready` = `ready`; test del wrapper a tre casi verde (a: vuoto, b: mancante, c: positivo) |
+| 6. webui | healthy, `read_only: true` regge, uid 10001, `GET /health` 200; test statici e runtime verdi |
+| 7. `run.ps1` | `up`, `down`, `models-pull`, scollegamento di egress residuo (prova manuale: ollama collegato a mano a `llw_egress`, il successivo `up` lo ha scollegato) |
+| 8. INV-5 | marker assente da log, stdout, stderr e corpi 422/501 (unit e runtime) |
+| 9. `test_egress.ps1` | vedi tabella; `docker compose stop anonymizer` produce exit 2 con ERRORE su anonymizer e su core (controllo interno), non BLOCCATO |
+| 10. Smoke e documentazione | vedi sotto |
+
+Smoke finale (immagini in cache, dopo `down`): `.\run.ps1 up` exit 0 in 41,6 s (due misure: 43 e 41,6 s; limite NF-07 180 s). `docker compose ps`: 5 servizi healthy. `.\run.ps1 test-security`: 74 passati e 10 saltati nella parte statica, 10 runtime passati, `test_egress.ps1` conforme, nessun ERRORE. `.\run.ps1 test` verde. `check_image_pins.py` = 0, `check_secrets.py` = 0, ruff, format e mypy su `tests/security` verdi. `secrets/` e `.env` non tracciati. Con `docker compose stop litellm` il `/ready` del core risponde 503 con `{"status":"not_ready","checks":{"anonymizer":"ok","ollama":"ok","litellm":"fail"}}`. `docker compose -f compose.yml -f compose.gpu.yml config -q` = 0. Stack lasciato spento (`run.ps1 down`, senza `-v`).
+
+### `test_egress.ps1` (stack attivo)
+
+| Servizio | Controllo | TCP | DNS | HTTP |
+|---|---|---|---|---|
+| core | OK | BLOCCATO | BLOCCATO | BLOCCATO |
+| anonymizer | OK | BLOCCATO | BLOCCATO | BLOCCATO |
+| ollama | OK | BLOCCATO | BLOCCATO | BLOCCATO |
+| litellm | OK | RAGGIUNTO | RAGGIUNTO | RAGGIUNTO |
+| webui | OK | RAGGIUNTO | RAGGIUNTO | RAGGIUNTO (rischio accettato, ADR 004) |
+
+Isolamento della rete `llm` verso `litellm:4000`: webui, anonymizer e ollama BLOCCATO sia in TCP sia in DNS. Reti dei container come da tabella del piano; porta di webui solo `127.0.0.1:3000`.
+
+### Tempi
+
+- `up` con immagini in cache: 41,6 s e 43 s (esito 0).
+- `up` dei 4 servizi senza webui (immagini upstream già presenti, build di core e anonymizer): 22 s; build singola di `llw-core`: circa 13 s.
+- `models-pull` di `qwen3:1.7b` (1,4 GB) e `bge-m3` (1,2 GB): 244 s (circa 14 MB/s).
+- Pull delle immagini upstream (webui, litellm, ollama): in background prima dei passi, durata non misurata.
+
+### Immagini, versioni e digest (INV-6)
+
+| Immagine | Versione | Digest (indice) | Dimensione locale |
+|---|---|---|---|
+| Open WebUI | v0.13.3 | `sha256:46b59158e6558eeb980bc828e0f1b30238ad24d82ed84d5e5eda1dab2a082f14` | 6450 MB |
+| LiteLLM | v1.108.3 | `sha256:f14d0a035d84d1a8bc98538faf5999e456641fd4cfa191822fd4be1934c1f4f6` | 1815 MB |
+| Ollama | 0.40.15 (ultima release GitHub) | `sha256:0e59999e0e8f9fd4e704bd788a89b7e4cad399367fb1365f8c102ac662288761` | 8508 MB (include le librerie GPU) |
+| Python base | 3.12.16-slim-bookworm | `sha256:935c3c5b12357a7e10caa9c1e6ca5692344d97cf229832ef584be2cec9fc03df` | |
+| uv | 0.12.19 | `sha256:04d046b13e60d6bcec73cbc5e1cad25d680dea90c8573340950a0ac2d1aef424` | |
+| busybox (solo strumento) | 1.37 | `sha256:a7dbc319b1438115a207e11930dc4bb3e643dcb3ec0bdd694bb36cd8fad289ec` | |
+| `llw-core:local` | build locale | | 237 MB |
+| `llw-anonymizer:local` | build locale | | 210 MB |
+
+Dipendenze Python fissate (licenze verificate su PyPI il 2026-11-09): fastapi 0.162.2, uvicorn 0.54.0, pydantic-settings 2.16.2, httpx 0.28.1, pydantic 2.14.3 (anonymizer), pyyaml 6.0.3 e types-PyYAML 6.0.12.20261103 (dev). Modelli: `qwen3:1.7b` Apache-2.0 e `bge-m3` MIT, entrambi con il testo di licenza letto dal layer `license` del manifest su registry.ollama.ai.
+
+### Verifiche sui nomi e sulle versioni (dall'immagine, non dalla documentazione)
+
+- Open WebUI v0.13.3: tutte le variabili del piano esistono nel sorgente dell'immagine (`config.py`, `env.py`, `routers/*`), incluso `ENABLE_PERSISTENT_CONFIG`: il rischio R4 è chiuso con `ENABLE_PERSISTENT_CONFIG=false` (domanda aperta (b) non scattata). `curl` è presente nell'immagine; il comando originale è `bash start.sh` con WORKDIR `/app/backend`.
+- LiteLLM v1.108.3: `LITELLM_TELEMETRY_DISABLED` è un campo valido (`disabled: bool`, prefisso `LITELLM_TELEMETRY_`); `LITELLM_LOCAL_MODEL_COST_MAP` è citata nel sorgente (`proxy_server.py`) ma non ne ho verificato altro. `model: os.environ/LITELLM_CLOUD_MODEL` è accettato: il proxy parte ed elenca `claude-sonnet-5-5`. Nessuna chiamata reale ad Anthropic è stata fatta, quindi la risoluzione del modello a runtime non è provata.
+
+### Deviazioni dal piano
+
+1. **`Initialize-Volumes` usa `chown -R`** invece di `chown` senza `-R`: i volumi named ricevono al primo `up --no-start` il contenuto root dell'immagine (`/app/backend/data/cache/...`) e Open WebUI falliva con `PermissionError` su `data/cache/audio`.
+2. **webui `read_only: true` regge**, ma a ogni avvio Open WebUI tenta di scrivere in `open_webui/static` e registra circa 80 righe `ERROR ... Read-only file system`, senza conseguenze (UI, `/health` e asset statici rispondono 200). Documentato in `docs/operations.md`; nessuna deroga necessaria.
+3. `docker compose config` mantiene `$$` nel renderizzato: i test del wrapper lo riportano a `$` prima di verificare e di eseguirlo.
+4. `Sync-Secrets`: rifiuta (exit 1) `replace-me` e `sk-change-me` (risposta (c)); in più rifiuta un `LITELLM_MASTER_KEY` più corto di 32 caratteri, perché il core richiede almeno 32 caratteri (aggiunta non prevista). Nessuna ACL con `icacls` (suggerimento non adottato: su Docker Desktop i permessi dei file non sono applicati ai container).
+5. Il test sui log di webui ignora l'URL del banner `https://github.com/open-webui/open-webui`, che altrimenti farebbe fallire l'euristica su `github.com`. L'euristica resta debole (dichiarato nel test).
+6. Aggiunte non previste: `ENABLE_IMAGE_GENERATION`, `ENABLE_CODE_INTERPRETER`, `ENABLE_CODE_EXECUTION` a `false` (suggerimento del piano, nomi verificati); in core e anonymizer l'access log di uvicorn e i log di `httpx`/`httpcore` sono silenziati (altrimenti comparivano eventi con argomenti non interpolati); il template della route è registrato nel campo `check`, già in whitelist; l'immagine dell'anonymizer si chiama `llw-anonymizer:local`; `run.ps1` esporta `BIND_ADDRESS` (solo quella riga di `.env`) per i test runtime; `run.ps1` era salvato con BOM e accenti ed è stato riscritto in ASCII puro.
+7. `check_image_pins.py`: `find_violations` (per riga) è conservato come fallback; l'analisi YAML e dei Dockerfile sta in funzioni nuove (`find_compose_violations`, `find_dockerfile_violations`, `check_root`).
+8. Commit di coda `fix(security): spikes exit non-zero on ERRORE` (nota residua della review 002): gli spike non sono stati rieseguiti, solo `bash -n`.
+
+### Non verificato / note
+
+- Nessuna escalation: tutti i container girano come uid 10001 (verificato con `id -u` su core, anonymizer, ollama, litellm); per webui l'uid 10001 è stato verificato con `id -u` all'avvio. Non servono deroghe al non-root.
+- Il limite di memoria non è stato misurato in uso (`mem_limit` sono proposte, R14).
+- `host.docker.internal` non è misurato (come nello spike di ADR 004). Il tempo di `up` a freddo con download delle immagini upstream (circa 17 GB) non è stato misurato.
+- Warning di Starlette: `TestClient` con `httpx` è deprecato (consiglia `httpx2`); da affrontare in un piano successivo.
+- La licenza di Python (PSF) resta "da verificare" e busybox è accettato dall'owner in `docs/licenses.md`. Il modello locale `qwen3:1.7b` è un default provvisorio.
+- R8: il secret file `core_internal_key` risulta leggibile dal webui non-root su Docker Desktop (il wrapper non esce e `/health` risponde 200); i permessi non sono stati ispezionati stampando valori.
 
 ## Esito review
 
