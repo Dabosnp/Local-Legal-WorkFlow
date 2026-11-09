@@ -67,6 +67,6 @@ Regole operative del progetto "AI privata per lo studio legale". Il cosa è in [
 ## Stato
 
 - Piano 001 (fondamenta del repository): in corso.
-- ADR accettate: nessuna (001 e 006 arrivano al passo 9 del piano 001).
+- ADR accettate: 001 (Open WebUI come UI), 006 (RAG nel core con LanceDB).
 - ADR 009 (permessi archivio, fase 1): da scrivere.
 - Servizi implementati: nessuno.
