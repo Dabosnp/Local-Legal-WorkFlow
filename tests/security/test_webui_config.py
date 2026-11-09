@@ -33,6 +33,12 @@ EXPECTED_ENV = {
     "ENABLE_IMAGE_GENERATION": "false",
     "ENABLE_CODE_INTERPRETER": "false",
     "ENABLE_CODE_EXECUTION": "false",
+    # Service requests (title, tags, follow-up, autocomplete) would double the CPU load on the
+    # local model and, in the cloud mode, must never ride the chat flow (plan 004, R3-R4).
+    "ENABLE_TITLE_GENERATION": "false",
+    "ENABLE_TAGS_GENERATION": "false",
+    "ENABLE_FOLLOW_UP_GENERATION": "false",
+    "ENABLE_AUTOCOMPLETE_GENERATION": "false",
 }
 CORE_URL = "http://core:8000/v1"
 BIND = os.environ.get("BIND_ADDRESS", "127.0.0.1")
@@ -158,3 +164,22 @@ def test_runtime_logs_heuristic_no_external_hosts() -> None:
     for host in SUSPECT_HOSTS:
         if host in text:
             pytest.fail(f"riferimento a {host} nei log di webui")
+
+
+@pytest.mark.docker
+def test_runtime_task_switches_exist_in_image_and_are_off() -> None:
+    """Variables exist in this version, so a rename cannot silently re-enable the tasks."""
+    cid = _container_id()
+    env = dict(e.partition("=")[::2] for e in _inspect()["Config"]["Env"])
+    for name in (
+        "ENABLE_TITLE_GENERATION",
+        "ENABLE_TAGS_GENERATION",
+        "ENABLE_FOLLOW_UP_GENERATION",
+        "ENABLE_AUTOCOMPLETE_GENERATION",
+    ):
+        found = docker(
+            "exec", cid, "grep", "-c", f"os.getenv('{name}'", "/app/backend/open_webui/config.py"
+        )
+        if found.returncode != 0:
+            pytest.fail(f"variabile {name} non presente nella versione di Open WebUI in uso")
+        assert env.get(name, "").lower() == "false", name

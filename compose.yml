@@ -59,6 +59,10 @@ services:
       ENABLE_IMAGE_GENERATION: "false"
       ENABLE_CODE_INTERPRETER: "false"
       ENABLE_CODE_EXECUTION: "false"
+      ENABLE_TITLE_GENERATION: "false"
+      ENABLE_TAGS_GENERATION: "false"
+      ENABLE_FOLLOW_UP_GENERATION: "false"
+      ENABLE_AUTOCOMPLETE_GENERATION: "false"
     volumes:
       - webui-data:/app/backend/data
     healthcheck:
