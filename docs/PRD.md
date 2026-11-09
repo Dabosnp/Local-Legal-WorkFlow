@@ -80,9 +80,9 @@ Priorità: **M** = Must (MVP), **S** = Should, **C** = Could.
 | F-45 | Il sistema **non mostra citazioni inventate**: ogni citazione deve corrispondere a un brano effettivamente recuperato; quelle non verificabili vengono rimosse e segnalate | M |
 | F-46 | Se nell'archivio non c'è nulla di pertinente, il sistema lo dice invece di rispondere a memoria | M |
 | F-47 | L'utente può restringere la ricerca a un **cliente** o a un **fascicolo** | M |
-| F-48 | Separazione per utente: un praticante vede solo i fascicoli a cui è abilitato; il filtro vale anche sui risultati della ricerca, non solo nell'interfaccia | M |
+| F-48 | Separazione per utente: un praticante vede solo i fascicoli a cui è abilitato; il filtro vale anche sui risultati della ricerca, non solo nell'interfaccia — **rinviato oltre l'MVP (ADR 009)** | M |
 | F-49 | In modalità Cloud, anche i brani recuperati dall'archivio passano dalla pseudonimizzazione e compaiono nell'**anteprima** prima dell'invio | M |
-| F-50 | Il titolare vede lo stato dell'indicizzazione: documenti indicizzati, in coda, falliti (con motivo, senza contenuti) | M |
+| F-50 | Il titolare (nell'MVP: admin Open WebUI, ADR 009) vede lo stato dell'indicizzazione: documenti indicizzati, in coda, falliti (con motivo, senza contenuti) | M |
 | F-51 | I metadati cliente/fascicolo vengono ricavati dalla struttura delle cartelle (es. `Archivio\<Cliente>\<Fascicolo>\…`) | M |
 | F-52 | Filtri aggiuntivi per data e tipo di atto | C |
 
@@ -105,7 +105,7 @@ Priorità: **M** = Must (MVP), **S** = Should, **C** = Could.
 |---|---|---|
 | F-20 | Ogni invio al cloud viene registrato: data/ora, utente, provider, modello, testo inviato (pseudonimizzato), numero e tipo di entità mascherate, correzioni manuali, costo stimato | M |
 | F-21 | Il registro non contiene mai i dati reali né la tabella di corrispondenza | M |
-| F-22 | Il titolare può esportare il registro in CSV | M |
+| F-22 | Il titolare (nell'MVP: admin Open WebUI, ADR 009) può esportare il registro in CSV | M |
 | F-23 | Export in PDF leggibile | S |
 
 ### 5.4 Installazione e manutenzione
@@ -122,7 +122,7 @@ Priorità: **M** = Must (MVP), **S** = Should, **C** = Could.
 
 | ID | Area | Requisito |
 |---|---|---|
-| NF-01 | Privacy | Solo il servizio gateway può raggiungere internet; tutti gli altri sono isolati a livello di rete |
+| NF-01 | Privacy | Solo il servizio gateway può raggiungere internet; tutti gli altri sono isolati a livello di rete (rivisto da ADR 004: anche `webui` ha accesso, rischio accettato e mitigato da configurazione) |
 | NF-02 | Privacy | Nessun testo in chiaro (prompt, risposte, nomi) nei log applicativi |
 | NF-03 | Privacy | Nessuna telemetria verso terzi da nessun componente |
 | NF-04 | Qualità anonimizzazione | Recall ≥ 99% su CF, P.IVA, IBAN; ≥ 97% su nomi di persona; precisione ≥ 85% (sul gold set) |
@@ -164,10 +164,10 @@ Priorità: **M** = Must (MVP), **S** = Should, **C** = Could.
 | Docker Desktop su Windows instabile o lento | Medio | Script di diagnosi, limiti di memoria WSL2 documentati, hardware di riferimento |
 | Modello locale insufficiente | Medio | Set di compiti di valutazione in italiano giuridico; cloud come opzione |
 | Citazioni sbagliate o inventate | Alto (fiducia, responsabilità art. 13) | Verifica meccanica citazione ↔ brano recuperato; risposta "non trovato" se manca contesto |
-| Praticante vede fascicoli non autorizzati tramite la ricerca | Alto | Filtro permessi applicato nel core durante il recupero, coperto da test |
+| Praticante vede fascicoli non autorizzati tramite la ricerca | Alto | Filtro permessi applicato nel core durante il recupero, coperto da test — **rinviato oltre l'MVP (ADR 009)**: nell'MVP tutti gli utenti vedono tutto, rischio accettato dall'owner |
 | Scansioni di bassa qualità (OCR scarso) | Medio | OCR italiano, segnalazione dei documenti con testo estratto scarso nello stato indicizzazione |
 | Indicizzazione lenta sulla fascia base | Medio | Indicizzazione notturna, incrementale; misura in fase di pilota |
-| Archivi disordinati (nessuna struttura cliente/fascicolo) | Medio | Regola di mappatura cartelle configurabile; fallback "senza fascicolo" visibile solo al titolare |
+| Archivi disordinati (nessuna struttura cliente/fascicolo) | Medio | Regola di mappatura cartelle configurabile; fallback "senza fascicolo" (nell'MVP visibile a tutti, ADR 009) |
 | Licenze dei componenti | Medio | Verifica licenza prima di ogni nuova dipendenza (vedi WORKFLOW) |
 | Supply chain (es. pacchetti PyPI compromessi) | Alto | Versioni e digest fissati, lockfile con hash, aggiornamenti solo dopo test |
 

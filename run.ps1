@@ -43,6 +43,7 @@ function Invoke-ServiceChecks {
             $steps = @(
                 @('sync', '--locked'),
                 @('run', 'ruff', 'check', '.'),
+                @('run', 'ruff', 'format', '--check', '.'),
                 @('run', 'mypy'),
                 @('run', 'pytest')
             )

@@ -11,6 +11,8 @@ Regole operative del progetto "AI privata per lo studio legale". Il cosa è in [
 - Si lavora su branch `feat/NNN-…` o `fix/…`, con un commit per passo del piano.
 - Regole di escalation: vale WORKFLOW §7 (invarianti, licenze, porte/reti/segreti, test di sicurezza poco chiari, doppio `CHANGES REQUESTED`).
 - Nessun servizio si aggiunge o si accorpa senza ADR (intestazione del TRD).
+- La chiave Anthropic sta solo nel container `litellm`, tramite secret file (ADR 002). Mai `env_file: .env`.
+- Dopo ogni aggiornamento di Docker Desktop rieseguire `bash tests/security/spike_egress.sh` (ADR 004).
 - Niente `git add -A` o `git add .` alla cieca: aggiungere i file per nome e controllare `git status`.
 
 ## Convenzioni (TRD §8)
@@ -25,13 +27,13 @@ Regole operative del progetto "AI privata per lo studio legale". Il cosa è in [
 | ID | Invariante | Test |
 |---|---|---|
 | INV-1 | Nessun invio al cloud senza: pseudonimizzazione riuscita, bozza, approvazione, hash coerente | `tests/security/test_fail_closed.py` |
-| INV-2 | Solo `litellm` raggiunge internet | `tests/security/test_egress.ps1` |
+| INV-2 | Solo `litellm` e `webui` hanno una rete con accesso a internet; `core`, `anonymizer` e `ollama` non lo hanno (tranne `models-pull`). `webui` ha telemetria, aggiornamenti e download disattivati, verificati da test (ADR 004). `webui` non raggiunge `litellm` (rete `llm`) | `tests/security/test_egress.ps1` |
 | INV-3 | Chiavi provider solo in `litellm` | `tests/security/test_secrets.py` |
 | INV-4 | Tabella di corrispondenza mai nei log, nel registro, nel payload verso litellm | `tests/security/test_mapping_leak.py` |
 | INV-5 | Nessun testo in chiaro nei log | `tests/security/test_logs_no_pii.py` |
 | INV-6 | Immagini fissate per versione/digest, mai `latest` | check in CI (`tests/security/check_image_pins.py`) |
 | INV-7 | Nessun dato reale di clienti nel repository | review + scan (`tests/security/check_secrets.py`) |
-| INV-8 | Il retrieval non restituisce mai brani di fascicoli non consentiti all'utente. **rivista da ADR 009 (fase 1)**: nell'MVP non c'è filtro per fascicolo o utente | `tests/security/test_rag_permissions.py` (da definire secondo ADR 009) |
+| INV-8 | Il retrieval applica sempre il pre-filtro di accesso configurato nella query sull'indice, mai a posteriori; nell'MVP il filtro consente tutto (ADR 009). Gli endpoint amministrativi rispondono solo con chiave interna valida e ruolo admin Open WebUI | `tests/security/test_rag_permissions.py` (specifica in ADR 009) |
 | INV-9 | Nessuna citazione mostrata senza brano recuperato corrispondente | `tests/integration/test_citations.py` |
 | INV-10 | L'archivio è montato read-only e il core non vi scrive | `tests/security/test_archive_readonly.py` |
 | INV-11 | In modalità cloud nessun brano dell'archivio raggiunge litellm senza pseudonimizzazione e approvazione | `tests/security/test_fail_closed.py` |
@@ -40,7 +42,7 @@ Regole operative del progetto "AI privata per lo studio legale". Il cosa è in [
 
 - Nessun permesso per fascicolo o per utente.
 - Tutti gli utenti Open WebUI vedono tutto l'archivio.
-- Gli endpoint "solo titolare" (`/rag/status`, `/rag/reindex`) diventano "solo admin Open WebUI".
+- Gli endpoint amministrativi (`/rag/status`, `/rag/reindex`, `/audit/export`) sono "solo admin Open WebUI" (ADR 009).
 - Provider cloud: Anthropic tramite LiteLLM.
 
 ## Comandi (`run.ps1`)
@@ -67,7 +69,8 @@ Regole operative del progetto "AI privata per lo studio legale". Il cosa è in [
 ## Stato
 
 - Piano 001 (fondamenta del repository): CHIUSO (merge in main).
-- Piano 002 (decisioni architetturali, fase 1): APPROVATO, da implementare.
-- ADR accettate: 001 (Open WebUI come UI), 006 (RAG nel core con LanceDB).
-- ADR 009 (permessi archivio, fase 1): da scrivere.
+- Piano 002 (decisioni architetturali, fase 1): CHIUSO (merge in main).
+- ADR accettate: 001 (Open WebUI come UI), 002 (LiteLLM e chiave Anthropic), 003 (cifratura applicativa), 004 (egress di webui accettato, 5 servizi), 005 (anteprima e filtri; prototipo E2E rinviato alla fase cloud), 006 (RAG nel core con LanceDB), 009 (nessun permesso per fascicolo nell'MVP).
+- ADR aperte: 007, 008.
+- Licenze: [docs/licenses.md](docs/licenses.md).
 - Servizi implementati: nessuno.

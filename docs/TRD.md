@@ -19,22 +19,23 @@ flowchart LR
   B[Browser avvocato] -->|localhost:3000| W
   subgraph HOST["PC dello studio — Docker Desktop"]
     subgraph INT["rete internal (internal: true, nessun internet)"]
-      W[webui<br/>Open WebUI]
-      C[core<br/>FastAPI]
+      W[webui<br/>Open WebUI<br/>reti: internal + edge]
+      C[core<br/>FastAPI<br/>reti: internal + llm]
       A[anonymizer<br/>regole + rizzo-pii]
       O[ollama<br/>modello locale]
-      L[litellm<br/>gateway]
     end
-    subgraph EGR["rete egress"]
-      L
+    subgraph LLMN["rete llm (internal: true) + egress"]
+      L[litellm<br/>gateway<br/>reti: llm + egress]
     end
+    EDG(("rete edge<br/>internet, ADR 004")) --- W
   end
   ARC[(Cartella archivio<br/>sola lettura)] -.bind mount ro.-> C
   W -->|API OpenAI-compatibile| C
   C --> A
   C -->|chat + embedding| O
   C -->|solo testo approvato| L
-  L --> CLOUD[Provider LLM UE]
+  L --> CLOUD[Anthropic - ADR 002]
+  W -.->|egress accettato, mitigato da configurazione| NET((internet))
 ```
 
 ### 1.1 Principio guida
@@ -58,31 +59,32 @@ La logica sensibile (pseudonimizzazione, bozze, approvazione, ri-identificazione
 
 | Servizio | Immagine | Reti | Porte esposte | Ruolo |
 |---|---|---|---|---|
-| `webui` | Open WebUI, versione/digest fissati | internal + edge `[vedi 3.2]` | `3000` solo su localhost/LAN | Interfaccia chat, utenti, conversazioni |
-| `core` | build `services/core` | internal | nessuna | API OpenAI-compatibile, routing, **ingestione e retrieval (RAG)**, bozze, approvazione, ri-identificazione, registro |
+| `webui` | Open WebUI, versione/digest fissati | internal + edge (ADR 004) | `3000` solo su localhost/LAN | Interfaccia chat, utenti, conversazioni |
+| `core` | build `services/core` | internal + llm | nessuna | API OpenAI-compatibile, routing, **ingestione e retrieval (RAG)**, bozze, approvazione, ri-identificazione, registro |
 | `anonymizer` | build `services/anonymizer` | internal | nessuna | Rilevamento entità e pseudonimizzazione, stateless |
 | `ollama` | Ollama, versione/digest fissati | internal | nessuna | Modello locale di chat **e modello di embedding**; GPU NVIDIA via `compose.gpu.yml` |
-| `litellm` | LiteLLM proxy, versione/digest fissati | internal + egress | nessuna | **Unico** servizio con accesso a internet; chiavi provider, budget |
+| `litellm` | LiteLLM proxy, versione/digest fissati | llm + egress (non su `internal`) | nessuna | Servizio con egress verso il provider (anche `webui` ha egress via `edge`, ADR 004); chiavi provider; costo per richiesta (budget non applicato senza DB, ADR 002) |
 
 ### 2.1 `core`
 
-- Python 3.12, FastAPI, SQLite; tabelle sensibili cifrate (SQLCipher o cifratura applicativa — `[ADR]`).
+- Python 3.12, FastAPI, SQLite; colonne sensibili cifrate a livello applicativo con `cryptography` (ADR 003).
 - **Endpoint verso la UI (OpenAI-compatibili)**
   - `GET /v1/models` → espone i modelli virtuali `studio-locale`, `archivio-locale` e `studio-cloud-anonimizzato`.
   - `POST /v1/chat/completions` (con streaming).
     - `studio-locale` → inoltra a Ollama, senza archivio.
     - `archivio-locale` → retrieval sull'archivio (vedi 2.6) + Ollama, risposta con citazioni verificate.
     - `studio-cloud-anonimizzato` → se la richiesta usa l'archivio, prima il retrieval; poi domanda **e brani recuperati** vanno all'anonymizer, si crea una **bozza** e si restituisce in chat l'anteprima con le entità evidenziate e un `draft_id`. **Non invia nulla.**
-    - Filtri cliente/fascicolo passati come parametri del messaggio (es. `#cliente:Rossi #fascicolo:2026-014`) o tramite una Function di Open WebUI `[ADR 005]`.
+    - Filtri cliente/fascicolo passati come parametri del messaggio, interpretati dal core (sintassi proposta `[cliente=Rossi] [fascicolo=2026-014]`, perché `#` apre i suggerimenti di Open WebUI: ADR 005); una Filter Function è opzionale.
 - **Endpoint archivio**
-  - `GET /rag/status` → documenti indicizzati, in coda, falliti con codice di errore (mai contenuti). Solo titolare.
-  - `POST /rag/reindex` → reindicizzazione completa o di una sottocartella. Solo titolare.
-  - `GET /rag/source/{chunk_id}` → file, pagina ed estratto del brano citato, previa verifica dei permessi.
+  - `GET /rag/status` → documenti indicizzati, in coda, falliti con codice di errore (mai contenuti). Solo admin Open WebUI (ADR 009).
+  - `POST /rag/reindex` → reindicizzazione completa o di una sottocartella. Solo admin Open WebUI (ADR 009).
+  - `GET /rag/source/{chunk_id}` → file, pagina ed estratto del brano citato, previa verifica della chiave interna (ADR 009).
 - **Endpoint bozze**
   - `GET /drafts/{id}` → testo pseudonimizzato, entità, hash SHA-256.
   - `PATCH /drafts/{id}` → aggiunta/rimozione mascherature; ricalcola l'hash.
   - `POST /drafts/{id}/approve` → vedi flusso 4.2.
-- **Registro**: `GET /audit/export?format=csv`. Record con hash concatenato (ognuno include l'hash del precedente) per renderlo tamper-evident.
+- **Accesso e identità (ADR 009)**: il core accetta richieste solo con una chiave interna posseduta da `webui` (solo `webui` e `core`); l'identità dell'utente viene dagli header inoltrati da Open WebUI (`X-OpenWebUI-User-Id`, `-Name`, `-Email`, `-Role`, `X-OpenWebUI-Chat-Id`) e serve al registro (F-20). Gli endpoint admin (`/rag/status`, `/rag/reindex`, `/audit/export`) richiedono il ruolo `admin`.
+- **Registro**: `GET /audit/export?format=csv` (solo admin). Record con hash concatenato (ognuno include l'hash del precedente) per renderlo tamper-evident.
 - **Salute**: `GET /health` (liveness), `GET /ready` (dipendenze raggiungibili). Nessun contenuto.
 
 ### 2.2 `anonymizer`
@@ -106,18 +108,19 @@ La logica sensibile (pseudonimizzazione, bozze, approvazione, ri-identificazione
 
 ### 2.4 `litellm`
 
-- Unico detentore delle chiavi dei provider (Docker secrets o file con permessi ristretti, mai in `compose.yml`).
+- Unico detentore delle chiavi dei provider (secret file montato solo in `litellm`, mai in `compose.yml` né in `env_file`; ADR 002).
 - Accetta richieste solo con una chiave interna posseduta dal core.
-- Telemetria e logging dei payload disattivati; budget per studio.
-- Se si usa un solo provider, valutare via ADR la chiamata diretta dal core (un servizio in meno).
+- Telemetria e logging dei payload disattivati; costo per richiesta (`x-litellm-response-cost`); il budget non è applicato senza database (ADR 002).
+- Si resta a LiteLLM, non alla chiamata diretta dal core: vedi ADR 002.
 
 ### 2.5 `webui` (Open WebUI)
 
 - Unica connessione: il core come backend OpenAI.
 - Disattivati: RAG interno, web search, connessioni dirette ad altri provider, telemetria, controllo aggiornamenti. **Nomi esatti delle variabili verificati sulla versione fissata e coperti da test.**
-- Action "Approva e invia" che chiama `POST /drafts/{id}/approve`; contiene solo codice di collegamento, nessuna logica di sicurezza.
+- Action "Approva e invia" che chiama `POST /drafts/{id}/approve`; contiene solo codice di collegamento, nessuna logica di sicurezza. Anteprima come messaggio markdown del core; modifica delle mascherature e approvazione tramite Action Function (ADR 005, Open WebUI v0.13.3 con digest fissato; prototipo E2E rinviato alla fase cloud).
 - Branding non modificato (vincolo di licenza).
-- Il RAG interno di Open WebUI resta **disattivato**: il retrieval è solo nel core, dove valgono permessi e verifica delle citazioni.
+- Inoltro dell'identità: `ENABLE_FORWARD_USER_INFO_HEADERS=true` (default `False`, verificato su v0.13.3); gli header sono inviati anche verso le connessioni OpenAI (ADR 009). La chiave della connessione OpenAI verso il core è la chiave interna.
+- Il RAG interno di Open WebUI resta **disattivato**: il retrieval è solo nel core, dove valgono il pre-filtro di accesso e la verifica delle citazioni.
 
 ### 2.6 RAG (dentro `core`)
 
@@ -132,7 +135,7 @@ Il RAG è un modulo del core (`services/core/rag/`) con due parti: un **worker d
 | Parsing | Docling per PDF e DOCX (struttura, intestazioni, numero di pagina) | Versione fissata, modelli inclusi nell'immagine in build |
 | OCR | OCRmyPDF + Tesseract `ita` per PDF senza testo | Documenti con poco testo estratto marcati `low_text` nello stato |
 | Chunking | Strutturale (articoli, clausole, paragrafi, sezioni di atti), 300–800 token, overlap ridotto | Ogni chunk conserva file, pagina/e, titolo di sezione |
-| Metadati | `cliente`, `fascicolo` dalla struttura delle cartelle tramite regola configurabile (`ARCHIVE_PATH_PATTERN`), più hash file, data, tipo file | File fuori schema → `fascicolo = null`, visibili solo al titolare |
+| Metadati | `cliente`, `fascicolo` dalla struttura delle cartelle tramite regola configurabile (`ARCHIVE_PATH_PATTERN`), più hash file, data, tipo file | File fuori schema → `fascicolo = null` (nell'MVP visibile a tutti, ADR 009) |
 | Embedding | `bge-m3` via Ollama, a lotti | Coda persistente su SQLite con ripresa dopo riavvio |
 | Indice | **LanceDB embedded** nel volume `rag-index`: vettori densi + indice full-text (BM25) sugli stessi chunk | Backup = copia della cartella; nessun servizio aggiuntivo (ADR 006) |
 
@@ -140,7 +143,7 @@ Cancellazione o rinomina di un file → rimozione o aggiornamento dei relativi c
 
 #### Retrieval
 
-1. Filtro **obbligatorio** sui fascicoli consentiti all'utente (dalla tabella permessi del core), applicato come pre-filtro nella query sull'indice, mai a posteriori sui risultati mostrati.
+1. **Pre-filtro di accesso** configurato, sempre invocato e applicato nella query sull'indice, mai a posteriori sui risultati mostrati. Nell'MVP consente tutto (ADR 009); è il punto di estensione per F-48.
 2. Filtri opzionali cliente/fascicolo richiesti dall'utente.
 3. Ricerca **ibrida**: densa (bge-m3) + full-text BM25, fuse con Reciprocal Rank Fusion. Il full-text aiuta su "art. 1453 c.c.", numeri di RG, nomi.
 4. Reranking con `bge-reranker-v2-m3` su CPU sui primi 30 candidati, attivabile da `RERANK_ENABLED` (default acceso sulla fascia consigliata, da misurare sulla base).
@@ -165,26 +168,31 @@ I brani recuperati sono parte del testo inviato: passano dall'anonymizer **insie
 ```yaml
 networks:
   internal:
-    internal: true   # nessuna uscita verso internet
-  egress: {}         # solo litellm (e il job models-pull)
+    internal: true   # webui, core, anonymizer, ollama: nessuna uscita verso internet
+  llm:
+    internal: true   # solo core e litellm: webui non raggiunge litellm (ADR 004)
+  egress: {}         # litellm (e il job models-pull)
+  edge: {}           # solo webui, per la porta pubblicata; ha accesso a internet (ADR 004)
 ```
+
+La rete `edge` per la pubblicazione della UI è decisa da ADR 004: una rete `edge` dà accesso a internet su Docker Desktop, rischio accettato per `webui`.
 
 ### 3.2 Esposizione della UI
 
-I container solo su rete `internal: true` non possono pubblicare porte. `webui` è quindi collegato anche a una rete `edge` dedicata, con porta pubblicata **solo su `127.0.0.1:3000`** per default (`BIND_ADDRESS` in `.env` per l'accesso dalla LAN). Il test di egress verifica che `webui` non raggiunga internet `[DA VERIFICARE: su Docker Desktop serve una regola aggiuntiva o un proxy davanti; decidere via ADR]`.
+I container solo su rete `internal: true` non possono pubblicare porte. `webui` è quindi collegato anche a una rete `edge` dedicata, con porta pubblicata **solo su `127.0.0.1:3000`** per default (`BIND_ADDRESS` in `.env` per l'accesso dalla LAN). Lo spike di ADR 004 ha misurato che su Docker Desktop 4.92.0 un container su una rete `edge` raggiunge internet. Decisione dell'owner (ADR 004, 2026-11-09): `webui` resta su `internal` + `edge` con porta su `${BIND_ADDRESS:-127.0.0.1}:3000`, senza proxy (5 servizi); l'egress di `webui` è un rischio residuo accettato e mitigato da configurazione (telemetria, aggiornamenti, web search, connessioni dirette e download disattivati, `OFFLINE_MODE`), verificata da test.
 
 ### 3.3 Invarianti tecniche (verificate da test)
 
 | ID | Invariante | Test |
 |---|---|---|
 | INV-1 | Nessun invio al cloud senza: pseudonimizzazione riuscita → bozza → approvazione → hash coerente | `tests/security/test_fail_closed.py` |
-| INV-2 | Solo `litellm` raggiunge internet | `tests/security/test_egress.ps1` |
+| INV-2 | Solo `litellm` e `webui` hanno una rete con accesso a internet; `core`, `anonymizer` e `ollama` non lo hanno (tranne il job `models-pull`). `webui` ha telemetria, aggiornamenti e download disattivati, verificati da test di configurazione (ADR 004). `webui` non raggiunge `litellm` (rete `llm` dedicata a core↔litellm) | `tests/security/test_egress.ps1` |
 | INV-3 | Chiavi provider solo in `litellm` | `tests/security/test_secrets.py` |
 | INV-4 | Tabella di corrispondenza mai nei log, nel registro, nel payload verso litellm | `tests/security/test_mapping_leak.py` |
 | INV-5 | Nessun testo in chiaro nei log | `tests/security/test_logs_no_pii.py` |
 | INV-6 | Immagini fissate per versione/digest, mai `latest` | check in CI |
 | INV-7 | Nessun dato reale di clienti nel repository | review + scan |
-| INV-8 | Il retrieval non restituisce mai brani di fascicoli non consentiti all'utente | `tests/security/test_rag_permissions.py` |
+| INV-8 | Il retrieval applica sempre il pre-filtro di accesso configurato nella query sull'indice, mai a posteriori; nell'MVP il filtro consente tutto (ADR 009). Gli endpoint amministrativi rispondono solo con chiave interna valida e ruolo admin Open WebUI. | `tests/security/test_rag_permissions.py` |
 | INV-9 | Nessuna citazione mostrata senza brano recuperato corrispondente | `tests/integration/test_citations.py` |
 | INV-10 | L'archivio è montato read-only e il core non vi scrive | `tests/security/test_archive_readonly.py` |
 | INV-11 | In modalità cloud nessun brano dell'archivio raggiunge litellm senza pseudonimizzazione e approvazione | `tests/security/test_fail_closed.py` |
@@ -221,7 +229,7 @@ sequenceDiagram
   U->>W: domanda (archivio-locale, filtro fascicolo opz.)
   W->>C: /v1/chat/completions
   C->>O: embedding della domanda
-  C->>C: ricerca ibrida con filtro permessi + reranking
+  C->>C: ricerca ibrida con pre-filtro di accesso + reranking
   alt nessun brano pertinente
     C-->>W: "Nell'archivio non ho trovato nulla di pertinente"
   else brani trovati
@@ -268,7 +276,7 @@ sequenceDiagram
 - Variabili principali: `LOCAL_MODEL`, `USE_GPU`, `BIND_ADDRESS`, `CLOUD_PROVIDER`, `CLOUD_MODEL`, `ANON_TIMEOUT_S`, `AUDIT_DB_KEY_FILE`.
 - Variabili RAG: `ARCHIVE_PATH` (percorso Windows della cartella), `ARCHIVE_PATH_PATTERN` (es. `{cliente}/{fascicolo}/**`), `ARCHIVE_SCAN_INTERVAL_S`, `EMBED_MODEL`, `RERANK_ENABLED`, `TOP_K`, `RELEVANCE_THRESHOLD`, `INGEST_SCHEDULE` (finestra oraria per indicizzazioni pesanti).
 - Il volume `rag-index` è incluso nel backup (F-34); la cartella dell'archivio no, è dello studio.
-- Segreti come file in `secrets/` (esclusa da git), montati come Docker secrets.
+- Segreti come file in `secrets/` (esclusa da git), montati come Docker secrets (ADR 002). `run.ps1 up` legge da `.env` solo `ANTHROPIC_API_KEY` e `LITELLM_MASTER_KEY` e li scrive in `secrets/` senza BOM né newline finale; la chiave Anthropic è montata solo in `litellm`, che la esporta con un entrypoint wrapper e la legge con `os.environ/`. Mai `env_file: .env`.
 
 ## 6. Struttura del repository
 
@@ -325,11 +333,12 @@ sequenceDiagram
 
 | ADR | Tema | Stato |
 |---|---|---|
-| 001 | Open WebUI come interfaccia (vs LibreChat) | Da formalizzare |
-| 002 | LiteLLM vs chiamata diretta dal core | Aperta |
-| 003 | Cifratura SQLite: SQLCipher vs applicativa | Aperta |
-| 004 | Esposizione `webui` e isolamento egress su Docker Desktop | Aperta |
-| 005 | Anteprima e filtri archivio: Action/Function Open WebUI vs pagina servita dal core | Aperta |
-| 006 | RAG dentro il core con LanceDB embedded ed embedding via Ollama (vs servizi separati Qdrant + ingest) | Proposta |
+| 001 | Open WebUI come interfaccia (vs LibreChat) | Accettata |
+| 002 | LiteLLM vs chiamata diretta dal core; gestione della chiave Anthropic | Accettata |
+| 003 | Cifratura SQLite: SQLCipher vs applicativa | Accettata |
+| 004 | Esposizione `webui` e isolamento egress su Docker Desktop | Accettata (egress di `webui` accettato dall'owner, 5 servizi) |
+| 005 | Anteprima e filtri archivio: Action/Function Open WebUI vs pagina servita dal core | Accettata — prototipo E2E rinviato alla fase cloud |
+| 006 | RAG dentro il core con LanceDB embedded ed embedding via Ollama (vs servizi separati Qdrant + ingest) | Accettata |
 | 007 | Soglie di qualità RAG e tolleranza di regressione | Aperta — dopo la prima misura |
 | 008 | Accesso a un archivio su NAS/cartella di rete da Docker Desktop | Aperta |
+| 009 | Nessun permesso per fascicolo nell'MVP; identità dagli header di Open WebUI; INV-8 rivista | Accettata |
