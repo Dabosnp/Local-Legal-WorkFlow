@@ -104,7 +104,14 @@ for s in a b c; do
   INSPECT[$s]="$(in_inspect "$s")"
   CONFIG[$s]="$(in_config "$s")"
 done
-secrets_leak="$(yn "$(dc config 2>/dev/null | awk '/^secrets:/{on=1} on' | grep -c -F "$VALUE")")"
+secrets_leak() { # -> SI | NO | ERRORE (ERRORE if `compose config` fails or is empty)
+  local cfg
+  cfg="$(dc config 2>/dev/null)" || { echo ERRORE; return; }
+  [ -n "$cfg" ] || { echo ERRORE; return; }
+  yn "$(printf '%s
+' "$cfg" | awk '/^secrets:/{on=1} on' | grep -c -F "$VALUE")"
+}
+SECRETS_LEAK="$(secrets_leak)"
 for s in a b c; do
   docker restart "$(dc ps -q "$s")" >/dev/null 2>&1
   sleep 2
@@ -120,5 +127,12 @@ echo "| A: secret file + entrypoint | ${SEES[a]} | ${INSPECT[a]} | ${CONFIG[a]} 
 echo "| B: secret da environment + entrypoint | ${SEES[b]} | ${INSPECT[b]} | ${CONFIG[b]} | ${RESTART[b]} |"
 echo "| C: interpolazione environment | ${SEES[c]} | ${INSPECT[c]} | ${CONFIG[c]} | ${RESTART[c]} |"
 echo
-echo "Valore nella sezione secrets di compose config: $secrets_leak"
+echo "Valore nella sezione secrets di compose config: $SECRETS_LEAK"
+# Any ERRORE cell means the measurement is not valid: exit non-zero (never report it as a pass).
+for cell in "${SEES[@]}" "${INSPECT[@]}" "${CONFIG[@]}" "${RESTART[@]}" "$SECRETS_LEAK"; do
+  if [ "$cell" = ERRORE ]; then
+    echo "misura non valida: almeno una cella e ERRORE" >&2
+    exit 4
+  fi
+done
 exit 0
