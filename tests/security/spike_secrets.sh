@@ -11,7 +11,11 @@ IMAGE='busybox:1.37@sha256:a7dbc319b1438115a207e11930dc4bb3e643dcb3ec0bdd694bb36
 PROJECT='llw-spike-secrets'
 VALUE="dummy-not-a-key-$$"
 
-tmp="$(mktemp -d)"
+tmp="$(mktemp -d)" || {
+  echo "mktemp failed: results not valid" >&2
+  exit 2
+}
+[ -n "$tmp" ] && [ -d "$tmp" ] || exit 2
 tmpw="$(cygpath -m "$tmp" 2>/dev/null || echo "$tmp")" # path form understood by docker.exe
 cleanup() {
   docker compose -p "$PROJECT" --project-directory "$tmpw" -f "$tmpw/compose.yml" \
@@ -67,26 +71,38 @@ sleep 2
 
 yn() { if [ "$1" -gt 0 ] 2>/dev/null; then echo SI; else echo NO; fi; }
 
-sees_var() { # service
-  local cid
+sees_var() { # service -> SI | NO | ERRORE
+  local cid out rc
   cid="$(dc ps -q "$1")"
-  yn "$(docker exec "$cid" sh -c "tr '\\0' '\\n' </proc/1/environ | grep -c '^SPIKE_KEY=$VALUE\$'" 2>/dev/null)"
+  [ -n "$cid" ] || { echo ERRORE; return; }
+  out="$(docker exec "$cid" sh -c "tr '\0' '\n' </proc/1/environ | grep -c '^SPIKE_KEY=$VALUE\$'" 2>/dev/null)"
+  rc=$?
+  # grep -c exits 1 when the count is 0; 2 or more means the command could not run.
+  if [ "$rc" -ge 2 ]; then echo ERRORE; else yn "$out"; fi
 }
-in_inspect() { # service
-  local cid
+in_inspect() { # service -> SI | NO | ERRORE
+  local cid env
   cid="$(dc ps -q "$1")"
-  yn "$(docker inspect -f '{{json .Config.Env}}' "$cid" | grep -c -F "$VALUE")"
+  [ -n "$cid" ] || { echo ERRORE; return; }
+  env="$(docker inspect -f '{{json .Config.Env}}' "$cid" 2>/dev/null)" || { echo ERRORE; return; }
+  yn "$(printf '%s\n' "$env" | grep -c -F "$VALUE")"
 }
 config_block() { # service: rendered `compose config` block of one service
   dc config 2>/dev/null | awk -v svc="  $1:" '
     $0 == svc {on=1; next} on && /^  [a-z]/ {on=0} on {print}'
+}
+in_config() { # service -> SI | NO | ERRORE
+  local block
+  block="$(config_block "$1")"
+  [ -n "$block" ] || { echo ERRORE; return; }
+  yn "$(printf '%s\n' "$block" | grep -c -F "$VALUE")"
 }
 
 declare -A SEES INSPECT CONFIG RESTART
 for s in a b c; do
   SEES[$s]="$(sees_var "$s")"
   INSPECT[$s]="$(in_inspect "$s")"
-  CONFIG[$s]="$(yn "$(config_block "$s" | grep -c -F "$VALUE")")"
+  CONFIG[$s]="$(in_config "$s")"
 done
 secrets_leak="$(yn "$(dc config 2>/dev/null | awk '/^secrets:/{on=1} on' | grep -c -F "$VALUE")")"
 for s in a b c; do

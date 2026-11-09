@@ -18,15 +18,23 @@ cleanup() {
 }
 trap cleanup EXIT
 
-probe() { # container, kind -> RAGGIUNTO | BLOCCATO
-  local c="$1" rc
+probe() { # container, kind -> RAGGIUNTO | BLOCCATO | ERRORE
+  local c="$1" rc running
+  running="$(docker inspect -f '{{.State.Running}}' "$c" 2>/dev/null)"
+  if [ "$running" != true ]; then echo ERRORE; return; fi
   case "$2" in
     tcp) docker exec "$c" timeout 8 nc -w 5 1.1.1.1 80 </dev/null >/dev/null 2>&1 ;;
     dns) docker exec "$c" timeout 10 nslookup example.com >/dev/null 2>&1 ;;
     http) docker exec "$c" timeout 10 wget -q -T 5 -O /dev/null http://example.com/ >/dev/null 2>&1 ;;
   esac
   rc=$?
-  if [ "$rc" -eq 0 ]; then echo RAGGIUNTO; else echo BLOCCATO; fi
+  # 125/126/127: docker exec or the command could not run (not a network result).
+  # 124/143: busybox timeout fired, the destination was not reached.
+  case "$rc" in
+    0) echo RAGGIUNTO ;;
+    125 | 126 | 127) echo ERRORE ;;
+    *) echo BLOCCATO ;;
+  esac
 }
 
 declare -A TCP DNS HTTP HOSTPORT DPORT
@@ -60,6 +68,7 @@ docker run -d --name "$P-s1" --network "$P-int1" "$IMAGE" sleep 600 >/dev/null 2
 measure S1 "$P-s1" 0
 
 # run_dual: create on edge, connect internal, start. Args: name, edge, internal, extra docker args
+FAILED=0
 run_dual() {
   local name="$1" edge="$2" int="$3"
   shift 3
@@ -71,13 +80,13 @@ run_dual() {
 # S2: internal + normal edge
 docker network create --internal "$P-int2" >/dev/null 2>&1
 docker network create "$P-edge2" >/dev/null 2>&1
-run_dual "$P-s2" "$P-edge2" "$P-int2" "$IMAGE" sleep 600
+run_dual "$P-s2" "$P-edge2" "$P-int2" "$IMAGE" sleep 600 || { echo "run_dual failed: s2" >&2; FAILED=1; }
 measure S2 "$P-s2" 0
 
 # S3: as S2, with published port on 127.0.0.1
 docker network create --internal "$P-int3" >/dev/null 2>&1
 docker network create "$P-edge3" >/dev/null 2>&1
-run_dual "$P-s3" "$P-edge3" "$P-int3" -p "127.0.0.1:$HOST_PORT:8080" "$IMAGE" httpd -f -p 8080
+run_dual "$P-s3" "$P-edge3" "$P-int3" -p "127.0.0.1:$HOST_PORT:8080" "$IMAGE" httpd -f -p 8080 || { echo "run_dual failed: s3" >&2; FAILED=1; }
 sleep 2
 measure S3 "$P-s3" 1
 docker rm -f "$P-s3" >/dev/null 2>&1
@@ -85,7 +94,7 @@ docker rm -f "$P-s3" >/dev/null 2>&1
 # S4: as S3, edge without IP masquerade
 docker network create --internal "$P-int4" >/dev/null 2>&1
 docker network create -o com.docker.network.bridge.enable_ip_masquerade=false "$P-edge4" >/dev/null 2>&1
-run_dual "$P-s4" "$P-edge4" "$P-int4" -p "127.0.0.1:$HOST_PORT:8080" "$IMAGE" httpd -f -p 8080
+run_dual "$P-s4" "$P-edge4" "$P-int4" -p "127.0.0.1:$HOST_PORT:8080" "$IMAGE" httpd -f -p 8080 || { echo "run_dual failed: s4" >&2; FAILED=1; }
 sleep 2
 measure S4 "$P-s4" 1
 docker rm -f "$P-s4" >/dev/null 2>&1
@@ -94,7 +103,7 @@ docker rm -f "$P-s4" >/dev/null 2>&1
 S5NOTE="creazione della rete edge riuscita"
 if docker network create -o com.docker.network.bridge.gateway_mode_ipv4=isolated "$P-edge5" >/dev/null 2>&1; then
   docker network create --internal "$P-int5" >/dev/null 2>&1
-  run_dual "$P-s5" "$P-edge5" "$P-int5" -p "127.0.0.1:$HOST_PORT:8080" "$IMAGE" httpd -f -p 8080
+  run_dual "$P-s5" "$P-edge5" "$P-int5" -p "127.0.0.1:$HOST_PORT:8080" "$IMAGE" httpd -f -p 8080 || { echo "run_dual failed: s5" >&2; FAILED=1; }
   sleep 2
   measure S5 "$P-s5" 1
   docker rm -f "$P-s5" >/dev/null 2>&1
@@ -121,4 +130,8 @@ for s in S-ctrl S0 S1 S2 S3 S4 S5; do
 done
 echo
 echo "S5: $S5NOTE"
+if [ "$FAILED" -ne 0 ]; then
+  echo "misura incompleta: almeno un container non e stato creato" >&2
+  exit 3
+fi
 exit 0
