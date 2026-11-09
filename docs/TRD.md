@@ -66,7 +66,7 @@ La logica sensibile (pseudonimizzazione, bozze, approvazione, ri-identificazione
 
 ### 2.1 `core`
 
-- Python 3.12, FastAPI, SQLite; tabelle sensibili cifrate (SQLCipher o cifratura applicativa — `[ADR]`).
+- Python 3.12, FastAPI, SQLite; colonne sensibili cifrate a livello applicativo con `cryptography` (ADR 003).
 - **Endpoint verso la UI (OpenAI-compatibili)**
   - `GET /v1/models` → espone i modelli virtuali `studio-locale`, `archivio-locale` e `studio-cloud-anonimizzato`.
   - `POST /v1/chat/completions` (con streaming).

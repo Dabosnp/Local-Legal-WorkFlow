@@ -3,7 +3,9 @@ name = "llw-core"
 version = "0.0.0"
 description = "Local Legal WorkFlow - core service"
 requires-python = ">=3.12,<3.13"
-dependencies = []
+dependencies = [
+    "cryptography==50.0.2",
+]
 
 [tool.uv]
 package = false
@@ -30,3 +32,4 @@ exclude = ['^.venv/']
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+pythonpath = ["."]
