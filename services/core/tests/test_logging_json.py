@@ -47,7 +47,8 @@ def test_exception_logged_as_type_only() -> None:
 def test_user_id_is_whitelisted_but_name_email_role_are_not() -> None:
     stream = io.StringIO()
     _logger(stream).info(
-        "e", extra={"user_id": "u-1", "name": "N-SECRET", "email": "E-SECRET", "role": "R-SECRET"}
+        "e",
+        extra={"user_id": "u-1", "user_name": "N-SECRET", "email": "E-SECRET", "role": "R-SECRET"},
     )
     line = stream.getvalue()
     assert json.loads(line)["user_id"] == "u-1"
