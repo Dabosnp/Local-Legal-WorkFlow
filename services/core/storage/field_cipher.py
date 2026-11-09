@@ -32,6 +32,13 @@ class DecryptionError(Exception):
         super().__init__("decryption failed")
 
 
+class TextEncodingError(ValueError):
+    """Raised when text cannot be encoded as UTF-8. The message never contains the text."""
+
+    def __init__(self) -> None:
+        super().__init__("text is not valid UTF-8")
+
+
 class KeyFileError(Exception):
     """Raised when the key file is malformed. The message never contains the value."""
 
@@ -47,6 +54,14 @@ def load_key(path: Path) -> bytes:
     if len(key) != _KEY_LEN:
         raise KeyFileError(f"key must decode to {_KEY_LEN} bytes")
     return key
+
+
+def _utf8(text: str) -> bytes:
+    try:
+        return text.encode("utf-8")
+    except UnicodeEncodeError:
+        # The original exception carries the text in `.object`: do not chain it.
+        raise TextEncodingError from None
 
 
 def _derive(master_key: bytes, info: bytes) -> bytes:
@@ -66,21 +81,34 @@ class FieldCipher:
         return "FieldCipher(<redacted>)"
 
     def encrypt(self, plaintext: str, *, aad: str) -> bytes:
+        """Encrypt `plaintext`. `aad` should hold `table.column` and the row primary key."""
+        header = bytes([FORMAT_VERSION])
         nonce = os.urandom(_NONCE_LEN)
-        body = self._aead.encrypt(nonce, plaintext.encode("utf-8"), aad.encode("utf-8"))
-        return bytes([FORMAT_VERSION]) + nonce + body
+        # The version byte is part of the authenticated data: the v1 format is frozen.
+        body = self._aead.encrypt(nonce, _utf8(plaintext), header + _utf8(aad))
+        return header + nonce + body
 
     def decrypt(self, blob: bytes, *, aad: str) -> str:
         if len(blob) < 1 + _NONCE_LEN + _TAG_LEN or blob[0] != FORMAT_VERSION:
             raise DecryptionError
+        header = blob[:1]
         nonce = blob[1 : 1 + _NONCE_LEN]
         try:
-            plain = self._aead.decrypt(nonce, blob[1 + _NONCE_LEN :], aad.encode("utf-8"))
+            aad_bytes = header + _utf8(aad)
+        except TextEncodingError:
+            raise DecryptionError from None
+        try:
+            plain = self._aead.decrypt(nonce, blob[1 + _NONCE_LEN :], aad_bytes)
             return plain.decode("utf-8")
         except (InvalidTag, UnicodeDecodeError):
             raise DecryptionError from None
 
     def blind_index(self, value: str, *, context: str) -> bytes:
-        """Deterministic keyed hash for equality lookups, separated per context."""
-        message = context.encode("utf-8") + b"\x00" + value.encode("utf-8")
+        """Deterministic keyed hash for equality lookups, separated per context.
+
+        The caller normalizes `value` first (ADR 003: NFC, and case when appropriate).
+        """
+        if "\x00" in context:
+            raise ValueError("invalid blind index context")
+        message = _utf8(context) + b"\x00" + _utf8(value)
         return hmac.new(self._blind_key, message, hashlib.sha256).digest()

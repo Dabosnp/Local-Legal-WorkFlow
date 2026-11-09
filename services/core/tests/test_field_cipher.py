@@ -3,8 +3,15 @@ import sqlite3
 from pathlib import Path
 
 import pytest
+from cryptography.exceptions import InvalidTag
 
-from storage.field_cipher import DecryptionError, FieldCipher, KeyFileError, load_key
+from storage.field_cipher import (
+    DecryptionError,
+    FieldCipher,
+    KeyFileError,
+    TextEncodingError,
+    load_key,
+)
 
 KEY = bytes(range(32))
 OTHER_KEY = bytes(range(1, 33))
@@ -115,3 +122,62 @@ def test_plaintext_never_reaches_sqlite_file(tmp_path: Path) -> None:
     (stored,) = conn.execute("SELECT real_value FROM mapping").fetchone()
     conn.close()
     assert cipher.decrypt(stored, aad="mapping.real_value") == MARKER
+
+
+def test_empty_string_roundtrip_has_minimal_blob_size() -> None:
+    cipher = FieldCipher(KEY)
+    blob = cipher.encrypt("", aad="a")
+    assert len(blob) == 1 + 12 + 16
+    assert cipher.decrypt(blob, aad="a") == ""
+
+
+def test_tampered_nonce_fails() -> None:
+    cipher = FieldCipher(KEY)
+    blob = bytearray(cipher.encrypt(MARKER, aad="a"))
+    blob[1] ^= 0x01
+    with pytest.raises(DecryptionError):
+        cipher.decrypt(bytes(blob), aad="a")
+
+
+def test_invalid_base64_key_does_not_leak_value_or_repr(tmp_path: Path) -> None:
+    secret = "NOT-BASE64-VALUE-@@@-secret"
+    path = tmp_path / "key"
+    path.write_text(secret)
+    with pytest.raises(KeyFileError) as info:
+        load_key(path)
+    rendered = str(info.value) + repr(info.value) + repr(info.value.args)
+    assert secret not in rendered
+    assert info.value.__cause__ is None
+    assert info.value.__suppress_context__
+
+
+def test_constructor_rejects_wrong_key_length() -> None:
+    with pytest.raises(KeyFileError):
+        FieldCipher(b"short")
+
+
+def test_lone_surrogates_raise_generic_error_without_plaintext() -> None:
+    cipher = FieldCipher(KEY)
+    text = "secret-" + chr(0xD800) + "-text"
+    with pytest.raises(TextEncodingError) as info:
+        cipher.encrypt(text, aad="a")
+    assert info.value.__cause__ is None
+    assert info.value.__suppress_context__
+    assert "secret" not in str(info.value) + repr(info.value) + repr(info.value.args)
+    with pytest.raises(TextEncodingError):
+        cipher.blind_index(text, context="c")
+
+
+def test_version_byte_is_part_of_the_authenticated_data() -> None:
+    cipher = FieldCipher(KEY)
+    blob = cipher.encrypt(MARKER, aad="a")
+    nonce, body = blob[1:13], blob[13:]
+    # The AAD is version byte + aad: decrypting with the aad alone must fail.
+    with pytest.raises(InvalidTag):
+        cipher._aead.decrypt(nonce, body, b"a")
+    assert cipher._aead.decrypt(nonce, body, b"\x01a").decode() == MARKER
+
+
+def test_blind_index_rejects_nul_in_context() -> None:
+    with pytest.raises(ValueError):
+        FieldCipher(KEY).blind_index("x", context="a\x00b")
