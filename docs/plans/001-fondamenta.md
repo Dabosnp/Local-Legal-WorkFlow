@@ -1,6 +1,6 @@
 # 001 — Fondamenta del repository
 
-Stato: IN CORSO
+Stato: IN REVIEW
 Requisiti: F-30, F-31 (PRD) · Sezioni TRD: 3.3, 5, 6, 8
 Criticità: normale
 Branch: `feat/001-fondamenta`
@@ -240,7 +240,41 @@ Un commit per passo, nell'ordine indicato. Tutti i comandi si lanciano da Git Ba
 - Valori di default per `LOCAL_MODEL`, `CLOUD_MODEL` (modello Anthropic), `ANON_TIMEOUT_S`, `ARCHIVE_SCAN_INTERVAL_S`, `RELEVANCE_THRESHOLD` e `INGEST_SCHEDULE`: il TRD non li fissa, per ora restano `# DA DEFINIRE`.
 
 ## Log di implementazione
-(compilato dall'implementer)
+Branch `feat/001-fondamenta`: 10 commit (uno per passo), più il commit di questo log.
+
+Passi:
+1. `.gitignore` con le voci del piano; `.env` ignorato, mai letto né aggiunto.
+2. PRD/TRD/WORKFLOW spostati in `docs/` con `mv` (non tracciati); riferimenti a `CLAUDE.md` in TRD e WORKFLOW convertiti in link `../CLAUDE.md` (esclusi l'albero del TRD §6 e il diagramma mermaid); aggiunti `docs/adr/`, `docs/plans/` (con questo piano), `docs/operations.md`.
+3. `CLAUDE.md` con le sezioni (a)-(g); INV-8 annotata "rivista da ADR 009 (fase 1)".
+4. Cinque agenti in `.claude/agents/` e template di piano (estratto dal blocco di WORKFLOW §4) e di ADR. Gli agenti non esistono nella storia git (`20f74b9` non contiene `.claude/`), quindi sono scritti da zero.
+5. Scheletro delle cartelle con `.gitkeep` e `.env.example` con le 17 variabili; i valori non definiti dal TRD sono vuoti, con `# DA DEFINIRE` sulla riga precedente.
+6. Progetti uv per `core` e `anonymizer` (ruff 0.17.4, mypy 2.4.1, pytest 9.2.0 fissati con `==`), `uv.lock` con hash, test placeholder.
+7. `run.ps1` (UTF-8 con BOM, compatibile con PowerShell 5.1).
+8. `check_image_pins.py` e `check_secrets.py` con test, `.github/workflows/ci.yml`.
+9. ADR 001 e 006 (Accettata); Stato di `CLAUDE.md` aggiornato.
+10. README.
+
+Verifiche eseguite (tutte con esito positivo):
+- Passo 1: `git check-ignore .env` stampa `.env` (exit 0); `secrets/x .venv/x __pycache__/x` exit 0; `.env` assente da `git status --porcelain`.
+- Passo 2: file presenti/assenti come richiesto; link reciproci verso file esistenti; riferimenti a `CLAUDE.md` relativi.
+- Passo 3: INV-1..INV-11 presenti; controlli su "rivista da ADR 009 (fase 1)", "admin Open WebUI", "Anthropic", "## Stato" OK.
+- Passo 4: 5 agenti con frontmatter (conteggio 5); reviewer senza Edit/Write e con i tre verdetti; planner cita `docs/plans`.
+- Passo 5: tutte le cartelle e le 17 variabili presenti; `git check-ignore .env.example` exit 1 (non ignorato).
+- Passo 6: per entrambi i servizi `uv sync --locked`, `ruff check`, `ruff format --check`, `mypy`, `pytest` passano.
+- Passo 7 (`powershell -NoProfile -ExecutionPolicy Bypass -File run.ps1`): `test` exit 0; `test-security` senza test stampa il messaggio, exit 0; `backup` exit 1 con messaggio in italiano; comando assente exit 1 con elenco; `up` exit 1 (manca `compose.yml`); con test placeholder rotto in locale `test` dà exit 1, poi ripristinato con `git checkout --`.
+- Passo 8: `pytest tests/security` 13 passed; `check_image_pins.py` exit 0 (nessun compose); `check_secrets.py` exit 0; `mypy --strict`, `ruff check` e `ruff format --check` su `tests/security` OK (configurazione predefinita e configurazione del core); `ci.yml` è YAML valido (pyyaml); `run.ps1 test-security` ora esegue i test, exit 0.
+- Passo 9: `grep -l 'Accettata'` trova 2 file.
+- Passo 10: tutti i link richiesti presenti nel README.
+- Finale: `git log -p --all -- .env` vuoto; `git ls-files` non contiene `.env`.
+
+Deviazioni e note:
+- CI su GitHub non verificata: per decisione dell'owner nessun push. Verificati solo la validità YAML e gli stessi comandi della CI in locale. I criteri "workflow verde su GitHub" e "CI verde sul branch" restano aperti.
+- Agenti scritti da zero (non recuperabili dalla storia git).
+- Il reviewer non ha strumenti di scrittura: l'"Esito review" va registrato dal chiamante (indicato nel prompt dell'agente).
+- `ci.yml` usa `actions/checkout@v4` e `astral-sh/setup-uv@v6` fissati per tag maggiore (uv 0.12.19), non per digest; i tag non sono stati verificati contro il registro delle action.
+- Nella CI ruff e mypy sugli script di sicurezza usano la configurazione del core (`--config`).
+- Usato una volta `git commit --amend` sul commit del passo 3 per correggere la maiuscola di "rivista da ADR 009 (fase 1)" richiesta dalla verifica.
+- Le caselle dei criteri di accettazione non sono state spuntate (spetta alla review).
 
 ## Esito review
 (compilato dal reviewer)
