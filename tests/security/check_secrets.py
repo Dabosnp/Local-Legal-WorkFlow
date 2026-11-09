@@ -8,9 +8,11 @@ import subprocess
 import sys
 from pathlib import Path
 
+FORBIDDEN_PATH = re.compile(r"(^|/)\.env$|^secrets/")
+
 PATTERNS = (
-    re.compile(r"sk-ant-[A-Za-z0-9_\-]{20,}"),
-    re.compile(r"sk-[A-Za-z0-9_\-]{20,}"),
+    re.compile(r"(?<![A-Za-z0-9_])sk-ant-[A-Za-z0-9_\-]{20,}"),
+    re.compile(r"(?<![A-Za-z0-9_])sk-[A-Za-z0-9_\-]{20,}"),
 )
 
 
@@ -21,6 +23,11 @@ def scan_text(text: str) -> list[int]:
         for number, line in enumerate(text.splitlines(), start=1)
         if any(pattern.search(line) for pattern in PATTERNS)
     ]
+
+
+def is_forbidden_path(rel_path: str) -> bool:
+    """True for tracked paths that must never be in git: `.env` or anything under `secrets/`."""
+    return FORBIDDEN_PATH.search(rel_path) is not None
 
 
 def tracked_files(root: Path) -> list[Path]:
@@ -37,6 +44,11 @@ def main() -> int:
     root = Path(__file__).resolve().parents[2]
     failed = False
     for path in tracked_files(root):
+        rel = path.relative_to(root).as_posix()
+        if is_forbidden_path(rel):
+            print(f"{rel}: forbidden tracked path")
+            failed = True
+            continue  # never read its content
         if not path.is_file():
             continue
         data = path.read_bytes()
