@@ -39,7 +39,7 @@ Verificato il 2026-11-09. Fonti: PyPI JSON (`https://pypi.org/pypi/<pacchetto>/j
 | ruff | strumento | 0.17.4 | MIT | https://pypi.org/pypi/ruff/json | verificata | |
 | mypy | strumento | 2.4.1 | MIT | https://pypi.org/pypi/mypy/json | verificata | |
 | pytest | strumento | 9.2.0 | MIT | https://pypi.org/pypi/pytest/json | verificata | |
-| busybox | immagine | 1.37, `sha256:a7dbc319b1438115a207e11930dc4bb3e643dcb3ec0bdd694bb36cd8fad289ec` | GPL-2.0 | https://busybox.net/license.html | da verificare | Solo come strumento di test (spike, `test_egress.ps1`, `Initialize-Volumes`), non incluso nelle immagini del prodotto; accettato dall'owner |
+| busybox | immagine | 1.37, `sha256:a7dbc319b1438115a207e11930dc4bb3e643dcb3ec0bdd694bb36cd8fad289ec` | GPL-2.0 | https://busybox.net/license.html | accettato dall'owner come strumento di test | Solo come strumento di test (spike, `test_egress.ps1`, `Initialize-Volumes`), non incluso nelle immagini del prodotto; accettato dall'owner |
 | Modello locale (`LOCAL_MODEL`) | modello | `qwen3:1.7b` (Ollama, circa 1,4 GB; layer modello `sha256:3d0b790534fe`) | Apache-2.0 (layer `license` del manifest su registry.ollama.ai, testo letto) | https://registry.ollama.ai/v2/library/qwen3/manifests/1.7b | verificata (testo di licenza) | Default provvisorio del piano 003 (il piu piccolo con licenza permissiva); la scelta definitiva del modello resta da fare |
 | API Anthropic | servizio | `claude-sonnet-5-5` | Termini di servizio, non una licenza | https://www.anthropic.com/legal | da verificare | DPA e zero data retention: domanda aperta |
 
@@ -49,6 +49,6 @@ Verificato il 2026-11-09. Fonti: PyPI JSON (`https://pypi.org/pypi/<pacchetto>/j
 - Modelli di Docling con CDLA-Permissive-2.0: fuori dall'elenco Apache/MIT/BSD e dalle eccezioni approvate.
 - Ghostscript (AGPL-3.0) e OCRmyPDF (MPL-2.0) sono eccezioni già approvate dall'owner.
 - Presa d'atto dell'owner richiesta per componenti fuori da Apache/MIT/BSD puri:
-  - busybox (GPL-2.0): solo negli spike di test, non distribuito;
+  - busybox (GPL-2.0): solo come strumento di test (spike, `test_egress.ps1`, inizializzazione dei volumi), non distribuito; accettato dall'owner;
   - PyTorch: pacchetto con licenze miste che includono BSL-1.0, ISC e Zlib, tutte permissive;
   - Python (PSF License) e SQLite (pubblico dominio): licenze standard, non lette in questa sessione.

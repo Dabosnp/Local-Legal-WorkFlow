@@ -519,6 +519,7 @@ Invarianti: INV-2 (quattro reti, `models-pull`, `test_egress`), INV-3 (segreti, 
 - **R16. GPU.** Si verifica solo `docker compose -f compose.yml -f compose.gpu.yml config -q`.
 - **R17. Escape `$$` e quoting del wrapper.** Un `$` non raddoppiato viene interpolato da compose: con `.env` caricato diventerebbe un valore reale nel config. Il test statico sui sentinella lo intercetta. `set -u` con variabili non definite fa fallire il wrapper come previsto.
 - **R18. Dipendenza dalla correzione del piano 002.** La rete `llm` deve essere in TRD e ADR prima dell'esecuzione (vedi Prerequisito).
+- **R19. `loc` nei 422.** Le risposte 422 di core e anonymizer restituiscono `loc` (senza `input`). Oggi `loc` contiene solo nomi di campo del contratto; in futuro, con campi di tipo dict o `extra=forbid`, potrebbe contenere chiavi scelte dall'utente. Da riesaminare nei piani che aggiungono modelli con dict o campi extra vietati (INV-5).
 
 ## Domande aperte / ADR necessarie
 

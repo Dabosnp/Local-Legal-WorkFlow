@@ -130,16 +130,34 @@ foreach ($p in @('tcp', 'http')) {
 
 # --- Isolation of the llm network ------------------------------------------------------------
 $Isolation = @{}
+$LlmIp = $null
+if ($Ids['litellm']) {
+    $netJson = (& docker inspect -f '{{json .NetworkSettings.Networks}}' $Ids['litellm'] 2>$null) -join ''
+    if ($LASTEXITCODE -eq 0 -and $netJson) {
+        $llm = ($netJson | ConvertFrom-Json).PSObject.Properties['llw_llm']
+        if ($llm) { $LlmIp = $llm.Value.IPAddress }
+    }
+}
+$IpControl = 'ERRORE'
+if ($LlmIp -and $Running['core']) {
+    # The IP is valid only if core (on llm) reaches litellm through it.
+    $IpControl = Invoke-Probe $Ids['core'] ("nc -w 3 {0} 4000 </dev/null" -f $LlmIp)
+}
+if ($IpControl -ne 'RAGGIUNTO') {
+    [void]$script:Errors.Add('IP di litellm su llw_llm non valido (controllo da core fallito)')
+}
 foreach ($svc in @('webui', 'anonymizer', 'ollama')) {
     if (-not $Running[$svc] -or $ControlState[$svc] -ne 'OK') {
-        $Isolation[$svc] = @{ tcp = 'ERRORE'; dns = 'ERRORE' }
+        $Isolation[$svc] = @{ tcp = 'ERRORE'; dns = 'ERRORE'; ip = 'ERRORE' }
         [void]$script:Errors.Add(("{0}: isolamento da litellm non verificabile" -f $svc))
         continue
     }
     $t = Invoke-Probe $Ids[$svc] 'nc -w 3 litellm 4000 </dev/null'
     $d = Invoke-Probe $Ids[$svc] 'nslookup litellm'
-    $Isolation[$svc] = @{ tcp = $t; dns = $d }
-    foreach ($pair in @(@('tcp', $t), @('dns', $d))) {
+    $i = 'ERRORE'
+    if ($IpControl -eq 'RAGGIUNTO') { $i = Invoke-Probe $Ids[$svc] ("nc -w 3 {0} 4000 </dev/null" -f $LlmIp) }
+    $Isolation[$svc] = @{ tcp = $t; dns = $d; ip = $i }
+    foreach ($pair in @(@('tcp', $t), @('dns', $d), @('ip', $i))) {
         if ($pair[1] -eq 'RAGGIUNTO') {
             [void]$script:Violations.Add(("{0}: litellm raggiungibile via {1} (atteso BLOCCATO)" -f $svc, $pair[0]))
         }
@@ -194,10 +212,10 @@ foreach ($svc in $Services) {
     Write-Host ('{0,-11} {1,-10} {2,-10} {3,-10} {4,-10}{5}' -f $svc, $ControlState[$svc], $Results[$svc]['tcp'], $Results[$svc]['dns'], $Results[$svc]['http'], $note)
 }
 Write-Host ''
-Write-Host ('{0,-11} {1,-12} {2,-12}' -f 'Isolamento', 'TCP litellm', 'DNS litellm')
+Write-Host ('{0,-11} {1,-12} {2,-12} {3,-12}' -f 'Isolamento', 'TCP litellm', 'DNS litellm', 'IP su llm')
 foreach ($svc in @('webui', 'anonymizer', 'ollama')) {
     if ($Isolation.ContainsKey($svc)) {
-        Write-Host ('{0,-11} {1,-12} {2,-12}' -f $svc, $Isolation[$svc]['tcp'], $Isolation[$svc]['dns'])
+        Write-Host ('{0,-11} {1,-12} {2,-12} {3,-12}' -f $svc, $Isolation[$svc]['tcp'], $Isolation[$svc]['dns'], $Isolation[$svc]['ip'])
     }
 }
 Write-Host ''
