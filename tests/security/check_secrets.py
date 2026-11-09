@@ -8,7 +8,8 @@ import subprocess
 import sys
 from pathlib import Path
 
-FORBIDDEN_PATH = re.compile(r"(^|/)\.env$|^secrets/")
+# `.env`, `.env.<anything>` except `.env.example`, and any `secrets/` folder at any depth.
+FORBIDDEN_PATH = re.compile(r"(^|/)\.env(\.(?!example$)[^/]+)?$|(^|/)secrets/")
 
 PATTERNS = (
     re.compile(r"(?<![A-Za-z0-9_])sk-ant-[A-Za-z0-9_\-]{20,}"),
@@ -40,8 +41,8 @@ def tracked_files(root: Path) -> list[Path]:
     return [root / name for name in out.decode("utf-8").split("\0") if name]
 
 
-def main() -> int:
-    root = Path(__file__).resolve().parents[2]
+def main(root: Path | None = None) -> int:
+    root = root or Path(__file__).resolve().parents[2]
     failed = False
     for path in tracked_files(root):
         rel = path.relative_to(root).as_posix()
