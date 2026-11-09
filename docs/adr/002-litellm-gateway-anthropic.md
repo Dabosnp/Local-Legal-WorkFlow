@@ -74,4 +74,4 @@ Modello: la pagina "Models overview" di docs.anthropic.com elenca `claude-sonnet
 
 ## Invarianti/requisiti toccati
 
-INV-3, INV-2 (LiteLLM unico con uscita), F-20, NF-01, NF-02; TRD §1, §2.4, §5.
+INV-3, INV-2 (riformulata in ADR 004), F-20, NF-01, NF-02; TRD §1, §2.4, §5.

@@ -5,7 +5,7 @@ Data: 2026-11-09
 
 ## Contesto
 
-Il TRD (§3.2) prevede che `webui` sia collegato a una rete `internal: true` e a una rete `edge`, perché i container solo su reti internal non possono pubblicare porte. L'invariante INV-2 chiede che **solo `litellm` raggiunga internet**. Il TRD lasciava da verificare se, su Docker Desktop, `webui` su `edge` abbia accesso a internet. Lo spike `tests/security/spike_egress.sh` lo misura.
+Il TRD (§3.2) prevede che `webui` sia collegato a una rete `internal: true` e a una rete `edge`, perché i container solo su reti internal non possono pubblicare porte. L'invariante INV-2, nella sua formulazione originale, chiede che **solo `litellm` raggiunga internet**. Il TRD lasciava da verificare se, su Docker Desktop, `webui` su `edge` abbia accesso a internet. Lo spike `tests/security/spike_egress.sh` lo misura.
 
 ## Risultati dello spike
 
@@ -46,9 +46,22 @@ Decisione dell'owner (2026-11-09): si **accetta l'egress di `webui`** e si **res
   I nomi `ENABLE_*` e `OFFLINE_MODE` non coprono ogni comportamento di rete a runtime: l'efficacia effettiva va confermata con un test (sotto), non con la sola lettura del sorgente.
 - INV-2 è riformulata (TRD §3.3, `CLAUDE.md`): "Solo `litellm` e `webui` hanno una rete con accesso a internet; `core`, `anonymizer` e `ollama` non lo hanno (tranne il job `models-pull`). `webui` ha telemetria, aggiornamenti e download disattivati, verificati da test di configurazione." NF-01 del PRD è annotata come rivista da questa ADR.
 
+### Topologia di rete
+
+Quattro reti, nessun servizio in più:
+
+| Rete | Tipo | Servizi |
+|---|---|---|
+| `internal` | `internal: true` | `webui`, `core`, `anonymizer`, `ollama` |
+| `llm` | `internal: true` | solo `core` e `litellm` |
+| `egress` | normale | `litellm` (e il job `models-pull`) |
+| `edge` | normale | `webui`, per la porta pubblicata |
+
+`litellm` sta su `llm` + `egress` e **non** su `internal`: `webui` (che ha egress e Functions eseguibili dagli admin) non raggiunge `litellm` direttamente e non può usarlo come uscita né per leggerne la chiave. `core` sta su `internal` + `llm`. Decisione dell'orchestratore su suggerimento della review; TRD §1, §2 e §3.1 aggiornati.
+
 ### Specifica dei test (INV-2), da implementare con il compose
 
-- `tests/security/test_egress.ps1`: riusa le sonde dello spike (TCP verso 1.1.1.1:80, DNS di `example.com`, HTTP per nome) contro i container reali. **BLOCCATO** da `core`, `anonymizer` e `ollama`; **RAGGIUNTO** da `litellm`. Verifica inoltre che la porta di `webui` sia pubblicata solo su `127.0.0.1` (o su `BIND_ADDRESS`).
+- `tests/security/test_egress.ps1`: riusa le sonde dello spike (TCP verso 1.1.1.1:80, DNS di `example.com`, HTTP per nome) contro i container reali. Prima di ogni sonda verifica che il container sia in esecuzione e distingue **BLOCCATO** (la sonda gira e non raggiunge la destinazione) da **ERRORE** (sonda non eseguibile, container assente, comando mancante): ERRORE fa fallire il test. Attesi: **BLOCCATO** da `core`, `anonymizer` e `ollama`; **RAGGIUNTO** da `litellm`. In più `webui` non deve risolvere né raggiungere `litellm` (nessuna rotta condivisa). Verifica inoltre che la porta di `webui` sia pubblicata solo su `127.0.0.1` (o su `BIND_ADDRESS`).
 - Test di configurazione di `webui`: dal compose renderizzato e da `docker inspect` risultano impostate le variabili sopra (valori attesi); nessuna connessione a provider diversi dal core; log di `webui` senza tentativi di connessione in uscita (da definire nel piano del compose).
 
 ## Alternative considerate

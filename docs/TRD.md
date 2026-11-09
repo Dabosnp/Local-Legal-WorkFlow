@@ -23,7 +23,13 @@ flowchart LR
       C[core<br/>FastAPI]
       A[anonymizer<br/>regole + rizzo-pii]
       O[ollama<br/>modello locale]
+    end
+    subgraph LLMN["rete llm (internal: true) — solo core e litellm"]
+      C
       L[litellm<br/>gateway]
+    end
+    subgraph EDG["rete edge (accesso a internet, ADR 004)"]
+      W
     end
     subgraph EGR["rete egress"]
       L
@@ -35,6 +41,7 @@ flowchart LR
   C -->|chat + embedding| O
   C -->|solo testo approvato| L
   L --> CLOUD[Anthropic - ADR 002]
+  W -.->|egress accettato, mitigato da configurazione| NET((internet))
 ```
 
 ### 1.1 Principio guida
@@ -59,10 +66,10 @@ La logica sensibile (pseudonimizzazione, bozze, approvazione, ri-identificazione
 | Servizio | Immagine | Reti | Porte esposte | Ruolo |
 |---|---|---|---|---|
 | `webui` | Open WebUI, versione/digest fissati | internal + edge (ADR 004) | `3000` solo su localhost/LAN | Interfaccia chat, utenti, conversazioni |
-| `core` | build `services/core` | internal | nessuna | API OpenAI-compatibile, routing, **ingestione e retrieval (RAG)**, bozze, approvazione, ri-identificazione, registro |
+| `core` | build `services/core` | internal + llm | nessuna | API OpenAI-compatibile, routing, **ingestione e retrieval (RAG)**, bozze, approvazione, ri-identificazione, registro |
 | `anonymizer` | build `services/anonymizer` | internal | nessuna | Rilevamento entità e pseudonimizzazione, stateless |
 | `ollama` | Ollama, versione/digest fissati | internal | nessuna | Modello locale di chat **e modello di embedding**; GPU NVIDIA via `compose.gpu.yml` |
-| `litellm` | LiteLLM proxy, versione/digest fissati | internal + egress | nessuna | **Unico** servizio con accesso a internet; chiavi provider, budget |
+| `litellm` | LiteLLM proxy, versione/digest fissati | llm + egress (non su `internal`) | nessuna | Servizio con egress verso il provider (anche `webui` ha egress via `edge`, ADR 004); chiavi provider; costo per richiesta (budget non applicato senza DB, ADR 002) |
 
 ### 2.1 `core`
 
@@ -109,7 +116,7 @@ La logica sensibile (pseudonimizzazione, bozze, approvazione, ri-identificazione
 
 - Unico detentore delle chiavi dei provider (secret file montato solo in `litellm`, mai in `compose.yml` né in `env_file`; ADR 002).
 - Accetta richieste solo con una chiave interna posseduta dal core.
-- Telemetria e logging dei payload disattivati; budget per studio.
+- Telemetria e logging dei payload disattivati; costo per richiesta (`x-litellm-response-cost`); il budget non è applicato senza database (ADR 002).
 - Si resta a LiteLLM, non alla chiamata diretta dal core: vedi ADR 002. Il budget di LiteLLM richiede un database e senza non è applicato; il costo per richiesta (`x-litellm-response-cost`) è disponibile.
 
 ### 2.5 `webui` (Open WebUI)
@@ -167,8 +174,11 @@ I brani recuperati sono parte del testo inviato: passano dall'anonymizer **insie
 ```yaml
 networks:
   internal:
-    internal: true   # nessuna uscita verso internet
-  egress: {}         # litellm (e il job models-pull); webui accede a internet via edge (ADR 004)
+    internal: true   # webui, core, anonymizer, ollama: nessuna uscita verso internet
+  llm:
+    internal: true   # solo core e litellm: webui non raggiunge litellm (ADR 004)
+  egress: {}         # litellm (e il job models-pull)
+  edge: {}           # solo webui, per la porta pubblicata; ha accesso a internet (ADR 004)
 ```
 
 La rete `edge` per la pubblicazione della UI è decisa da ADR 004: una rete `edge` dà accesso a internet su Docker Desktop, rischio accettato per `webui`.
