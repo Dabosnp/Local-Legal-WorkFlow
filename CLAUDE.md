@@ -1,0 +1,73 @@
+# CLAUDE.md — Regole fisse per Claude Code
+
+Regole operative del progetto "AI privata per lo studio legale". Il cosa è in [docs/PRD.md](docs/PRD.md), il come in [docs/TRD.md](docs/TRD.md), il processo in [docs/WORKFLOW.md](docs/WORKFLOW.md).
+
+## Regole fisse
+
+- Non leggere né stampare `.env` o `secrets/`: contengono chiavi reali.
+- Nessun dato reale di clienti nel repository (INV-7).
+- Mai disattivare, saltare o indebolire un test per far passare i gate (WORKFLOW §7).
+- L'implementer non parte su piani che non siano in stato APPROVATO.
+- Si lavora su branch `feat/NNN-…` o `fix/…`, con un commit per passo del piano.
+- Regole di escalation: vale WORKFLOW §7 (invarianti, licenze, porte/reti/segreti, test di sicurezza poco chiari, doppio `CHANGES REQUESTED`).
+- Nessun servizio si aggiunge o si accorpa senza ADR (intestazione del TRD).
+- Niente `git add -A` o `git add .` alla cieca: aggiungere i file per nome e controllare `git status`.
+
+## Convenzioni (TRD §8)
+
+- Codice, identificatori e commenti in inglese; testi per l'utente in italiano.
+- `uv` con lockfile e hash; `ruff`, `mypy --strict`, `pytest`.
+- Log JSON strutturati: solo ID, conteggi, durate ed esiti. Mai contenuti.
+- Nuova dipendenza o immagine: licenza verificata (Apache 2.0, MIT o BSD; altrimenti chiedere) e versione fissata.
+
+## Invarianti tecniche (TRD §3.3)
+
+| ID | Invariante | Test |
+|---|---|---|
+| INV-1 | Nessun invio al cloud senza: pseudonimizzazione riuscita, bozza, approvazione, hash coerente | `tests/security/test_fail_closed.py` |
+| INV-2 | Solo `litellm` raggiunge internet | `tests/security/test_egress.ps1` |
+| INV-3 | Chiavi provider solo in `litellm` | `tests/security/test_secrets.py` |
+| INV-4 | Tabella di corrispondenza mai nei log, nel registro, nel payload verso litellm | `tests/security/test_mapping_leak.py` |
+| INV-5 | Nessun testo in chiaro nei log | `tests/security/test_logs_no_pii.py` |
+| INV-6 | Immagini fissate per versione/digest, mai `latest` | check in CI (`tests/security/check_image_pins.py`) |
+| INV-7 | Nessun dato reale di clienti nel repository | review + scan (`tests/security/check_secrets.py`) |
+| INV-8 | Il retrieval non restituisce mai brani di fascicoli non consentiti all'utente. **rivista da ADR 009 (fase 1)**: nell'MVP non c'è filtro per fascicolo o utente | `tests/security/test_rag_permissions.py` (da definire secondo ADR 009) |
+| INV-9 | Nessuna citazione mostrata senza brano recuperato corrispondente | `tests/integration/test_citations.py` |
+| INV-10 | L'archivio è montato read-only e il core non vi scrive | `tests/security/test_archive_readonly.py` |
+| INV-11 | In modalità cloud nessun brano dell'archivio raggiunge litellm senza pseudonimizzazione e approvazione | `tests/security/test_fail_closed.py` |
+
+## Decisioni dell'owner per l'MVP
+
+- Nessun permesso per fascicolo o per utente.
+- Tutti gli utenti Open WebUI vedono tutto l'archivio.
+- Gli endpoint "solo titolare" (`/rag/status`, `/rag/reindex`) diventano "solo admin Open WebUI".
+- Provider cloud: Anthropic tramite LiteLLM.
+
+## Comandi (`run.ps1`)
+
+| Comando | Stato |
+|---|---|
+| `.\run.ps1 up` / `down` / `logs` | Implementati (`docker compose`); richiedono `compose.yml`, non ancora presente |
+| `.\run.ps1 test` | Implementato (ruff, mypy, pytest sui servizi) |
+| `.\run.ps1 test-security` | Implementato (esegue `tests/security` se contiene test) |
+| `.\run.ps1 eval-anon` | stub |
+| `.\run.ps1 eval-rag` | stub |
+| `.\run.ps1 reindex` | stub |
+| `.\run.ps1 models-pull` | stub |
+| `.\run.ps1 backup` | stub |
+
+## Mappa dei documenti
+
+- [docs/PRD.md](docs/PRD.md): requisiti di prodotto.
+- [docs/TRD.md](docs/TRD.md): requisiti tecnici.
+- [docs/WORKFLOW.md](docs/WORKFLOW.md): processo di lavoro.
+- [docs/adr/](docs/adr/): decisioni architetturali.
+- [docs/plans/](docs/plans/): piani di lavoro.
+
+## Stato
+
+- Piano 001 (fondamenta del repository): CHIUSO (merge in main).
+- Piano 002 (decisioni architetturali, fase 1): APPROVATO, da implementare.
+- ADR accettate: 001 (Open WebUI come UI), 006 (RAG nel core con LanceDB).
+- ADR 009 (permessi archivio, fase 1): da scrivere.
+- Servizi implementati: nessuno.

@@ -1,0 +1,32 @@
+[project]
+name = "llw-core"
+version = "0.0.0"
+description = "Local Legal WorkFlow - core service"
+requires-python = ">=3.12,<3.13"
+dependencies = []
+
+[tool.uv]
+package = false
+
+[dependency-groups]
+dev = [
+    "ruff==0.17.4",
+    "mypy==2.4.1",
+    "pytest==9.2.0",
+]
+
+[tool.ruff]
+target-version = "py312"
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]
+
+[tool.mypy]
+strict = true
+python_version = "3.12"
+files = ["."]
+exclude = ['^.venv/']
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
