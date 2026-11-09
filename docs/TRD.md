@@ -169,9 +169,11 @@ networks:
   egress: {}         # solo litellm (e il job models-pull)
 ```
 
+La rete `edge` per la pubblicazione della UI è oggetto di ADR 004 (proposta, in attesa dell'owner): una rete `edge` normale dà accesso a internet su Docker Desktop.
+
 ### 3.2 Esposizione della UI
 
-I container solo su rete `internal: true` non possono pubblicare porte. `webui` è quindi collegato anche a una rete `edge` dedicata, con porta pubblicata **solo su `127.0.0.1:3000`** per default (`BIND_ADDRESS` in `.env` per l'accesso dalla LAN). Il test di egress verifica che `webui` non raggiunga internet `[DA VERIFICARE: su Docker Desktop serve una regola aggiuntiva o un proxy davanti; decidere via ADR]`.
+I container solo su rete `internal: true` non possono pubblicare porte. `webui` è quindi collegato anche a una rete `edge` dedicata, con porta pubblicata **solo su `127.0.0.1:3000`** per default (`BIND_ADDRESS` in `.env` per l'accesso dalla LAN). Lo spike di ADR 004 ha misurato che su Docker Desktop 4.92.0 un container collegato a una rete `edge` raggiunge internet (anche con il masquerading disattivato): il design con `webui` su `edge` violerebbe INV-2. ADR 004 propone `webui` solo su `internal` e un reverse proxy minimale su `edge` (sesto servizio): **in attesa dell'owner**. Il test di egress deve verificare che `webui` non raggiunga internet.
 
 ### 3.3 Invarianti tecniche (verificate da test)
 
