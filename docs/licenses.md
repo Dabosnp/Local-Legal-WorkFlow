@@ -23,13 +23,15 @@ Verificato il 2026-11-09. Fonti: PyPI JSON (`https://pypi.org/pypi/<pacchetto>/j
 | cryptography | pacchetto | 50.0.2 (fissata in `services/core`) | Apache-2.0 OR BSD-3-Clause | https://pypi.org/pypi/cryptography/json, `importlib.metadata` | verificata | ADR 003 |
 | SQLCipher | libreria | scartata | BSD-3-Clause per SQLCipher Community (API licenze GitHub di sqlcipher/sqlcipher) | https://github.com/sqlcipher/sqlcipher | verificata | Scartata (ADR 003), documentata |
 | sqlcipher3 (`sqlcipher3-binary`) | pacchetto | 0.6.0 | MIT (campo `license` PyPI) | https://pypi.org/pypi/sqlcipher3-binary/json | verificata | Scartato (ADR 003); OpenSSL incorporato: da verificare |
-| FastAPI | pacchetto | 0.162.2 (ultima su PyPI) | MIT | https://pypi.org/pypi/fastapi/json | verificata | |
-| Uvicorn | pacchetto | 0.54.0 (ultima su PyPI) | BSD-3-Clause | https://pypi.org/pypi/uvicorn/json | verificata | |
-| pydantic | pacchetto | 2.14.3 (ultima su PyPI) | MIT | https://pypi.org/pypi/pydantic/json | verificata | |
-| pydantic-settings | pacchetto | 2.16.2 (ultima su PyPI) | MIT | https://pypi.org/pypi/pydantic-settings/json | verificata | |
-| httpx | pacchetto | 0.28.1 (ultima su PyPI) | BSD-3-Clause | https://pypi.org/pypi/httpx/json | verificata | |
+| FastAPI | pacchetto | 0.162.2 (fissata in `services/core` e `services/anonymizer`) | MIT | https://pypi.org/pypi/fastapi/json | verificata | |
+| Uvicorn | pacchetto | 0.54.0 (fissata nei due servizi; senza extra) | BSD-3-Clause | https://pypi.org/pypi/uvicorn/json | verificata | |
+| pydantic | pacchetto | 2.14.3 (fissata in `services/anonymizer`; in `core` transitiva) | MIT | https://pypi.org/pypi/pydantic/json | verificata | |
+| pydantic-settings | pacchetto | 2.16.2 (fissata in `services/core`) | MIT | https://pypi.org/pypi/pydantic-settings/json | verificata | |
+| httpx | pacchetto | 0.28.1 (fissata in `services/core`) | BSD-3-Clause | https://pypi.org/pypi/httpx/json | verificata | |
 | PyTorch (CPU) | pacchetto | 2.15.0 (ultima su PyPI) | Apache-2.0 AND BSD-2-Clause AND BSD-3-Clause AND BSL-1.0 AND ISC AND MIT AND Zlib | https://pypi.org/pypi/torch/json | verificata | Licenze miste, tutte permissive |
 | transformers | pacchetto | 5.22.2 (ultima su PyPI) | Apache-2.0 | https://pypi.org/pypi/transformers/json | verificata | |
+| PyYAML | pacchetto (solo dev/test) | 6.0.3 | MIT | https://pypi.org/pypi/pyyaml/json | verificata | Usato dai test di sicurezza, non nelle immagini |
+| types-PyYAML | pacchetto (solo dev/test) | 6.0.12.20261103 | Apache-2.0 | https://pypi.org/pypi/types-PyYAML/json | verificata | Stub di tipo per mypy |
 | Python | runtime | 3.12 | PSF License | https://docs.python.org/3/license.html | da verificare | Non letto in questa sessione |
 | uv | strumento | 0.13.7 (ultima su PyPI) | MIT OR Apache-2.0 | https://pypi.org/pypi/uv/json | verificata | |
 | ruff | strumento | 0.17.4 | MIT | https://pypi.org/pypi/ruff/json | verificata | |
