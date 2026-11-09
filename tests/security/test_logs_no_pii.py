@@ -136,18 +136,27 @@ def test_runtime_logs_contain_no_marker() -> None:
     since = datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
     body = f'{{"text":"{marker}","conversation_id":"c"}}'
     net = f"container:{found['core']}"
-    # 501 is expected: the exit code of wget is ignored.
+    # The 501 of /analyze makes wget exit non-zero, so only `docker run` itself is checked
+    # through the container logs below (probe really sent = event present in the logs).
     docker(
         "run", "--rm", "--network", net, BUSYBOX, "wget", "-q", "-O-",
         "--post-data", body, "--header", "Content-Type: application/json",
         "http://anonymizer:8000/analyze",
     )  # fmt: skip
-    docker(
+    health = docker(
         "run", "--rm", "--network", net, BUSYBOX, "wget", "-q", "-O-",
         f"http://127.0.0.1:8000/health?q={marker}",
     )  # fmt: skip
+    if health.returncode != 0:
+        pytest.fail("sonda non eseguita")
+    logs = {}
     for svc, cid in found.items():
         result = docker("logs", "--since", since, cid)
-        text = (result.stdout + result.stderr).decode("utf-8", errors="replace")
+        logs[svc] = (result.stdout + result.stderr).decode("utf-8", errors="replace")
+    if "analyze_rejected" not in logs["anonymizer"]:
+        pytest.fail("sonda non eseguita")
+    if '"event": "request"' not in logs["core"]:
+        pytest.fail("sonda non eseguita")
+    for svc, text in logs.items():
         if marker in text:
             pytest.fail(f"marker presente nei log del container {svc}")
