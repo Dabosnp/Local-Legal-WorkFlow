@@ -1,0 +1,50 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        service: [core, anonymizer]
+    defaults:
+      run:
+        working-directory: services/${{ matrix.service }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          version: "0.12.19"
+      - run: uv sync --locked
+      - run: uv run ruff check .
+      - run: uv run ruff format --check .
+      - run: uv run mypy
+      - run: uv run pytest
+
+  security:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          version: "0.12.19"
+      - run: uv sync --locked --project services/core
+      - name: INV-6 image pins
+        run: uv run --project services/core python tests/security/check_image_pins.py
+      - name: INV-7 secret scan
+        run: uv run --project services/core python tests/security/check_secrets.py
+      - name: Lint security scripts
+        run: |
+          uv run --project services/core ruff check --config services/core/pyproject.toml tests/security
+          uv run --project services/core ruff format --check --config services/core/pyproject.toml tests/security
+      - name: Type-check security scripts
+        run: uv run --project services/core mypy --config-file services/core/pyproject.toml tests/security
+      - name: Security tests
+        run: uv run --project services/core pytest tests/security
