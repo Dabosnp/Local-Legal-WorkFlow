@@ -106,6 +106,61 @@ Il test fallisce (non viene saltato) se un container non e attivo o il modello m
 
 Misure sulla macchina di sviluppo con `qwen3:1.7b`, `think` disattivato, `max_tokens` 32: primo token circa 3,3 s al primo caricamento del modello, circa 0,2 s a modello caldo. Con modelli piu grandi o prompt lunghi i tempi crescono; i timeout sono `OLLAMA_CONNECT_TIMEOUT_S` (5 s) e `OLLAMA_READ_TIMEOUT_S` (300 s).
 
+## Valutazione dell'anonymizer (`eval-anon`)
+
+Piano 005. Le regole deterministiche dell'anonymizer (codice fiscale, P.IVA, IBAN, numeri di RG, targhe, telefoni, email, date di nascita) sono una libreria Python (`services/anonymizer/llw_anonymizer/rules/`) e la pseudonimizzazione stabile nel singolo testo è in `pseudonymize.py`. `POST /analyze` resta in errore esplicito (501) fino al piano 006 (modello `rizzo-pii`): senza il modello i nomi di persona non sarebbero mascherati.
+
+```powershell
+.\run.ps1 eval-anon
+```
+
+Il comando esegue i test dell'eval e poi la valutazione sul gold set **sintetico** (`eval/anonymization/`), in-process e senza rete. Stampa una tabella per tipo:
+
+- `support`, `TP`, `FN`, `FP`, `FPdecoy` (falsi positivi caduti su sequenze che non vanno mascherate), `precision`, `recall`;
+- `gated`: `si` se il tipo è soggetto a gate (`thresholds.json`, `gated_types`). Per questi tipi il comando esce con codice 1 se la recall scende sotto la baseline (`baseline.json`), sotto i minimi NF-04 (CF, P.IVA e IBAN: 0,99), se la precision è sotto 0,85 o se il corpus non coincide con la baseline;
+- `docs_with_leak`: percentuale di documenti con almeno un'entità non coperta del tutto da una mascheratura (sui tipi valutati e su tutti i tipi: PERSONA, SOCIETA e INDIRIZZO sono nel gold ma coperti solo dal modello del piano 006).
+
+Per i falsi negativi e positivi dei tipi soggetti a gate si stampano solo `doc_id:inizio-fine:tipo`, mai il testo. `--verbose` li stampa per tutti i tipi, `--json <file>` scrive il report completo (senza valori).
+
+Il comando controlla anche la stabilità dei pseudonimi: valori uguali (anche scritti in forme diverse, per esempio CF maiuscolo e minuscolo, IBAN con e senza spazi) devono avere lo stesso `[TIPO_n]` e valori diversi pseudonimi diversi.
+
+### Aggiornare la baseline
+
+```powershell
+uv run --project services/anonymizer python eval/anonymization/run_eval.py --update-baseline
+```
+
+È lecito dopo aver aggiunto una regola o un tipo (si aggiunge il tipo a `gated_types` in `thresholds.json`) o dopo aver rigenerato il corpus. Il comando rifiuta di aggiornare se la recall di un tipo soggetto a gate scende rispetto alla baseline sullo stesso corpus. Abbassare la baseline richiede una modifica manuale di `baseline.json`, motivata nel piano e vista in review.
+
+### Rigenerare il corpus
+
+```powershell
+uv run --project services/anonymizer python eval/anonymization/generate.py          # rigenera
+uv run --project services/anonymizer python eval/anonymization/generate.py --check  # verifica
+```
+
+Il corpus (`eval/anonymization/corpus/`) e `gold_entities.json` sono generati con seme fisso e committati, con fine riga LF (`.gitattributes`). Dopo una rigenerazione la baseline va aggiornata. **Mai dati reali nel corpus (INV-7):** nomi, ragioni sociali e banche sono inventati, i domini email sono riservati (RFC 2606/6761), gli ABI sono fittizi. I CF, le P.IVA e gli IBAN hanno il checksum valido (servono a misurare la recall) ma non sono associati a persone reali.
+
+### Limiti noti delle regole
+
+Le metriche sul sintetico **sovrastimano** quelle reali: generatore e regole nascono dallo stesso lavoro e il corpus contiene solo forme previste. Vanno rifatte su documenti reali dello studio, fuori dal repository. Limiti noti:
+
+- numeri di sentenza, cronologico e repertorio non sono mascherati (D3), come le citazioni giurisprudenziali e i riferimenti normativi; i numeri di procedimento sono mascherati solo con una sigla di registro (`R.G.`, `R.G.N.R.`, `R.G.E.`, `R.G.L.`, `R.G.A.C.`, `N.R.G.`, `Reg. Gen.`, `proc.`, `D.I.`) e solo numero e anno, non la sigla;
+- si maschera solo la data di nascita riconosciuta dal contesto (`nato`, `nata`, `data di nascita`, `d.n.`, entro 60 caratteri e nella stessa frase); le altre date restano in chiaro (D2);
+- CF spezzati da a capo o spazi, IBAN con trattini, numeri scritti a parole e telefoni esteri non italiani senza parola chiave non sono riconosciuti: li copre l'anteprima obbligatoria (F-11);
+- CF e IBAN italiani con checksum errato sono mascherati con punteggio 0,6; una P.IVA con checksum errato solo se preceduta da una parola chiave (D1);
+- una sequenza di 11 cifre con checksum valido è sempre mascherata come P.IVA, anche se è un numero di protocollo;
+- le targhe sono quelle delle autovetture (sempre) e, con la parola "targa", altri formati italiani; le targhe estere sono escluse (D4);
+- gli offset sono indici di code point Python: il core e Open WebUI potrebbero usare UTF-16 o byte (conversione nella fase 5).
+
+### Benchmark (NF-05, solo regole)
+
+```powershell
+uv run --project services/anonymizer python benchmarks/anonymizer_rules.py
+```
+
+Misura `detect` più `pseudonymize` su un documento sintetico di circa 2.000 parole (5 esecuzioni di riscaldamento, 50 misurate) e stampa un JSON senza contenuti. Budget (D8): `p95_ms` ≤ 500, cioè il 10% dei 5 s di NF-05; non è un gate di CI. Misura sulla macchina di sviluppo (Windows 11, Python 3.12.14): mediana 2,71 ms, p95 2,91 ms per 2.022 parole.
+
 ## Aggiornamento e rollback
 
 Da completare.

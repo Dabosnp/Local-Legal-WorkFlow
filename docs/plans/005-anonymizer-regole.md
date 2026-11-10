@@ -1,6 +1,6 @@
 # 005 — Anonymizer: gold set sintetico, eval-anon, regole deterministiche (fase 4a)
 
-Stato: APPROVATO
+Stato: IN REVIEW
 Requisiti: F-10 (solo i tipi coperti da regole), F-14 (solo stabilità nel singolo testo), F-17 (`/analyze` resta in errore esplicito), NF-02, NF-04 (solo CF, P.IVA e IBAN), NF-05 (solo la parte regole) (PRD) · Sezioni TRD: 2.2, 3.3, 6, 7, 8
 Criticità: critica (anonymizer; INV-1 per il fail-closed di `/analyze`, INV-4, INV-5, INV-7)
 Branch: `feat/005-anonymizer-regole`, da `main` (merge del piano 004, `e4d153f`)
@@ -492,25 +492,25 @@ Ogni passo è un commit. I comandi si eseguono dalla radice del repository in Po
 
 ## Criteri di accettazione
 
-- [ ] Il gold set e il generatore sono nella storia **prima** di qualunque regola: i commit dei passi 1–3 precedono quelli dei passi 4–8 (`git log --oneline --reverse main..feat/005-anonymizer-regole`).
-- [ ] `uv run --project services/anonymizer python eval/anonymization/generate.py --check` → exit 0; il gold set rispetta le quantità minime per tipo, variante e decoy (`test_generator.py`).
-- [ ] Il generatore non importa `llw_anonymizer` (test con `ast`); i vettori di `test_checksums.py` e `test_synth_codes.py` sono calcolati a mano e commentati.
-- [ ] Tutte le email del corpus usano domini riservati; `check_secrets.py` → 0.
-- [ ] `.\run.ps1 eval-anon` → exit 0 su `feat/005-anonymizer-regole`; stampa precision e recall per tipo senza valori né testo.
-- [ ] `.\run.ps1 eval-anon` → exit 1 se la recall di un tipo soggetto a gate scende sotto la baseline o sotto i floor NF-04, o se il corpus non coincide con la baseline (`test_baseline.py`).
-- [ ] Job CI `eval-anon` presente e verde (lint, tipi, `--check`, test, eval).
-- [ ] Recall di CF, P.IVA e IBAN ≥ 0.99 e precision ≥ 0.85 per ogni tipo soggetto a gate, registrate in `baseline.json`.
-- [ ] Sequenze con checksum errato trattate secondo D1, con test dedicati (CF, IBAN, 11 cifre di protocollo).
-- [ ] Citazioni giurisprudenziali e riferimenti normativi (`Reg. (UE) 2016/679`, `L. 241/1990`, `Cass. … n. 12345/2020`) non mascherati (test del passo 7 e `fp_on_decoys` nel report).
-- [ ] Pseudonimi `[TIPO_n]` stabili nel testo, deterministici e senza collisioni con token già presenti (`test_pseudonymize.py` e controllo di stabilità di `eval-anon`).
-- [ ] `test_mapping_leak.py` (parte anonymizer) verde: nessun valore in `repr`, log, stdout o eccezioni; i moduli di regole e pseudonimizzazione non usano `logging` né `print`.
-- [ ] `test_fail_closed.py` (parte anonymizer) verde: `/analyze` → 501 anche con entità valide e con variabili d'ambiente "solo regole"; route `{"/health", "/analyze"}`; `main.py` non importa le regole.
-- [ ] `test_logs_no_pii.py` esteso e verde.
-- [ ] `test_redos.py` verde; benchmark eseguito e `p95_ms` registrato nel Log (budget D8).
-- [ ] Nessuna nuova dipendenza: `uv.lock` dei due servizi invariati e sezioni `dependencies`/`dependency-groups` invariate (`git diff main -- services/anonymizer/uv.lock services/core/uv.lock` vuoto); nei `pyproject.toml` cambia solo `mypy_path`.
-- [ ] `compose.yml`, `Dockerfile` dell'anonymizer e reti invariati; `test_networks.py`, `test_secrets.py` e `test_webui_config.py` verdi senza modifiche.
-- [ ] Gate CI del job `security` verdi (ruff, format, mypy e pytest su `tests/security`).
-- [ ] `.\run.ps1 test` e `.\run.ps1 test-security` verdi; `docs/operations.md` e `CLAUDE.md` aggiornati.
+- [x] Il gold set e il generatore sono nella storia **prima** di qualunque regola: i commit dei passi 1–3 precedono quelli dei passi 4–8 (`git log --oneline --reverse main..feat/005-anonymizer-regole`).
+- [x] `uv run --project services/anonymizer python eval/anonymization/generate.py --check` → exit 0; il gold set rispetta le quantità minime per tipo, variante e decoy (`test_generator.py`).
+- [x] Il generatore non importa `llw_anonymizer` (test con `ast`); i vettori di `test_checksums.py` e `test_synth_codes.py` sono calcolati a mano e commentati.
+- [x] Tutte le email del corpus usano domini riservati; `check_secrets.py` → 0.
+- [x] `.\run.ps1 eval-anon` → exit 0 su `feat/005-anonymizer-regole`; stampa precision e recall per tipo senza valori né testo.
+- [x] `.\run.ps1 eval-anon` → exit 1 se la recall di un tipo soggetto a gate scende sotto la baseline o sotto i floor NF-04, o se il corpus non coincide con la baseline (`test_baseline.py`).
+- [ ] Job CI `eval-anon` presente e verde (lint, tipi, `--check`, test, eval). Presente; i comandi del job sono verificati in locale, la CI su GitHub non è stata eseguita.
+- [x] Recall di CF, P.IVA e IBAN ≥ 0.99 e precision ≥ 0.85 per ogni tipo soggetto a gate, registrate in `baseline.json`.
+- [x] Sequenze con checksum errato trattate secondo D1, con test dedicati (CF, IBAN, 11 cifre di protocollo).
+- [x] Citazioni giurisprudenziali e riferimenti normativi (`Reg. (UE) 2016/679`, `L. 241/1990`, `Cass. … n. 12345/2020`) non mascherati (test del passo 7 e `fp_on_decoys` nel report).
+- [x] Pseudonimi `[TIPO_n]` stabili nel testo, deterministici e senza collisioni con token già presenti (`test_pseudonymize.py` e controllo di stabilità di `eval-anon`).
+- [x] `test_mapping_leak.py` (parte anonymizer) verde: nessun valore in `repr`, log, stdout o eccezioni; i moduli di regole e pseudonimizzazione non usano `logging` né `print`.
+- [x] `test_fail_closed.py` (parte anonymizer) verde: `/analyze` → 501 anche con entità valide e con variabili d'ambiente "solo regole"; route `{"/health", "/analyze"}`; `main.py` non importa le regole.
+- [x] `test_logs_no_pii.py` esteso e verde.
+- [x] `test_redos.py` verde; benchmark eseguito e `p95_ms` registrato nel Log (budget D8).
+- [x] Nessuna nuova dipendenza: `uv.lock` dei due servizi invariati e sezioni `dependencies`/`dependency-groups` invariate (`git diff main -- services/anonymizer/uv.lock services/core/uv.lock` vuoto); nei `pyproject.toml` cambia solo `mypy_path`.
+- [x] `compose.yml`, `Dockerfile` dell'anonymizer e reti invariati; `test_networks.py`, `test_secrets.py` e `test_webui_config.py` verdi senza modifiche.
+- [x] Gate CI del job `security` verdi (comandi eseguiti in locale) (ruff, format, mypy e pytest su `tests/security`).
+- [x] `.\run.ps1 test` e `.\run.ps1 test-security` verdi; `docs/operations.md` e `CLAUDE.md` aggiornati.
 
 ## Rischi e invarianti toccate
 
@@ -576,7 +576,45 @@ Nessuna ADR necessaria: il piano non cambia invarianti, servizi, reti, porte, se
 - **D9 = si.** PERSONA, SOCIETA e INDIRIZZO entrano gia nel gold set, senza gate.
 
 ## Log di implementazione
-(compilato dall'implementer)
+
+Branch `feat/005-anonymizer-regole`, un commit per passo (hash in `git log --oneline --reverse main..HEAD`):
+
+| Passo | Commit | Esito |
+|---|---|---|
+| Approvazione e decisioni D1-D9 | `0a59ec1` | fatto |
+| 1. Formato gold set e metriche | `0d6f7c3` | 16 test verdi |
+| 2. Generatore, corpus, gold | `4fc3144` | 123 file, `--check` ok, 37 test eval verdi |
+| 3. `eval-anon`, baseline, soglie, CI | `b1e4a4f` | baseline con rilevatore vuoto, 45 test eval |
+| 4. Validatori | `f782b14` | 14 test |
+| 5. CF, P.IVA, IBAN, overlap | `b5a2e44` | recall e precision 1,0 |
+| 6. Email e telefoni | `8e3d44f` | recall e precision 1,0 |
+| 7. RG e targhe | `b70d20a` | recall e precision 1,0 |
+| 8. Date di nascita | `7b9a4b5` | recall e precision 1,0 |
+| 9. Pseudonimizzazione, INV-4 | `1d9dee4` | stabilita verificata da `eval-anon` |
+| 10. Fail-closed, INV-5 | `a9c6a72` | `/analyze` sempre 501 |
+| 11. ReDoS e benchmark | `ee063e4` | 12 casi < 0,1 s; p95 2,91 ms |
+| 12. Documentazione e Stato | (ultimo commit) | operations.md, CLAUDE.md, TRD 2.2 |
+
+Verifiche finali (esito):
+- `.\run.ps1 test`: ruff, format, mypy e pytest verdi (core 114 test, anonymizer 87 test).
+- `.\run.ps1 test-security`: 103 passati, 12 saltati (runtime non richiesti nella parte statica) e 12 runtime passati con lo stack attivo (non toccato).
+- `.\run.ps1 eval-anon`: exit 0. Per ciascuno degli 8 tipi coperti dalle regole: recall 1,0000 e precision 1,0000, `FPdecoy` 0, `docs_with_leak` 0,00% sui tipi valutati (CF 207, PIVA 169, IBAN 155, EMAIL 163, TELEFONO 171, RG 99, TARGA 94, DATA_NASCITA 100 entità). Su tutti i tipi la fuga e 100% perché PERSONA, SOCIETA e INDIRIZZO (D9) sono solo nel gold, per il piano 006.
+- Benchmark NF-05 (regole): 2.022 parole, 14.276 caratteri, 67 entità, mediana 2,71 ms, p95 2,91 ms (budget D8: 500 ms), Windows 11, Python 3.12.14.
+- `check_secrets.py` e `check_image_pins.py`: exit 0. `uv.lock`, `compose.yml` e `Dockerfile` invariati; nei `pyproject.toml` cambia solo `mypy_path`.
+- `generate.py --check`: coerente (123 file). Comandi del job CI `eval-anon` eseguiti in locale; la CI su GitHub non e stata eseguita.
+
+Deviazioni e note:
+1. Le metriche perfette (1,0) dipendono dal corpus sintetico (R1): le regole sono state scritte dopo il gold, ma dallo stesso lavoro; il controllo a campione in review resta importante.
+2. `generate.py --check` confronta in memoria i byte del generatore con i file committati, invece di rigenerare in una cartella temporanea: stessa garanzia, stampa solo i nomi dei file diversi.
+3. `GoldDocument` ha anche il campo `text` (letto dal file di corpus, `repr=False`).
+4. `cli.py` non importa `llw_anonymizer`: il rilevatore e il controllo di stabilita sono iniettati da `run_eval.py`, cosi nessun modulo di `llw_eval_anon` dipende dalle regole (verificato con `ast`). Il controllo di stabilita usa una normalizzazione indipendente da quella del pseudonimizzatore.
+5. `to_iso` aggiunto a `rules/dates.py` per normalizzare le date nel pseudonimizzatore; `PseudonymizationResult` ha anche `pseudonyms` (un token per span) usato dal controllo di stabilita.
+6. `services/anonymizer/tests/conftest.py` (nuovo) aggiunge `eval/anonymization` a `sys.path` per i test dei validatori sul gold set; le sezioni `pytest` dei `pyproject.toml` non sono cambiate.
+7. Nel passo 8 un'asserzione di `test_rules_contact.py` ("nato il 03.04.1990" non e un telefono) e stata riscritta: la stringa ora e correttamente una `DATA_NASCITA`; l'intento (non e un telefono) e invariato, non e un test indebolito.
+8. Il job CI `eval-anon` include `benchmarks` solo dal passo 11 (la cartella era vuota prima).
+9. Non sono emerse decisioni nuove per l'owner.
+
+Problemi aperti: CI GitHub non eseguita in questa sessione; limiti noti delle regole elencati in `docs/operations.md` (sentenze/cronologico/repertorio non mascherati, D3; 11 cifre valide sempre P.IVA; telefoni esteri non italiani senza parola chiave; offset in code point).
 
 ## Esito review
 (compilato dal reviewer)

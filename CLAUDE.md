@@ -53,7 +53,7 @@ Regole operative del progetto "AI privata per lo studio legale". Il cosa è in [
 | `.\run.ps1 test` | Implementato (ruff, mypy, pytest sui servizi) |
 | `.\run.ps1 test-security` | Implementato (statici e unit sempre; runtime e `test_egress.ps1` se lo stack è attivo) |
 | `.\run.ps1 models-pull` | Implementato (scarica `LOCAL_MODEL` ed `EMBED_MODEL`; egress temporaneo per ollama) |
-| `.\run.ps1 eval-anon` | stub |
+| `.\run.ps1 eval-anon` | Implementato (gold set sintetico, gate sulla recall) |
 | `.\run.ps1 eval-rag` | stub |
 | `.\run.ps1 reindex` | stub |
 | `.\run.ps1 backup` | stub |
@@ -75,4 +75,5 @@ Regole operative del progetto "AI privata per lo studio legale". Il cosa è in [
 - Licenze: [docs/licenses.md](docs/licenses.md).
 - Piano 003 (infrastruttura Compose, fase 2): CHIUSO (merge in main).
 - Piano 004 (chat locale e identità, fase 3): CHIUSO (merge in main).
-- Servizi implementati: core con autenticazione con chiave interna, identità da header, /v1/models e /v1/chat/completions per studio-locale con prompt di sistema fisso (archivio e cloud come segnaposto); anonymizer skeleton; stack Compose a 5 servizi e 4 reti.
+- Piano 005 (anonymizer, regole deterministiche, fase 4a): completato, in attesa di review.
+- Servizi implementati: core con autenticazione con chiave interna, identità da header, /v1/models e /v1/chat/completions per studio-locale con prompt di sistema fisso (archivio e cloud come segnaposto); anonymizer con regole deterministiche e pseudonimizzazione come libreria, `/analyze` ancora 501 (piano 006); stack Compose a 5 servizi e 4 reti.
