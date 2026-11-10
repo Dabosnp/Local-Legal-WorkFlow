@@ -62,3 +62,28 @@ def test_not_plates() -> None:
     assert _found("codice articolo UO123QI") == []
     assert _found("XAB123CD") == []
     assert _found("AB123CDE") == []
+
+
+def test_more_register_variants() -> None:
+    assert _found("p.p. n. 4567/2022 a carico di ignoti") == [("RG", "4567/2022")]
+    assert _found("proc. pen. n. 1234/2023 a carico") == [("RG", "1234/2023")]
+    assert _found("proc. pen. n. 1234/2023 R.G.N.R.") == [("RG", "1234/2023")]
+    assert _found("R.G. GIP 5432/2022") == [("RG", "5432/2022")]
+    assert _found("R.G. G.I.P. n. 5432/2022") == [("RG", "5432/2022")]
+    assert _found("RGNR 9876/2021 e RG GIP 5432/2022") == [
+        ("RG", "9876/2021"),
+        ("RG", "5432/2022"),
+    ]
+
+
+def test_second_number_after_a_register() -> None:
+    assert _found("R.G. n. 1234/2025 e n. 1235/2025") == [
+        ("RG", "1234/2025"),
+        ("RG", "1235/2025"),
+    ]
+    assert _found("R.G. 1/2025, 2/2025 e 3/2025") == [
+        ("RG", "1/2025"),
+        ("RG", "2/2025"),
+        ("RG", "3/2025"),
+    ]
+    assert _found("L. 241/1990 e n. 1235/2025") == []
