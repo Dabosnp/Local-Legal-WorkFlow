@@ -92,7 +92,7 @@ La logica sensibile (pseudonimizzazione, bozze, approvazione, ri-identificazione
 - API interna: `POST /analyze` → input: testo, `conversation_id`, entità già note; output: lista entità (tipo, span, score, sorgente), testo pseudonimizzato, mapping proposto.
 - **Stateless**: il mapping persistente lo conserva solo il core.
 - **Pipeline in cascata**
-  1. **Regole deterministiche con validazione**: codice fiscale (checksum), P.IVA (checksum), IBAN (mod 97), numeri di RG, targhe, telefoni, email, date.
+  1. **Regole deterministiche con validazione**: codice fiscale (checksum), P.IVA (checksum), IBAN (mod 97), numeri di RG, targhe, telefoni, email, date di nascita (riconosciute dal contesto; le altre date restano in chiaro, coerentemente con PRD F-10).
   2. **Modello PII `rizzo-pii`** con revisione fissata, pesi inclusi nell'immagine in fase di build con verifica d'integrità (hash).
   3. **Unione e normalizzazione**: risoluzione delle varianti (cognome/nome invertiti, maiuscolo, titoli "avv./dott./sig.") verso un'unica entità.
 - Pseudonimi nel formato `[PERSONA_1]`, `[SOCIETA_1]`, `[CF_1]`, `[IBAN_1]`, …

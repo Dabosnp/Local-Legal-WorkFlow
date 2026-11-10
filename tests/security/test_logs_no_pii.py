@@ -114,6 +114,33 @@ def test_anonymizer_logs_contain_no_marker(capsys: pytest.CaptureFixture[str]) -
     assert "analyze_rejected" in stream.getvalue()
 
 
+def test_anonymizer_rules_and_endpoint_log_no_values(capsys: pytest.CaptureFixture[str]) -> None:
+    """The marker next to valid synthetic entities, through /analyze and through the library."""
+    from llw_anonymizer.pseudonymize import pseudonymize
+    from llw_anonymizer.rules import detect
+    from llw_eval_anon import synth_codes
+
+    marker = _marker()
+    cf = synth_codes.codice_fiscale("Verdi", "Luca", 1990, 5, 17, False, "F205")
+    iban = synth_codes.iban_it("99001", "00100", "000012345678")
+    piva = synth_codes.partita_iva(1234567, 100)
+    text = f"{marker} cf {cf} iban {iban} P.IVA {piva} mail a.b@example.com tel. 333 1234567"
+    stream = io.StringIO()
+    app = create_anonymizer()
+    _attach(stream, AnonFormatter("anonymizer"))
+    client = TestClient(app, raise_server_exceptions=False)
+    response = client.post("/analyze", json={"text": text, "conversation_id": "c1"})
+    assert response.status_code == 501
+    pseudonymize(text, detect(text))
+    captured = capsys.readouterr()
+    for secret in (marker, cf, iban, piva, "a.b@example.com", "333 1234567"):
+        if secret in stream.getvalue() or secret in captured.out or secret in captured.err:
+            pytest.fail("un valore compare nei log o in stdout/stderr")
+        if secret in response.text:
+            pytest.fail("un valore compare nel corpo della risposta")
+    assert "analyze_rejected" in stream.getvalue()
+
+
 def test_core_logs_contain_no_marker(capsys: pytest.CaptureFixture[str], tmp_path: Path) -> None:
     marker = _marker()
     stream = io.StringIO()

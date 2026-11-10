@@ -1,0 +1,46 @@
+RSSMRA85T10A562S e il codice fiscale del cliente di prova.
+
+1. Codici fiscali
+Omocodia livello 1: RSSMRA85T10A56NH; livello 2: RSSMRA85T10A5SNT.
+Minuscolo: rssmra85t10a562s, senza spazio dopo l'etichetta C.F.:RSSMRA85T10A562S e a fine frase RSSMRA85T10A56NH.
+Con controllo errato (struttura corretta): RSSMRA85T10A562T.
+
+2. IBAN
+Su una riga sola: IT65P9900100100000012345678
+A gruppi di quattro: IT65 P990 0100 1000 0001 2345 678
+Con controllo errato: IT65P9900100100000012345679
+Esteri: DE37999999990123456789, GB98 TEST 9999 9912 3456 78, FR8199999999991234567890100.
+
+3. Partita IVA
+P.IVA 12345678903, P. IVA 01234567897, partita IVA 10000000009, C.F./P.IVA 12345678903.
+Controllo errato con parola chiave: P.IVA 12345678904.
+Numero di protocollo di 11 cifre (controllo errato, nessuna parola chiave): prot. n. 01234567898.
+Numero di 10 cifre dopo prot.: prot. n. 3331234567.
+
+4. Telefoni
+Tel. +39 06 1234567, cell. 0039 333 1234567, mobile 333-1234567, 333.123.4567, fax 06/1234567, telefono 061234567.
+Importi e riferimenti che non sono telefoni: € 1.234.567 e art. 3331234.
+
+5. Email
+Scrivere a mario.rossi@studio.example, a m.rossi+pratiche@mail.test o a studio-legale@pec.example.com.
+
+6. Numeri di procedimento
+R.G. n. 1234/2025; RG 1234/2025; n. 1234/2025 R.G.; R.G.N.R. n. 5678/2024; N. 12/2025 R.G.E.; R.G.L. n. 345/2023; Reg. Gen. n. 99/2025; proc. n. 1234/2025; D.I. n. 567/2025; RG 123/25.
+Riferimenti da non mascherare: L. 241/1990, D.Lgs. n. 196/2003, Reg. (UE) 2016/679, art. 1453 c.c., Cass. civ., sez. III, n. 12345/2020, Cons. Stato n. 1234/2021, importo € 12.345,67, e (limite noto, D3) la sent. n. 1234/2025 del Tribunale.
+
+7. Targhe
+Veicolo AB123CD, AB 123 CD, ab123cd, motociclo targa AA 12345. Codice prodotto che non e una targa: UO123QI.
+
+8. Date
+Il sig. Mario Rossi e nato a Roma il 12/03/1980.
+La sig.ra Anna Bianchi, nata il 1° gennaio 1975.
+Data di nascita: 03.04.1990.
+
+
+
+Si precisa che tutti i fatti descritti sono documentati agli atti e verranno illustrati nelle pagine seguenti. Prossima udienza del 15/11/2025, contratto stipulato in data 3 marzo 2024, scadenza 30.06.2026.
+
+9. Persone, societa e indirizzi
+Difensore: avv. Paolo Verdi, controparte BIANCHI LUCA, societa Alfa Costruzioni S.r.l., sede in Via Garibaldi 12, 00100 Roma.
+
+Per informazioni scrivere a info@example.org

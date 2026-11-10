@@ -15,6 +15,15 @@ def test_valid_request_gets_501_stub() -> None:
     assert marker not in response.text
 
 
+def test_text_full_of_detectable_entities_still_gets_501() -> None:
+    text = "C.F. RSSMRA85T10A562S, IBAN IT60X0542811101000000123456, P.IVA 12345678903"
+    response = TestClient(create_app()).post(
+        "/analyze", json={"text": text, "conversation_id": "c"}
+    )
+    assert response.status_code == 501
+    assert response.json() == {"error": "not_implemented", "stub": True}
+
+
 def test_invalid_body_gets_422_without_echo() -> None:
     marker = f"MARKER-{uuid.uuid4()}"
     body = {"text": marker, "conversation_id": 5, "known_entities": [{"value": marker}]}

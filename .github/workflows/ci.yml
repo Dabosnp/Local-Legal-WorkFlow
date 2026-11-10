@@ -48,3 +48,23 @@ jobs:
         run: uv run --project services/core mypy --config-file services/core/pyproject.toml tests/security
       - name: Security tests
         run: uv run --project services/core pytest tests/security
+
+  eval-anon:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          version: "0.12.19"
+      - run: uv sync --locked --project services/anonymizer
+      - name: Lint and types
+        run: |
+          uv run --project services/anonymizer ruff check --config services/anonymizer/pyproject.toml eval/anonymization benchmarks
+          uv run --project services/anonymizer ruff format --check --config services/anonymizer/pyproject.toml eval/anonymization benchmarks
+          uv run --project services/anonymizer mypy --config-file services/anonymizer/pyproject.toml eval/anonymization benchmarks
+      - name: Corpus matches the generator
+        run: uv run --project services/anonymizer python eval/anonymization/generate.py --check
+      - name: Eval tests
+        run: uv run --project services/anonymizer pytest eval/anonymization/tests
+      - name: Eval gate
+        run: uv run --project services/anonymizer python eval/anonymization/run_eval.py

@@ -1,0 +1,119 @@
+"""Baseline, thresholds and the regression gate of eval-anon."""
+
+from __future__ import annotations
+
+import hashlib
+import json
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any
+
+from llw_eval_anon.metrics import Report
+
+BASELINE_SCHEMA = 1
+PLAN = "005"
+_EPS = 1e-9
+
+
+@dataclass
+class Thresholds:
+    gated_types: list[str] = field(default_factory=list)
+    recall_floor: dict[str, float] = field(default_factory=dict)
+    precision_floor: float = 0.0
+    recall_tolerance: float = 0.0
+
+
+def load_thresholds(path: Path) -> Thresholds:
+    raw = json.loads(path.read_text(encoding="utf-8"))
+    return Thresholds(
+        gated_types=list(raw["gated_types"]),
+        recall_floor={k: float(v) for k, v in raw["recall_floor"].items()},
+        precision_floor=float(raw["precision_floor"]),
+        recall_tolerance=float(raw["recall_tolerance"]),
+    )
+
+
+def corpus_digest(gold_path: Path) -> str:
+    """SHA-256 over the gold file and the corpus files it lists (names and bytes)."""
+    raw = json.loads(gold_path.read_bytes())
+    digest = hashlib.sha256(gold_path.read_bytes())
+    for doc in sorted(raw["documents"], key=lambda d: str(d["file"])):
+        digest.update(str(doc["file"]).encode("utf-8"))
+        digest.update((gold_path.parent / doc["file"]).read_bytes())
+    return digest.hexdigest()
+
+
+def baseline_from_report(report: Report, digest: str) -> dict[str, Any]:
+    return {
+        "schema_version": BASELINE_SCHEMA,
+        "plan": PLAN,
+        "corpus_digest": digest,
+        "types": {
+            t: {"support": m.support, "recall": m.recall, "precision": m.precision}
+            for t, m in sorted(report.per_type.items())
+        },
+        "docs_with_leak_evaluated_pct": round(report.leak_pct_evaluated, 4),
+    }
+
+
+def load_baseline(path: Path) -> dict[str, Any] | None:
+    if not path.is_file():
+        return None
+    data: dict[str, Any] = json.loads(path.read_text(encoding="utf-8"))
+    return data
+
+
+@dataclass
+class GateResult:
+    failures: list[str] = field(default_factory=list)
+    warnings: list[str] = field(default_factory=list)
+
+
+def recall_drops(
+    report: Report, baseline: dict[str, Any], tolerance: float, only: list[str] | None
+) -> list[str]:
+    """Types whose recall is lower than the baseline (optionally restricted to ``only``)."""
+    dropped: list[str] = []
+    for type_, metrics in sorted(report.per_type.items()):
+        if only is not None and type_ not in only:
+            continue
+        base = baseline["types"].get(type_, {}).get("recall")
+        current = metrics.recall
+        if base is None or current is None:
+            continue
+        if current < float(base) - tolerance - _EPS:
+            dropped.append(type_)
+    return dropped
+
+
+def check_gate(
+    report: Report, baseline: dict[str, Any], thresholds: Thresholds, digest: str
+) -> GateResult:
+    result = GateResult()
+    if baseline.get("corpus_digest") != digest:
+        result.failures.append(
+            "corpus cambiato: rigenerare la baseline con --update-baseline e motivarlo nel piano"
+        )
+        return result
+    for type_ in recall_drops(
+        report, baseline, thresholds.recall_tolerance, thresholds.gated_types
+    ):
+        result.failures.append(f"recall in calo rispetto alla baseline: {type_}")
+    for type_ in recall_drops(report, baseline, thresholds.recall_tolerance, None):
+        if type_ not in thresholds.gated_types:
+            result.warnings.append(
+                f"avviso: recall in calo su un tipo non soggetto a gate: {type_}"
+            )
+    for type_ in thresholds.gated_types:
+        metrics = report.per_type.get(type_)
+        if metrics is None:
+            continue
+        floor = thresholds.recall_floor.get(type_)
+        if floor is not None and metrics.recall is not None and metrics.recall < floor - _EPS:
+            result.failures.append(f"recall sotto il minimo ({floor}): {type_}")
+        precision = metrics.precision
+        if precision is not None and precision < thresholds.precision_floor - _EPS:
+            result.failures.append(
+                f"precision sotto il minimo ({thresholds.precision_floor}): {type_}"
+            )
+    return result

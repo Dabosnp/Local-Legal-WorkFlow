@@ -1,0 +1,3 @@
+# Offsets of the synthetic corpus must not change with core.autocrlf (plan 005).
+eval/anonymization/corpus/** text eol=lf
+eval/anonymization/*.json text eol=lf

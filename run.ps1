@@ -18,7 +18,7 @@ function Show-Usage {
     Write-Host '  test               Lint, tipi e test dei servizi'
     Write-Host '  test-security      Test di sicurezza (statici sempre, runtime se lo stack e attivo)'
     Write-Host '  models-pull        Scarica i modelli (LOCAL_MODEL, EMBED_MODEL) in Ollama'
-    Write-Host '  eval-anon          Valutazione anonymizer (non ancora implementato)'
+    Write-Host '  eval-anon          Valutazione anonymizer: precision e recall sul gold set sintetico'
     Write-Host '  eval-rag           Valutazione RAG (non ancora implementato)'
     Write-Host '  reindex            Reindicizzazione archivio (non ancora implementato)'
     Write-Host '  backup             Backup (non ancora implementato)'
@@ -239,6 +239,20 @@ function Invoke-SecurityTests {
     }
 }
 
+function Invoke-EvalAnon {
+    # Test dell'eval, poi la valutazione sul gold set sintetico (in-process, senza rete).
+    Push-Location $Root
+    try {
+        & uv run --project services/anonymizer pytest eval/anonymization/tests
+        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+        & uv run --project services/anonymizer python eval/anonymization/run_eval.py
+        exit $LASTEXITCODE
+    }
+    finally {
+        Pop-Location
+    }
+}
+
 switch ($Command) {
     'up' { Invoke-Up }
     'down' {
@@ -255,7 +269,8 @@ switch ($Command) {
     'test' { Invoke-ServiceChecks }
     'test-security' { Invoke-SecurityTests }
     'models-pull' { Invoke-ModelsPull }
-    { $_ -in @('eval-anon', 'eval-rag', 'reindex', 'backup') } {
+    'eval-anon' { Invoke-EvalAnon }
+    { $_ -in @('eval-rag', 'reindex', 'backup') } {
         Write-Host ("Comando '{0}' non ancora implementato (vedi docs/plans)." -f $Command)
         exit 1
     }
