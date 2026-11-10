@@ -151,6 +151,10 @@ Le metriche sul sintetico **sovrastimano** quelle reali: generatore e regole nas
 - CF e IBAN italiani con checksum errato sono mascherati con punteggio 0,6; una P.IVA con checksum errato solo se preceduta da una parola chiave (D1);
 - una sequenza di 11 cifre con checksum valido è sempre mascherata come P.IVA, anche se è un numero di protocollo;
 - le targhe sono quelle delle autovetture (sempre) e, con la parola "targa", altri formati italiani; le targhe estere sono escluse (D4);
+- targhe maiuscole con spazi in cui una coppia di lettere è una parola comune o un'unità ("DL 456 MA", "AB 123 KM"), senza la parola "targa": non mascherate (decisione dell'owner del 2026-11-10, limite accettato, da rivedere in un piano successivo); targhe con trattini ("AB-123-CD") e targhe dentro codici prodotto ("XY 999 ZZ-1", dove la parte iniziale può essere mascherata per errore);
+- "numero X del ruolo generale" (numero dopo la parola "numero" e sigla dopo il numero in forma estesa) non è riconosciuto;
+- abbreviazioni di tre lettere fuori elenco nei luoghi di nascita ("Mte.") chiudono il contesto della data di nascita; date notarili con il numero scritto a parole ("12 (dodici) maggio 1968") non sono riconosciute;
+- CF e IBAN spezzati da spazi o trattini in posizioni diverse dai gruppi di quattro dell'IBAN (R6) non sono riconosciuti;
 - gli offset sono indici di code point Python: il core e Open WebUI potrebbero usare UTF-16 o byte (conversione nella fase 5).
 
 ### Benchmark (NF-05, solo regole)

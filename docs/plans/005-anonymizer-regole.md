@@ -636,6 +636,16 @@ Metriche `eval-anon` prima (122 documenti) e dopo (123 documenti): per tutti gli
 
 Script indipendente del reviewer (60 frasi): prima recall 38/46 e 5 falsi positivi; dopo recall 45/46 e 0 falsi positivi (resta solo "classe 1990", D2). `gate.py`: un TARGA o un RG tolto fa uscire con exit 1; span piu larghi exit 0 (come previsto). Benchmark dopo: mediana 2,96 ms, p95 3,63 ms.
 
+### Log giro 2 (terzo giro limitato ai telefoni, B1)
+
+- B1: l'esclusione "n."/"n°"/"nr." in `contact.py` vale solo senza parola chiave telefonica nella finestra (le esclusioni `€`, `prot.`, `art.`, `euro` restano sempre). Aggiunta la parola chiave `utenza`. Gestito anche il prefisso con spazio interno ("00 39 06 1234567"), anche nella normalizzazione del pseudonimizzatore. Test per tutti i casi del reviewer e di non regressione ("prot. n. 0612345678", "fattura n. 3331234567" restano in chiaro).
+- Documento di regressione: aggiunte le frasi dei telefoni del set del giro 2, etichettate. Il controllo di stabilita ha rivelato che la chiave indipendente in `run_eval.py` non gestiva "(+39)": corretta. Corpus rigenerato e baseline aggiornata (digest cambiato; recall e precision non scese: 1,0 su tutti i tipi, TELEFONO support 194).
+- Limiti noti accettati e registrati in `docs/operations.md` (non corretti, decisione dell'owner del 2026-11-10): B2 (targhe maiuscole con spazi e coppia di lettere comune, "DL 456 MA", "AB 123 KM", senza "targa", da rivedere in un piano successivo) e i minori del giro 2 ("numero X del ruolo generale"; targhe con trattini e dentro codici prodotto; "Mte."; date notarili con numero a parole; CF e IBAN spezzati da spazi o trattini).
+
 ## Esito review
+
+Giro 2 (2026-11-10, Opus): CHANGES REQUESTED, escalation all'owner. Bloccanti del giro 1 risolti; unione in overlap corretta (proprietà su 20.000 casi); nessun ReDoS; baseline legittima; nessun codice banca reale. Set indipendente nuovo: recall 50/61, 2 FP. Bloccanti: B1 'n.' esclude i telefoni anche con parola chiave; B2 filtro anti-prosa scarta targhe maiuscole con spazi. Decisione owner: terzo giro limitato a B1; B2 e minori come limiti noti.
+
+Giro 3 (da completare dopo la review): ...
 
 Giro 1 (2026-11-10, Opus): CHANGES REQUESTED. Verifiche locali verdi; il gate blocca davvero i cali di recall; INV-1/4/5/7 rispettate; checksum corretti; nessun ReDoS su 23 input patologici. La verifica indipendente su 60 frasi dà recall 38/46 e 5 falsi positivi (rischio R1 confermato). Bloccanti: telefoni esteri con parola chiave (D5); confine di frase su 'S. Giovanni' che fa perdere DATA_NASCITA; overlap che scarta lo span perdente (fail-open). Minori: varianti RG, targhe 'da 100 km', 'tel' in 'telematico', contesto oltre ';', IBAN su due righe, stabilità su soli 5 tipi, ABI reali negli esempi, update-baseline con stabilità fallita, job CI non eseguito su GitHub.
