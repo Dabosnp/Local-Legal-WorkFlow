@@ -498,7 +498,7 @@ Ogni passo è un commit. I comandi si eseguono dalla radice del repository in Po
 - [x] Tutte le email del corpus usano domini riservati; `check_secrets.py` → 0.
 - [x] `.\run.ps1 eval-anon` → exit 0 su `feat/005-anonymizer-regole`; stampa precision e recall per tipo senza valori né testo.
 - [x] `.\run.ps1 eval-anon` → exit 1 se la recall di un tipo soggetto a gate scende sotto la baseline o sotto i floor NF-04, o se il corpus non coincide con la baseline (`test_baseline.py`).
-- [ ] Job CI `eval-anon` presente e verde (lint, tipi, `--check`, test, eval). Presente; i comandi del job sono verificati in locale, la CI su GitHub non è stata eseguita.
+- [~] Job CI `eval-anon` presente e verde (lint, tipi, `--check`, test, eval). Verificato con gli stessi comandi del job eseguiti in locale; non si fa push (decisione dell owner, vale per tutto il progetto): resta da vedere verde al primo push.
 - [x] Recall di CF, P.IVA e IBAN ≥ 0.99 e precision ≥ 0.85 per ogni tipo soggetto a gate, registrate in `baseline.json`.
 - [x] Sequenze con checksum errato trattate secondo D1, con test dedicati (CF, IBAN, 11 cifre di protocollo).
 - [x] Citazioni giurisprudenziali e riferimenti normativi (`Reg. (UE) 2016/679`, `L. 241/1990`, `Cass. … n. 12345/2020`) non mascherati (test del passo 7 e `fp_on_decoys` nel report).
@@ -616,5 +616,26 @@ Deviazioni e note:
 
 Problemi aperti: CI GitHub non eseguita in questa sessione; limiti noti delle regole elencati in `docs/operations.md` (sentenze/cronologico/repertorio non mascherati, D3; 11 cifre valide sempre P.IVA; telefoni esteri non italiani senza parola chiave; offset in code point).
 
+### Log giro 1 (correzioni dopo la review)
+
+Commit `fix(...)` separati per tema, dopo `6942bc1`:
+1. Telefoni esteri con parola chiave (D5) e confine di parola per `tel` ("telematico"): `contact.py`, `operations.md` corretto (il limite vale solo senza parola chiave).
+2. DATA_NASCITA: il punto dopo un'abbreviazione (1-2 lettere, Prov., Sig., Dott., Avv., ...) non chiude piu il contesto ("S. Giovanni Rotondo", "Sesto S. Giovanni", "S. Maria Capua Vetere"); `;` chiude sempre il contesto; supportata la forma "n. il 03/04/90" e "n. a Roma il ...".
+3. Overlap: su sovrapposizione parziale l'output e l'UNIONE con il tipo del vincitore (prima il perdente veniva scartato e i suoi caratteri restavano in chiaro). `test_overlap.py` non asseriva esplicitamente il comportamento sbagliato (solo "nessuna sovrapposizione"): e una correzione, nessun test indebolito. Aggiunti due test mirati e un test di proprieta (2.000 combinazioni casuali: ogni carattere coperto in ingresso resta coperto, nessuna sovrapposizione, idempotenza, indipendenza dall'ordine).
+4. RG: `p.p. n.`, `proc. pen. n.`, `R.G. GIP`, `R.G. G.I.P.`, `RG GIP`, numero concatenato ("R.G. n. X e n. Y", "X, Y e Z").
+5. TARGA: scartati i candidati minuscoli o con spazi se una coppia di lettere e una parola comune o un'unita (da, al, km, kg, ...); D4 invariata; "targa ab 123 cd" e "fk987lm" restano riconosciuti.
+6. IBAN spezzato da un a capo (anche CRLF) ora supportato (`iban.py`, e `iban_is_valid` accetta ogni spazio bianco).
+7. Stabilita in `run_eval.py` estesa a TELEFONO, RG e DATA_NASCITA con normalizzazione indipendente; `--update-baseline` non scrive se la stabilita fallisce (con test).
+8. D7: esempi IBAN del corpus (IT, DE, GB, FR) sostituiti da IBAN sintetici con checksum valido e codici banca fittizi; corpus rigenerato. I vettori pubblicati del registro SWIFT restano solo nei test dei validatori come vettori di controllo (non sono nel corpus).
+9. Nuovo documento del corpus `edge-cases-review1` (`review_cases.py`): le 60 frasi della verifica indipendente, etichettate (entita e decoy), cosi restano coperte dal gate. La riga "classe 1990" non e etichettata: e la scelta D2/passo 8 (la classe non e contesto di nascita), limite noto.
+10. Job CI su GitHub: non si fa push (decisione dell owner per tutto il progetto). Il criterio e `[~]`: verificato con gli stessi comandi del job in locale, da vedere verde al primo push.
+
+Baseline: aggiornata con `--update-baseline` dopo la rigenerazione del corpus (digest cambiato: nuovi IBAN e nuovo documento). Recall e precision dei documenti esistenti non sono scese (erano 1,0 e restano 1,0), quindi l'aggiornamento e lecito.
+
+Metriche `eval-anon` prima (122 documenti) e dopo (123 documenti): per tutti gli 8 tipi recall 1,0000 e precision 1,0000, `FPdecoy` 0. Support dopo: CF 214, PIVA 173, IBAN 160, EMAIL 165, TELEFONO 180, RG 109, TARGA 98, DATA_NASCITA 108. `docs_with_leak` tipi valutati 0,00%.
+
+Script indipendente del reviewer (60 frasi): prima recall 38/46 e 5 falsi positivi; dopo recall 45/46 e 0 falsi positivi (resta solo "classe 1990", D2). `gate.py`: un TARGA o un RG tolto fa uscire con exit 1; span piu larghi exit 0 (come previsto). Benchmark dopo: mediana 2,96 ms, p95 3,63 ms.
+
 ## Esito review
-(compilato dal reviewer)
+
+Giro 1 (2026-11-10, Opus): CHANGES REQUESTED. Verifiche locali verdi; il gate blocca davvero i cali di recall; INV-1/4/5/7 rispettate; checksum corretti; nessun ReDoS su 23 input patologici. La verifica indipendente su 60 frasi dà recall 38/46 e 5 falsi positivi (rischio R1 confermato). Bloccanti: telefoni esteri con parola chiave (D5); confine di frase su 'S. Giovanni' che fa perdere DATA_NASCITA; overlap che scarta lo span perdente (fail-open). Minori: varianti RG, targhe 'da 100 km', 'tel' in 'telematico', contesto oltre ';', IBAN su due righe, stabilità su soli 5 tipi, ABI reali negli esempi, update-baseline con stabilità fallita, job CI non eseguito su GitHub.
