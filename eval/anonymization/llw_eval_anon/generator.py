@@ -10,6 +10,7 @@ from typing import Any
 
 from llw_eval_anon.edge_cases import build_edge_cases
 from llw_eval_anon.gold import SCHEMA_VERSION
+from llw_eval_anon.review_cases import build_review_cases
 from llw_eval_anon.templates import BUILDERS, Writer
 
 SEED = 20261110
@@ -24,6 +25,8 @@ def _build_document(doc_id: str, kind: str, index: int) -> tuple[str, Writer]:
     writer = Writer(rng)
     if kind == "edge":
         build_edge_cases(writer, index)
+    elif kind == "review1":
+        build_review_cases(writer)
     else:
         BUILDERS[kind](writer, index)
     return writer.text(), writer
@@ -77,6 +80,7 @@ def build_all() -> dict[str, bytes]:
         for i in range(1, DOCS_PER_KIND + 1):
             plan.append((f"{kind}-{i:03d}", kind, i))
     plan.append(("edge-cases", "edge", 0))
+    plan.append(("edge-cases-review1", "review1", 0))
     plan.append(("bench-2000", "bench", 0))
     for doc_id, kind, index in plan:
         text, writer = _build_document(doc_id, kind, index)

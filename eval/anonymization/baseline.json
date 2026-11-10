@@ -1,45 +1,45 @@
 {
  "schema_version": 1,
  "plan": "005",
- "corpus_digest": "0322806298af3262c8ea7cc02c98a242442111612fe6206097a0ea0ae6116f74",
+ "corpus_digest": "e2f04b6f472d2c70220618297a3192fffb1be142c85a0fddc3147ed4109e8b14",
  "types": {
   "CF": {
-   "support": 207,
+   "support": 214,
    "recall": 1.0,
    "precision": 1.0
   },
   "DATA_NASCITA": {
-   "support": 100,
+   "support": 108,
    "recall": 1.0,
    "precision": 1.0
   },
   "EMAIL": {
-   "support": 163,
+   "support": 165,
    "recall": 1.0,
    "precision": 1.0
   },
   "IBAN": {
-   "support": 155,
+   "support": 160,
    "recall": 1.0,
    "precision": 1.0
   },
   "PIVA": {
-   "support": 169,
+   "support": 173,
    "recall": 1.0,
    "precision": 1.0
   },
   "RG": {
-   "support": 99,
+   "support": 109,
    "recall": 1.0,
    "precision": 1.0
   },
   "TARGA": {
-   "support": 94,
+   "support": 98,
    "recall": 1.0,
    "precision": 1.0
   },
   "TELEFONO": {
-   "support": 171,
+   "support": 180,
    "recall": 1.0,
    "precision": 1.0
   }

@@ -117,7 +117,7 @@ def test_checksums_of_gold_codes(gold: GoldSet) -> None:
             elif e.type == "PIVA":
                 ok = synth_codes.piva_check_digit(e.value[:10]) == e.value[10]
             elif e.type == "IBAN" and e.value.upper().startswith("IT"):
-                iban = e.value.replace(" ", "")
+                iban = "".join(e.value.split())
                 ok = int("".join(str(int(c, 36)) for c in iban[4:] + iban[:4])) % 97 == 1
             else:
                 continue

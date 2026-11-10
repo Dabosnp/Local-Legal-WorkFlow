@@ -82,6 +82,15 @@ def codice_fiscale(
     return first15 + cf_check_char(first15)
 
 
+def cf_from_body(first15: str, homocode_level: int = 0) -> str:
+    """Complete a 15-character body (optionally applying homocode) with its check character."""
+    chars = list(first15)
+    for position in _HOMOCODE_POSITIONS[:homocode_level]:
+        chars[position] = _HOMOCODE_DIGITS[int(chars[position])]
+    body = "".join(chars)
+    return body + cf_check_char(body)
+
+
 def piva_check_digit(first10: str) -> str:
     """Check digit of an Italian partita IVA (Luhn variant, first 10 digits)."""
     total = 0

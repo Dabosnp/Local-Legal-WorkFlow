@@ -15,7 +15,14 @@ CF_HOMOCODE_2 = "RSSMRA85T10A5SNT"
 PIVA_A = "12345678903"
 PIVA_B = "01234567897"
 PIVA_C = "10000000009"
-IBAN_SWIFT_EXAMPLE = "IT60X0542811101000000123456"
+# Synthetic IBANs with valid check digits and fictitious bank codes (D7): no real bank code.
+IBAN_SYNTH = synth_codes.iban_it("99001", "00100", "000012345678")
+_DE_BBAN = "999999990123456789"
+IBAN_DE = "DE" + synth_codes.iban_check_digits("DE", _DE_BBAN) + _DE_BBAN
+_GB_BBAN = "TEST99999912345678"
+IBAN_GB = "GB" + synth_codes.iban_check_digits("GB", _GB_BBAN) + _GB_BBAN
+_FR_BBAN = "99999999991234567890100"
+IBAN_FR = "FR" + synth_codes.iban_check_digits("FR", _FR_BBAN) + _FR_BBAN
 
 
 def _ndate(w: Writer, lead: str, value: str) -> None:
@@ -47,17 +54,17 @@ def build_edge_cases(w: Writer, idx: int = 0) -> None:
 
     w.t("2. IBAN\n")
     w.t("Su una riga sola: ")
-    w.ent("IBAN", IBAN_SWIFT_EXAMPLE)
+    w.ent("IBAN", IBAN_SYNTH)
     w.t("\nA gruppi di quattro: ")
-    w.ent("IBAN", synth_codes.group4(IBAN_SWIFT_EXAMPLE), "spaced")
+    w.ent("IBAN", synth_codes.group4(IBAN_SYNTH), "spaced")
     w.t("\nCon controllo errato: ")
-    w.ent("IBAN", synth_codes.corrupt_iban(IBAN_SWIFT_EXAMPLE), "checksum_invalid")
+    w.ent("IBAN", synth_codes.corrupt_iban(IBAN_SYNTH), "checksum_invalid")
     w.t("\nEsteri: ")
-    w.ent("IBAN", "DE89370400440532013000", "foreign")
+    w.ent("IBAN", IBAN_DE, "foreign")
     w.t(", ")
-    w.ent("IBAN", "GB82 WEST 1234 5698 7654 32", "foreign")
+    w.ent("IBAN", synth_codes.group4(IBAN_GB), "foreign")
     w.t(", ")
-    w.ent("IBAN", "FR7630006000011234567890189", "foreign")
+    w.ent("IBAN", IBAN_FR, "foreign")
     w.t(".\n\n")
 
     w.t("3. Partita IVA\n")
