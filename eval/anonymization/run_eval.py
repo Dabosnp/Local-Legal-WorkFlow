@@ -16,11 +16,28 @@ from llw_eval_anon.cli import run  # noqa: E402
 from llw_eval_anon.gold import GoldSet  # noqa: E402
 from llw_eval_anon.metrics import Prediction  # noqa: E402
 
-_STABILITY_TYPES = ("CF", "PIVA", "IBAN", "EMAIL", "TARGA")
+_STABILITY_TYPES = ("CF", "PIVA", "IBAN", "EMAIL", "TARGA", "TELEFONO", "RG", "DATA_NASCITA")
+_MONTHS = "gen feb mar apr mag giu lug ago set ott nov dic".split()
 
 
 def predict(text: str) -> Sequence[Prediction]:
     return [Prediction(str(s.type), s.start, s.end) for s in detect(text)]
+
+
+def _date_key(value: str) -> str:
+    """Independent date parser: ``yyyy-mm-dd`` from the forms used in the corpus."""
+    numeric = re.fullmatch(r"([0-9]{1,2})[/.-]([0-9]{1,2})[/.-]([0-9]{2,4})", value)
+    if numeric:
+        day, month, year = (int(g) for g in numeric.groups())
+    else:
+        textual = re.fullmatch(r"([0-9]{1,2})\D*\s+([a-z]+)\.?\s+([0-9]{4})", value.lower())
+        if textual is None:
+            return value.lower()
+        day, year = int(textual.group(1)), int(textual.group(3))
+        month = _MONTHS.index(textual.group(2)[:3]) + 1
+    if year < 100:
+        year += 2000 if year < 70 else 1900
+    return f"{year:04d}-{month:02d}-{day:02d}"
 
 
 def _gold_key(type_: str, value: str) -> str:
@@ -29,6 +46,17 @@ def _gold_key(type_: str, value: str) -> str:
         return re.sub(r"[\s-]", "", value).upper()
     if type_ == "PIVA":
         return re.sub(r"[^0-9]", "", value)
+    if type_ == "TELEFONO":
+        digits = re.sub(r"[^0-9]", "", value)
+        if digits.startswith("0039"):
+            return digits[4:]
+        return digits[2:] if value.lstrip().startswith("+39") else digits
+    if type_ == "RG":
+        number, year = value.split("/")
+        full_year = int(year) + (2000 if int(year) < 70 else 1900) if len(year) == 2 else int(year)
+        return f"{int(number)}/{full_year}"
+    if type_ == "DATA_NASCITA":
+        return _date_key(value)
     return value.lower()
 
 

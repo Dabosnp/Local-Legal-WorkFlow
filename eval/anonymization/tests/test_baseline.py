@@ -114,3 +114,12 @@ def test_output_and_json_contain_no_gold_values(
     printed = capsys.readouterr().out
     if MARKER in printed or MARKER in out_json.read_text(encoding="utf-8"):
         pytest.fail("valori del gold nell'output")
+
+
+def test_update_baseline_refuses_when_stability_fails(tmp_path: Path) -> None:
+    directory = _setup(tmp_path, ["CF"])
+    _make_baseline(directory)
+    before = (directory / "baseline.json").read_bytes()
+    code = run(["--update-baseline"], _good, directory, TYPES, stability=lambda _gold: ["toy"])
+    assert code == 1
+    assert (directory / "baseline.json").read_bytes() == before

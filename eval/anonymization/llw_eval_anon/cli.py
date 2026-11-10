@@ -102,6 +102,9 @@ def run(
             exit_code = 1
 
     if update:
+        if exit_code != 0:
+            print("Baseline NON aggiornata: il controllo di stabilita dei pseudonimi e fallito.")
+            return 1
         if baseline is not None and baseline.get("corpus_digest") == digest:
             dropped = recall_drops(
                 report, baseline, thresholds.recall_tolerance, thresholds.gated_types
