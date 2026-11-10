@@ -1,0 +1,1308 @@
+{
+ "schema_version": 1,
+ "generator": "manual",
+ "seed": 0,
+ "synthetic": true,
+ "documents": [
+  {
+   "doc_id": "email-001",
+   "kind": "email",
+   "file": "holdout/email-001.txt",
+   "sha256": "fd6cd727612ac1c15834b4cc738486a3ef6bfabf9eaf24063c083b4c34af7a38",
+   "entities": [
+    {"type": "EMAIL", "start": 4, "end": 31, "value": "tilde.marangoni@example.net", "variant": "plain"},
+    {"type": "EMAIL", "start": 35, "end": 67, "value": "studio@scquizzato-legale.example", "variant": "plain"},
+    {"type": "PERSONA", "start": 112, "end": 116, "value": "ilde", "variant": "plain"},
+    {"type": "PERSONA", "start": 165, "end": 180, "value": "ermes quaglieri", "variant": "plain"},
+    {"type": "PERSONA", "start": 359, "end": 379, "value": "loredana pagnoncelli", "variant": "plain"},
+    {"type": "INDIRIZZO", "start": 411, "end": 460, "value": "via dei mughetti 14, 24030 brembate di sopra (bg)", "variant": "plain"},
+    {"type": "PERSONA", "start": 511, "end": 520, "value": "vitaliano", "variant": "plain"},
+    {"type": "PERSONA", "start": 568, "end": 577, "value": "quaglieri", "variant": "plain"},
+    {"type": "TELEFONO", "start": 592, "end": 604, "value": "348 771 0926", "variant": "plain"},
+    {"type": "TELEFONO", "start": 622, "end": 638, "value": "+39 351 448 2097", "variant": "intl_prefix"},
+    {"type": "PERSONA", "start": 696, "end": 711, "value": "fulvio tagliabò", "variant": "plain"},
+    {"type": "SOCIETA", "start": 718, "end": 750, "value": "studio tecnico tagliabò & ghezzi", "variant": "plain"},
+    {"type": "PERSONA", "start": 766, "end": 771, "value": "tilde", "variant": "plain"}
+   ],
+   "decoys": [
+    {"kind": "prose", "start": 216, "end": 221},
+    {"kind": "date_non_birth", "start": 313, "end": 324},
+    {"kind": "place", "start": 383, "end": 390}
+   ]
+  },
+  {
+   "doc_id": "email-002",
+   "kind": "email",
+   "file": "holdout/email-002.txt",
+   "sha256": "3b1b4185e8e427aa966017ddb5f88705c690da907b3e34120e26af994862d041",
+   "entities": [
+    {"type": "PERSONA", "start": 9, "end": 24, "value": "Ilde Scquizzato", "variant": "title"},
+    {"type": "EMAIL", "start": 26, "end": 64, "value": "i.scquizzato@scquizzato-legale.example", "variant": "plain"},
+    {"type": "EMAIL", "start": 69, "end": 96, "value": "tilde.marangoni@example.net", "variant": "plain"},
+    {"type": "EMAIL", "start": 101, "end": 137, "value": "segreteria@scquizzato-legale.example", "variant": "plain"},
+    {"type": "PERSONA", "start": 185, "end": 190, "value": "Tilde", "variant": "plain"},
+    {"type": "PERSONA", "start": 246, "end": 255, "value": "Quaglieri", "variant": "plain"},
+    {"type": "PERSONA", "start": 288, "end": 299, "value": "Pagnoncelli", "variant": "plain"},
+    {"type": "PERSONA", "start": 393, "end": 401, "value": "Tagliabò", "variant": "title"},
+    {"type": "PERSONA", "start": 489, "end": 495, "value": "Morena", "variant": "plain"},
+    {"type": "TELEFONO", "start": 511, "end": 523, "value": "035 994 1277", "variant": "plain"},
+    {"type": "PERSONA", "start": 611, "end": 615, "value": "Ilde", "variant": "plain"},
+    {"type": "PERSONA", "start": 634, "end": 644, "value": "Scquizzato", "variant": "plain"},
+    {"type": "INDIRIZZO", "start": 645, "end": 676, "value": "Piazza Pontida 7, 24122 Bergamo", "variant": "plain"},
+    {"type": "PIVA", "start": 683, "end": 694, "value": "44172010165", "variant": "plain"}
+   ],
+   "decoys": [
+    {"kind": "institution", "start": 328, "end": 360},
+    {"kind": "institution", "start": 444, "end": 478},
+    {"kind": "norm", "start": 579, "end": 593}
+   ]
+  },
+  {
+   "doc_id": "email-003",
+   "kind": "email",
+   "file": "holdout/email-003.txt",
+   "sha256": "94055f96890808384860409a7b419a38b0453df6d590c00b6b73139cba79eb5d",
+   "entities": [
+    {"type": "PERSONA", "start": 5, "end": 8, "value": "bea", "variant": "plain"},
+    {"type": "PERSONA", "start": 29, "end": 46, "value": "nicolò d'ambrosio", "variant": "plain"},
+    {"type": "TELEFONO", "start": 48, "end": 58, "value": "3290147758", "variant": "plain"},
+    {"type": "SOCIETA", "start": 75, "end": 99, "value": "ferramenta valsecchi snc", "variant": "plain"},
+    {"type": "INDIRIZZO", "start": 149, "end": 185, "value": "via per cernusco 41/b, 20060 bussero", "variant": "plain"},
+    {"type": "RG", "start": 225, "end": 234, "value": "2231/2025", "variant": "undotted"},
+    {"type": "PERSONA", "start": 242, "end": 249, "value": "aurelio", "variant": "plain"},
+    {"type": "SOCIETA", "start": 278, "end": 305, "value": "cartotecnica brianza s.r.l.", "variant": "plain"},
+    {"type": "PERSONA", "start": 330, "end": 338, "value": "de ponti", "variant": "plain"},
+    {"type": "EMAIL", "start": 408, "end": 429, "value": "g.deponti@example.org", "variant": "plain"}
+   ],
+   "decoys": [
+    {"kind": "place", "start": 215, "end": 220},
+    {"kind": "invoice_number", "start": 371, "end": 379}
+   ]
+  },
+  {
+   "doc_id": "pec-001",
+   "kind": "pec",
+   "file": "holdout/pec-001.txt",
+   "sha256": "6f79cf9c8b4d94dae98ec1840589e8596f256cc0cbed6d5f7a6581c6918d11b6",
+   "entities": [
+    {"type": "EMAIL", "start": 172, "end": 208, "value": "avv.lodovicobarzaghi@pec.example.net", "variant": "pec"},
+    {"type": "EMAIL", "start": 225, "end": 268, "value": "amministrazione@pec.lattonerie-adda.example", "variant": "pec"},
+    {"type": "PERSONA", "start": 356, "end": 373, "value": "Lodovico Barzaghi", "variant": "title"},
+    {"type": "CF", "start": 380, "end": 396, "value": "BRZLVC74P22E507Y", "variant": "plain"},
+    {"type": "INDIRIZZO", "start": 413, "end": 444, "value": "Corso Matteotti 22, 23900 Lecco", "variant": "plain"},
+    {"type": "PERSONA", "start": 469, "end": 493, "value": "Agnese Rovelli Spreafico", "variant": "title"},
+    {"type": "SOCIETA", "start": 509, "end": 536, "value": "Lattonerie dell'Adda S.r.l.", "variant": "plain"},
+    {"type": "PIVA", "start": 544, "end": 555, "value": "02831140138", "variant": "plain"},
+    {"type": "PERSONA", "start": 600, "end": 614, "value": "Bruno Colnaghi", "variant": "title"},
+    {"type": "INDIRIZZO", "start": 628, "end": 671, "value": "Via Industriale 3, 23801 Calolziocorte (LC)", "variant": "plain"},
+    {"type": "RG", "start": 764, "end": 773, "value": "1984/2025", "variant": "dotted"},
+    {"type": "PERSONA", "start": 877, "end": 894, "value": "Lodovico Barzaghi", "variant": "title"}
+   ],
+   "decoys": [
+    {"kind": "date_non_birth", "start": 61, "end": 71},
+    {"kind": "protocol_number", "start": 295, "end": 333},
+    {"kind": "institution", "start": 736, "end": 754},
+    {"kind": "norm", "start": 848, "end": 869}
+   ]
+  },
+  {
+   "doc_id": "pec-002",
+   "kind": "pec",
+   "file": "holdout/pec-002.txt",
+   "sha256": "f6bdf4df567686f1f552e6f93caee90f41be72445cff67c51e1b9c3ce283ab2f",
+   "entities": [
+    {"type": "EMAIL", "start": 4, "end": 42, "value": "contenzioso@pec.bancaprealpina.example", "variant": "pec"},
+    {"type": "EMAIL", "start": 46, "end": 78, "value": "studio.ronchetti@pec.example.org", "variant": "pec"},
+    {"type": "PERSONA", "start": 132, "end": 149, "value": "FUMAGALLI ERSILIA", "variant": "uppercase"},
+    {"type": "PERSONA", "start": 168, "end": 177, "value": "Ronchetti", "variant": "plain"},
+    {"type": "SOCIETA", "start": 229, "end": 260, "value": "Banca Popolare Prealpina S.p.A.", "variant": "plain"},
+    {"type": "PERSONA", "start": 326, "end": 343, "value": "Fumagalli Ersilia", "variant": "inverted"},
+    {"type": "DATA_NASCITA", "start": 362, "end": 372, "value": "17/06/1958", "variant": "numeric"},
+    {"type": "IBAN", "start": 416, "end": 449, "value": "IT58 Z990 0350 2100 0000 4417 290", "variant": "spaced"},
+    {"type": "IBAN", "start": 503, "end": 530, "value": "IT82L9900350210000004417305", "variant": "plain"},
+    {"type": "PERSONA", "start": 555, "end": 569, "value": "Remo Fumagalli", "variant": "title"},
+    {"type": "PERSONA", "start": 615, "end": 629, "value": "Sveva Mondelli", "variant": "title"},
+    {"type": "TELEFONO", "start": 652, "end": 664, "value": "0332 210 448", "variant": "plain"},
+    {"type": "SOCIETA", "start": 683, "end": 714, "value": "Banca Popolare Prealpina S.p.A.", "variant": "plain"}
+   ],
+   "decoys": [
+    {"kind": "protocol_number", "start": 105, "end": 119},
+    {"kind": "date_non_birth", "start": 208, "end": 224},
+    {"kind": "place", "start": 352, "end": 358},
+    {"kind": "amount", "start": 463, "end": 473}
+   ]
+  },
+  {
+   "doc_id": "notarile-001",
+   "kind": "notarile",
+   "file": "holdout/notarile-001.txt",
+   "sha256": "509e591ac1b6ffecae8a5edb23f93b98e2a44f21405f9ef09710fb6a39b918bc",
+   "entities": [
+    {"type": "INDIRIZZO", "start": 189, "end": 203, "value": "Corso Nizza 51", "variant": "plain"},
+    {"type": "PERSONA", "start": 224, "end": 243, "value": "Ambrogio Pellissero", "variant": "title"},
+    {"type": "PERSONA", "start": 388, "end": 403, "value": "BOTTERO ANSELMO", "variant": "uppercase"},
+    {"type": "DATA_NASCITA", "start": 423, "end": 436, "value": "3 agosto 1949", "variant": "textual"},
+    {"type": "INDIRIZZO", "start": 451, "end": 512, "value": "Frazione San Sebastiano, Via del Pilone 8, 12045 Fossano (CN)", "variant": "rural"},
+    {"type": "CF", "start": 529, "end": 545, "value": "BTTNLM49M03D742E", "variant": "plain"},
+    {"type": "PERSONA", "start": 549, "end": 567, "value": "GIORDANENGO MARISA", "variant": "uppercase"},
+    {"type": "DATA_NASCITA", "start": 594, "end": 610, "value": "1° dicembre 1953", "variant": "ordinal"},
+    {"type": "INDIRIZZO", "start": 629, "end": 670, "value": "Borgata Tetti Pinet 2, 12025 Dronero (CN)", "variant": "rural"},
+    {"type": "CF", "start": 687, "end": 703, "value": "GRDMRS53T41D372D", "variant": "plain"},
+    {"type": "PERSONA", "start": 725, "end": 742, "value": "ARNAUDO CRISTIANO", "variant": "uppercase"},
+    {"type": "DATA_NASCITA", "start": 765, "end": 775, "value": "21/05/1987", "variant": "numeric"},
+    {"type": "INDIRIZZO", "start": 790, "end": 835, "value": "Via Muratori 12 int. 4, 12038 Savigliano (CN)", "variant": "plain"},
+    {"type": "CF", "start": 852, "end": 868, "value": "RNDCST87E21I4TLI", "variant": "omocodia"},
+    {"type": "PERSONA", "start": 996, "end": 1003, "value": "Bottero", "variant": "plain"},
+    {"type": "PERSONA", "start": 1006, "end": 1017, "value": "Giordanengo", "variant": "plain"},
+    {"type": "PERSONA", "start": 1036, "end": 1043, "value": "Arnaudo", "variant": "plain"},
+    {"type": "INDIRIZZO", "start": 1127, "end": 1176, "value": "Frazione San Sebastiano, Strada Cascina Rossa snc", "variant": "rural"},
+    {"type": "IBAN", "start": 1367, "end": 1394, "value": "IT36B9900446020000000918274", "variant": "plain"}
+   ],
+   "decoys": [
+    {"kind": "sentence_number", "start": 14, "end": 20},
+    {"kind": "sentence_number", "start": 52, "end": 58},
+    {"kind": "place", "start": 164, "end": 169},
+    {"kind": "place", "start": 255, "end": 260},
+    {"kind": "institution", "start": 285, "end": 359},
+    {"kind": "place", "start": 412, "end": 419},
+    {"kind": "place", "start": 576, "end": 583},
+    {"kind": "place", "start": 751, "end": 761},
+    {"kind": "place", "start": 1118, "end": 1125},
+    {"kind": "amount", "start": 1267, "end": 1325},
+    {"kind": "norm", "start": 1475, "end": 1507}
+   ]
+  },
+  {
+   "doc_id": "notarile-002",
+   "kind": "notarile",
+   "file": "holdout/notarile-002.txt",
+   "sha256": "745d16c89720162ccb12b5faced328ffff60c33234275bd7ae4a6247aeb47d12",
+   "entities": [
+    {"type": "PERSONA", "start": 140, "end": 157, "value": "Floriana Di Censo", "variant": "title"},
+    {"type": "PERSONA", "start": 200, "end": 223, "value": "Desiderio Ciammaichella", "variant": "title"},
+    {"type": "DATA_NASCITA", "start": 242, "end": 252, "value": "09.11.1990", "variant": "numeric"},
+    {"type": "INDIRIZZO", "start": 267, "end": 314, "value": "Via Tiburtina Valeria km 213,500, 65129 Pescara", "variant": "rural"},
+    {"type": "CF", "start": 321, "end": 337, "value": "CMMDDR90S09C632L", "variant": "plain"},
+    {"type": "PERSONA", "start": 348, "end": 366, "value": "Yasmine El Idrissi", "variant": "title"},
+    {"type": "DATA_NASCITA", "start": 399, "end": 409, "value": "14.02.1993", "variant": "numeric"},
+    {"type": "INDIRIZZO", "start": 424, "end": 453, "value": "V.le Bovio 118, 65123 Pescara", "variant": "abbreviated"},
+    {"type": "CF", "start": 460, "end": 476, "value": "LDRYMN93B54Z330O", "variant": "plain"},
+    {"type": "SOCIETA", "start": 530, "end": 565, "value": "Ciammaichella & El Idrissi S.r.l.s.", "variant": "plain"},
+    {"type": "INDIRIZZO", "start": 579, "end": 609, "value": "P.zza Salotto 4, 65122 Pescara", "variant": "abbreviated"},
+    {"type": "PERSONA", "start": 700, "end": 723, "value": "Desiderio Ciammaichella", "variant": "plain"}
+   ],
+   "decoys": [
+    {"kind": "sentence_number", "start": 83, "end": 87},
+    {"kind": "place", "start": 91, "end": 98},
+    {"kind": "date_non_birth", "start": 103, "end": 117},
+    {"kind": "place", "start": 169, "end": 176},
+    {"kind": "place", "start": 232, "end": 238},
+    {"kind": "place", "start": 387, "end": 394},
+    {"kind": "amount", "start": 628, "end": 641},
+    {"kind": "norm", "start": 787, "end": 805}
+   ]
+  },
+  {
+   "doc_id": "notarile-003",
+   "kind": "notarile",
+   "file": "holdout/notarile-003.txt",
+   "sha256": "d2aff0a60c54b1464be4737ee4b10922b15f1e81e61571e0c6faf5ae38bc2c2a",
+   "entities": [
+    {"type": "PERSONA", "start": 33, "end": 66, "value": "Benedetta Sant'Ambrogio Lo Presti", "variant": "plain"},
+    {"type": "DATA_NASCITA", "start": 86, "end": 101, "value": "26 gennaio 1971", "variant": "textual"},
+    {"type": "INDIRIZZO", "start": 124, "end": 172, "value": "27 Kelvedon Road, London SW6 5BW, United Kingdom", "variant": "foreign"},
+    {"type": "CF", "start": 189, "end": 205, "value": "sntbdt71a66f158f", "variant": "lowercase"},
+    {"type": "PERSONA", "start": 247, "end": 265, "value": "Calogero Lo Presti", "variant": "title"},
+    {"type": "DATA_NASCITA", "start": 285, "end": 298, "value": "8 luglio 1968", "variant": "textual"},
+    {"type": "INDIRIZZO", "start": 313, "end": 353, "value": "Via Consolare Pompea 1203, 98168 Messina", "variant": "plain"},
+    {"type": "PERSONA", "start": 444, "end": 462, "value": "Concetta Lo Presti", "variant": "plain"},
+    {"type": "PERSONA", "start": 468, "end": 481, "value": "Sant'Ambrogio", "variant": "plain"},
+    {"type": "PERSONA", "start": 508, "end": 523, "value": "Saverio Cuffari", "variant": "title"},
+    {"type": "SOCIETA", "start": 529, "end": 571, "value": "Cuffari & Partners Studio Legale Associato", "variant": "plain"},
+    {"type": "INDIRIZZO", "start": 573, "end": 605, "value": "Via Garibaldi 112, 98122 Messina", "variant": "plain"},
+    {"type": "EMAIL", "start": 635, "end": 670, "value": "benedetta.slp@example.co.uk.invalid", "variant": "plain"},
+    {"type": "TELEFONO", "start": 678, "end": 693, "value": "+44 7700 900418", "variant": "foreign"}
+   ],
+   "decoys": [
+    {"kind": "place", "start": 75, "end": 82},
+    {"kind": "place", "start": 274, "end": 281}
+   ]
+  },
+  {
+   "doc_id": "verbale-001",
+   "kind": "verbale",
+   "file": "holdout/verbale-001.txt",
+   "sha256": "77017bbc30b326bff2967aaac9579864ecb0976354fe387c55a2cbeeb80e70f0",
+   "entities": [
+    {"type": "INDIRIZZO", "start": 138, "end": 176, "value": "Via Romea Nord km 3,200, 48123 Ravenna", "variant": "rural"},
+    {"type": "TARGA", "start": 251, "end": 260, "value": "GH 417 ZP", "variant": "spaced"},
+    {"type": "PERSONA", "start": 274, "end": 287, "value": "CASADEI ROMEO", "variant": "uppercase"},
+    {"type": "DATA_NASCITA", "start": 306, "end": 316, "value": "19/03/1961", "variant": "numeric"},
+    {"type": "INDIRIZZO", "start": 331, "end": 368, "value": "Via dei Salinari 9, 48015 Cervia (RA)", "variant": "plain"},
+    {"type": "SOCIETA", "start": 408, "end": 445, "value": "Assicurazioni Adriatiche Mutua S.p.A.", "variant": "plain"},
+    {"type": "TARGA", "start": 504, "end": 512, "value": "EX 41723", "variant": "keyword_other_format"},
+    {"type": "PERSONA", "start": 526, "end": 541, "value": "SAMORE' GIONATA", "variant": "uppercase"},
+    {"type": "DATA_NASCITA", "start": 560, "end": 570, "value": "02/12/2001", "variant": "numeric"},
+    {"type": "INDIRIZZO", "start": 585, "end": 618, "value": "Via Firenze 77, 48018 Faenza (RA)", "variant": "plain"},
+    {"type": "CF", "start": 625, "end": 641, "value": "SMRGNT01T02D458E", "variant": "plain"},
+    {"type": "PERSONA", "start": 661, "end": 682, "value": "Wanda Ricci Maccarini", "variant": "title"},
+    {"type": "TELEFONO", "start": 693, "end": 705, "value": "0544 402 118", "variant": "plain"},
+    {"type": "PERSONA", "start": 747, "end": 759, "value": "Moreno Zanzi", "variant": "title"},
+    {"type": "PERSONA", "start": 766, "end": 779, "value": "Lisa Bendandi", "variant": "title"},
+    {"type": "SOCIETA", "start": 944, "end": 986, "value": "Soccorso Stradale Fantini di Fantini Loris", "variant": "plain"}
+   ],
+   "decoys": [
+    {"kind": "institution", "start": 0, "end": 33},
+    {"kind": "protocol_number", "start": 79, "end": 91},
+    {"kind": "date_non_birth", "start": 102, "end": 112},
+    {"kind": "place", "start": 296, "end": 302},
+    {"kind": "product_code", "start": 381, "end": 391},
+    {"kind": "protocol_number", "start": 458, "end": 467},
+    {"kind": "place", "start": 550, "end": 556}
+   ]
+  },
+  {
+   "doc_id": "verbale-002",
+   "kind": "verbale",
+   "file": "holdout/verbale-002.txt",
+   "sha256": "d08d7d2acccd18823753fb0098014d97a522d2a43d48804d5b06ab700a513090",
+   "entities": [
+    {"type": "RG", "start": 76, "end": 85, "value": "3318/2024", "variant": "trailing"},
+    {"type": "PERSONA", "start": 301, "end": 318, "value": "Pasquale Iacoponi", "variant": "title"},
+    {"type": "PERSONA", "start": 332, "end": 345, "value": "TOZZI IOLANDA", "variant": "uppercase"},
+    {"type": "DATA_NASCITA", "start": 371, "end": 381, "value": "30/10/1979", "variant": "numeric"},
+    {"type": "INDIRIZZO", "start": 396, "end": 459, "value": "Loc. Piane di Morro, Via delle Ginestre 5, 63084 Folignano (AP)", "variant": "rural"},
+    {"type": "TELEFONO", "start": 468, "end": 484, "value": "+39 328 940 1176", "variant": "intl_prefix"},
+    {"type": "PERSONA", "start": 503, "end": 519, "value": "Settimio Narcisi", "variant": "plain"},
+    {"type": "SOCIETA", "start": 577, "end": 630, "value": "Calzaturificio Piceno di Narcisi Settimio & C. s.a.s.", "variant": "plain"},
+    {"type": "PERSONA", "start": 711, "end": 719, "value": "Settimio", "variant": "plain"},
+    {"type": "PERSONA", "start": 773, "end": 778, "value": "Ivano", "variant": "plain"},
+    {"type": "TARGA", "start": 811, "end": 818, "value": "fb882tn", "variant": "lowercase"},
+    {"type": "PERSONA", "start": 843, "end": 850, "value": "Iolanda", "variant": "plain"},
+    {"type": "PERSONA", "start": 897, "end": 910, "value": "Ornella Tozzi", "variant": "plain"},
+    {"type": "PERSONA", "start": 992, "end": 1001, "value": "Capriotti", "variant": "plain"}
+   ],
+   "decoys": [
+    {"kind": "institution", "start": 0, "end": 61},
+    {"kind": "norm", "start": 150, "end": 165},
+    {"kind": "date_non_birth", "start": 186, "end": 206},
+    {"kind": "institution", "start": 232, "end": 265},
+    {"kind": "place", "start": 354, "end": 367}
+   ]
+  },
+  {
+   "doc_id": "verbale-003",
+   "kind": "verbale",
+   "file": "holdout/verbale-003.txt",
+   "sha256": "d7733328ad71a0c268591281a1156f5fa291140b6c1da12cae9f111c7951bd8e",
+   "entities": [
+    {"type": "RG", "start": 56, "end": 64, "value": "812/2024", "variant": "dotted"},
+    {"type": "PERSONA", "start": 117, "end": 137, "value": "Margherita Tessarolo", "variant": "title"},
+    {"type": "PERSONA", "start": 171, "end": 188, "value": "Ludovico Barbisan", "variant": "plain"},
+    {"type": "PERSONA", "start": 196, "end": 212, "value": "Ottorino Dal Col", "variant": "title"},
+    {"type": "SOCIETA", "start": 232, "end": 261, "value": "Mobilificio Opitergino S.p.A.", "variant": "plain"},
+    {"type": "PERSONA", "start": 269, "end": 282, "value": "Ester Zandonà", "variant": "title"},
+    {"type": "PERSONA", "start": 309, "end": 327, "value": "Giacinto Polo Friz", "variant": "title"},
+    {"type": "PERSONA", "start": 442, "end": 452, "value": "Bincoletto", "variant": "plain"},
+    {"type": "PERSONA", "start": 565, "end": 579, "value": "Sandro Pivetta", "variant": "plain"},
+    {"type": "INDIRIZZO", "start": 594, "end": 632, "value": "Via Postumia Est 41, 31046 Oderzo (TV)", "variant": "plain"},
+    {"type": "PERSONA", "start": 696, "end": 709, "value": "R. Bortoluzzi", "variant": "plain"}
+   ],
+   "decoys": [
+    {"kind": "institution", "start": 0, "end": 30},
+    {"kind": "date_non_birth", "start": 88, "end": 98},
+    {"kind": "date_non_birth", "start": 655, "end": 669}
+   ]
+  },
+  {
+   "doc_id": "decreto-001",
+   "kind": "decreto",
+   "file": "holdout/decreto-001.txt",
+   "sha256": "7bd1f47c9f8b84c1450dd505923c07ebaab2eaab4fded332459bed6240f07293",
+   "entities": [
+    {"type": "RG", "start": 84, "end": 93, "value": "4419/2025", "variant": "dotted"},
+    {"type": "PERSONA", "start": 112, "end": 139, "value": "Settimio Bartolucci Ansidei", "variant": "title"},
+    {"type": "SOCIETA", "start": 194, "end": 243, "value": "Oleificio Trasimeno Societa' Cooperativa Agricola", "variant": "plain"},
+    {"type": "PIVA", "start": 251, "end": 262, "value": "01937220547", "variant": "plain"},
+    {"type": "INDIRIZZO", "start": 277, "end": 327, "value": "Loc. Sanguineto 14, 06069 Tuoro sul Trasimeno (PG)", "variant": "rural"},
+    {"type": "PERSONA", "start": 362, "end": 382, "value": "Fiammetta Pucciarini", "variant": "title"},
+    {"type": "SOCIETA", "start": 462, "end": 502, "value": "Gastronomia Il Grifo di Tiberi Nazzareno", "variant": "plain"},
+    {"type": "CF", "start": 509, "end": 525, "value": "TBRNZR66B11G478J", "variant": "plain"},
+    {"type": "PIVA", "start": 533, "end": 544, "value": "03128770546", "variant": "plain"},
+    {"type": "INDIRIZZO", "start": 559, "end": 591, "value": "C.so Vannucci 201, 06121 Perugia", "variant": "abbreviated"},
+    {"type": "PERSONA", "start": 828, "end": 855, "value": "Settimio Bartolucci Ansidei", "variant": "plain"}
+   ],
+   "decoys": [
+    {"kind": "institution", "start": 0, "end": 20},
+    {"kind": "sentence_number", "start": 66, "end": 75},
+    {"kind": "date_non_birth", "start": 177, "end": 187},
+    {"kind": "norm", "start": 427, "end": 449},
+    {"kind": "amount", "start": 631, "end": 642},
+    {"kind": "norm", "start": 662, "end": 677},
+    {"kind": "invoice_number", "start": 704, "end": 716},
+    {"kind": "invoice_number", "start": 722, "end": 734},
+    {"kind": "amount", "start": 782, "end": 792},
+    {"kind": "date_non_birth", "start": 803, "end": 816}
+   ]
+  },
+  {
+   "doc_id": "decreto-002",
+   "kind": "decreto",
+   "file": "holdout/decreto-002.txt",
+   "sha256": "23029bbd910399473477d756cf30e825577162904eabafc3eb5f1398e2220be8",
+   "entities": [
+    {"type": "RG", "start": 97, "end": 104, "value": "2210/25", "variant": "undotted"},
+    {"type": "PERSONA", "start": 129, "end": 148, "value": "Raffaella Sciscione", "variant": "title"},
+    {"type": "SOCIETA", "start": 178, "end": 227, "value": "Termoidraulica Pontina di Zaccheo Ugo & C. S.n.c.", "variant": "plain"},
+    {"type": "INDIRIZZO", "start": 241, "end": 277, "value": "Via Epitaffio km 4,100, 04100 Latina", "variant": "rural"},
+    {"type": "PIVA", "start": 285, "end": 296, "value": "02559180597", "variant": "plain"},
+    {"type": "PERSONA", "start": 313, "end": 339, "value": "Gennaro Esposito Ammendola", "variant": "title"},
+    {"type": "DATA_NASCITA", "start": 357, "end": 374, "value": "27 settembre 1982", "variant": "textual"},
+    {"type": "INDIRIZZO", "start": 389, "end": 431, "value": "Via Lungomare Caboto 340, 04024 Gaeta (LT)", "variant": "plain"},
+    {"type": "CF", "start": 438, "end": 454, "value": "SPSGNR82P27D843J", "variant": "checksum_invalid"},
+    {"type": "IBAN", "start": 592, "end": 625, "value": "it88 i990 0174 0000 0007 1002 233", "variant": "lowercase"}
+   ],
+   "decoys": [
+    {"kind": "institution", "start": 20, "end": 45},
+    {"kind": "place", "start": 348, "end": 353},
+    {"kind": "amount", "start": 481, "end": 491},
+    {"kind": "product_code", "start": 543, "end": 557}
+   ]
+  },
+  {
+   "doc_id": "sentenza-001",
+   "kind": "sentenza",
+   "file": "holdout/sentenza-001.txt",
+   "sha256": "76401dcb5170c717605271b0921fdc5cbee7c9e963dc0d772e61b8266c4c406e",
+   "entities": [
+    {"type": "PERSONA", "start": 131, "end": 153, "value": "Lapo Brogi Carnasciali", "variant": "title"},
+    {"type": "RG", "start": 258, "end": 267, "value": "1733/2023", "variant": "trailing"},
+    {"type": "PERSONA", "start": 290, "end": 304, "value": "Ghino Mazzuoli", "variant": "plain"},
+    {"type": "CF", "start": 311, "end": 327, "value": "MZZGHN57C04I726W", "variant": "plain"},
+    {"type": "INDIRIZZO", "start": 359, "end": 388, "value": "Via di Citta' 88, 53100 Siena", "variant": "plain"},
+    {"type": "PERSONA", "start": 417, "end": 432, "value": "Ippolita Sclavo", "variant": "title"},
+    {"type": "SOCIETA", "start": 482, "end": 509, "value": "Immobiliare Le Crete S.r.l.", "variant": "plain"},
+    {"type": "PERSONA", "start": 548, "end": 574, "value": "Folco Guicciardini Strozzi", "variant": "plain"},
+    {"type": "INDIRIZZO", "start": 588, "end": 631, "value": "Podere Poggio Pinci snc, 53041 Asciano (SI)", "variant": "rural"},
+    {"type": "PERSONA", "start": 657, "end": 672, "value": "Gherardo Lusini", "variant": "title"},
+    {"type": "PERSONA", "start": 822, "end": 842, "value": "Bettino Fanciullacci", "variant": "title"},
+    {"type": "PERSONA", "start": 993, "end": 1008, "value": "Mazzuoli Duccio", "variant": "inverted"},
+    {"type": "SOCIETA", "start": 1076, "end": 1103, "value": "Immobiliare Le Crete S.r.l.", "variant": "plain"},
+    {"type": "PERSONA", "start": 1130, "end": 1144, "value": "Ghino Mazzuoli", "variant": "plain"},
+    {"type": "PERSONA", "start": 1211, "end": 1231, "value": "L. Brogi Carnasciali", "variant": "plain"}
+   ],
+   "decoys": [
+    {"kind": "institution", "start": 48, "end": 69},
+    {"kind": "sentence_number", "start": 194, "end": 202},
+    {"kind": "date_non_birth", "start": 213, "end": 223},
+    {"kind": "norm", "start": 895, "end": 909},
+    {"kind": "case_law", "start": 947, "end": 981},
+    {"kind": "amount", "start": 1148, "end": 1159},
+    {"kind": "date_non_birth", "start": 1185, "end": 1199}
+   ]
+  },
+  {
+   "doc_id": "sentenza-002",
+   "kind": "sentenza",
+   "file": "holdout/sentenza-002.txt",
+   "sha256": "55d3feebaa6b4f961216c461219572e833fed627ccef837ab321393c23b883ca",
+   "entities": [
+    {"type": "RG", "start": 69, "end": 78, "value": "1402/2023", "variant": "trailing"},
+    {"type": "RG", "start": 94, "end": 103, "value": "6710/2020", "variant": "trailing"},
+    {"type": "PERSONA", "start": 147, "end": 167, "value": "Vito Antonio Lorusso", "variant": "plain"},
+    {"type": "PERSONA", "start": 182, "end": 198, "value": "Grazia Dell'Olio", "variant": "plain"},
+    {"type": "PERSONA", "start": 214, "end": 238, "value": "Nicola Giannuzzi Savelli", "variant": "plain"},
+    {"type": "PERSONA", "start": 288, "end": 303, "value": "DIPIERRO COSIMO", "variant": "uppercase"},
+    {"type": "DATA_NASCITA", "start": 324, "end": 334, "value": "05/01/1984", "variant": "numeric"},
+    {"type": "INDIRIZZO", "start": 353, "end": 392, "value": "Contrada Jesce snc, 70022 Altamura (BA)", "variant": "rural"},
+    {"type": "PERSONA", "start": 411, "end": 434, "value": "Michele Laforgia Stella", "variant": "title"},
+    {"type": "SOCIETA", "start": 512, "end": 547, "value": "Agricola Murgiana Soc. Coop. a r.l.", "variant": "plain"}
+   ],
+   "decoys": [
+    {"kind": "institution", "start": 0, "end": 23},
+    {"kind": "sentence_number", "start": 56, "end": 65},
+    {"kind": "place", "start": 312, "end": 320},
+    {"kind": "place", "start": 447, "end": 451},
+    {"kind": "norm", "start": 483, "end": 496},
+    {"kind": "institution", "start": 579, "end": 596},
+    {"kind": "date_non_birth", "start": 601, "end": 611},
+    {"kind": "case_law", "start": 674, "end": 708}
+   ]
+  },
+  {
+   "doc_id": "busta_paga-001",
+   "kind": "busta_paga",
+   "file": "holdout/busta_paga-001.txt",
+   "sha256": "6601cc29dc0854b3b8494ff3cf734c195cf24f12e8c6c765f48b1f47b092d3ac",
+   "entities": [
+    {"type": "SOCIETA", "start": 0, "end": 32, "value": "PANIFICIO F.LLI ROMAGNOLI S.N.C.", "variant": "uppercase"},
+    {"type": "PIVA", "start": 50, "end": 61, "value": "04771030402", "variant": "plain"},
+    {"type": "INDIRIZZO", "start": 62, "end": 105, "value": "VIA EMILIA PONENTE 1180, 40133 BOLOGNA (BO)", "variant": "uppercase"},
+    {"type": "PERSONA", "start": 258, "end": 273, "value": "MBAYE ABDOULAYE", "variant": "uppercase"},
+    {"type": "CF", "start": 316, "end": 332, "value": "MBYBLY95L30Z343T", "variant": "plain"},
+    {"type": "DATA_NASCITA", "start": 350, "end": 360, "value": "30/07/1995", "variant": "numeric"},
+    {"type": "IBAN", "start": 452, "end": 479, "value": "IT34R9900202400000000551378", "variant": "plain"},
+    {"type": "PERSONA", "start": 990, "end": 1009, "value": "Gianfranca Morsiani", "variant": "title"},
+    {"type": "SOCIETA", "start": 1012, "end": 1053, "value": "Studio Morsiani Elaborazioni Paghe S.a.s.", "variant": "plain"},
+    {"type": "TELEFONO", "start": 1061, "end": 1073, "value": "051 638 4402", "variant": "plain"}
+   ],
+   "decoys": [
+    {"kind": "protocol_number", "start": 127, "end": 138},
+    {"kind": "date_non_birth", "start": 233, "end": 245},
+    {"kind": "product_code", "start": 295, "end": 301},
+    {"kind": "date_non_birth", "start": 425, "end": 435},
+    {"kind": "amount", "start": 654, "end": 662},
+    {"kind": "amount", "start": 701, "end": 709},
+    {"kind": "amount", "start": 762, "end": 768},
+    {"kind": "amount", "start": 821, "end": 827},
+    {"kind": "amount", "start": 953, "end": 961}
+   ]
+  },
+  {
+   "doc_id": "busta_paga-002",
+   "kind": "busta_paga",
+   "file": "holdout/busta_paga-002.txt",
+   "sha256": "e481a4de395ee5c5833a996ddc81a13c502cf16d3b63e4c4b64ba8e93ceb3f87",
+   "entities": [
+    {"type": "SOCIETA", "start": 49, "end": 87, "value": "Pulizie Industriali Lariane soc. coop.", "variant": "plain"},
+    {"type": "PIVA", "start": 101, "end": 112, "value": "03988140137", "variant": "plain"},
+    {"type": "INDIRIZZO", "start": 119, "end": 146, "value": "Via Asiago 12/A, 22100 Como", "variant": "plain"},
+    {"type": "PERSONA", "start": 159, "end": 187, "value": "Pacheco Vargas Rosa Milagros", "variant": "inverted"},
+    {"type": "CF", "start": 194, "end": 210, "value": "PCHRML79D48Z61MB", "variant": "omocodia"},
+    {"type": "DATA_NASCITA", "start": 221, "end": 231, "value": "08/04/1979", "variant": "numeric"},
+    {"type": "INDIRIZZO", "start": 243, "end": 286, "value": "Via Bellinzona 230 sc. C int. 9, 22100 Como", "variant": "plain"},
+    {"type": "IBAN", "start": 373, "end": 406, "value": "IT84 F990 0510 9000 0000 3221 904", "variant": "spaced"},
+    {"type": "PERSONA", "start": 435, "end": 452, "value": "Arialdo Moltrasio", "variant": "plain"}
+   ],
+   "decoys": [
+    {"kind": "date_non_birth", "start": 296, "end": 310},
+    {"kind": "amount", "start": 347, "end": 357}
+   ]
+  },
+  {
+   "doc_id": "perizia-001",
+   "kind": "perizia",
+   "file": "holdout/perizia-001.txt",
+   "sha256": "2c594e8928808782fc2f94ff6ad344a0f8e8676f15a5c7e5b8d034469b44783d",
+   "entities": [
+    {"type": "RG", "start": 45, "end": 54, "value": "6612/2023", "variant": "undotted"},
+    {"type": "PERSONA", "start": 68, "end": 83, "value": "Enrico Schiavon", "variant": "title"},
+    {"type": "PERSONA", "start": 120, "end": 134, "value": "Marangon Lucio", "variant": "inverted"},
+    {"type": "SOCIETA", "start": 138, "end": 186, "value": "Costruzioni Euganee Edilizia Residenziale S.r.l.", "variant": "plain"},
+    {"type": "SOCIETA", "start": 189, "end": 233, "value": "Impermeabilizzazioni Pegoraro & Figli s.n.c.", "variant": "plain"},
+    {"type": "PERSONA", "start": 244, "end": 271, "value": "Antonella Vettorato Bressan", "variant": "title"},
+    {"type": "INDIRIZZO", "start": 503, "end": 565, "value": "Via Monte Venda 21, scala A, interno 3, 35031 Abano Terme (PD)", "variant": "plain"},
+    {"type": "PERSONA", "start": 597, "end": 611, "value": "Lucio Marangon", "variant": "title"},
+    {"type": "PERSONA", "start": 643, "end": 661, "value": "Ruggero Cecchinato", "variant": "title"},
+    {"type": "PERSONA", "start": 688, "end": 701, "value": "Teresa Bettio", "variant": "title"},
+    {"type": "PERSONA", "start": 711, "end": 726, "value": "Alvise Pegoraro", "variant": "title"},
+    {"type": "PERSONA", "start": 874, "end": 882, "value": "Pegoraro", "variant": "plain"},
+    {"type": "PERSONA", "start": 938, "end": 948, "value": "Cecchinato", "variant": "plain"},
+    {"type": "PERSONA", "start": 1073, "end": 1093, "value": "A. Vettorato Bressan", "variant": "plain"}
+   ],
+   "decoys": [
+    {"kind": "institution", "start": 0, "end": 19},
+    {"kind": "institution", "start": 286, "end": 334},
+    {"kind": "protocol_number", "start": 341, "end": 345},
+    {"kind": "date_non_birth", "start": 417, "end": 427},
+    {"kind": "date_non_birth", "start": 469, "end": 481},
+    {"kind": "product_code", "start": 824, "end": 837},
+    {"kind": "amount", "start": 1012, "end": 1023},
+    {"kind": "date_non_birth", "start": 1044, "end": 1054}
+   ]
+  },
+  {
+   "doc_id": "perizia-002",
+   "kind": "perizia",
+   "file": "holdout/perizia-002.txt",
+   "sha256": "23b5ddd348c77e69bb696f93a59511249698ff89cf9b4bdc11d6a60e91d14b30",
+   "entities": [
+    {"type": "SOCIETA", "start": 0, "end": 41, "value": "Studio Peritale Associato Gnudi Venturoli", "variant": "plain"},
+    {"type": "INDIRIZZO", "start": 42, "end": 75, "value": "Strada Maggiore 46, 40125 Bologna", "variant": "plain"},
+    {"type": "EMAIL", "start": 78, "end": 111, "value": "periti@gnudiventuroli.example.com", "variant": "plain"},
+    {"type": "SOCIETA", "start": 121, "end": 165, "value": "Compagnia di Assicurazioni La Turrita S.p.A.", "variant": "plain"},
+    {"type": "PERSONA", "start": 222, "end": 239, "value": "Dorotea Gamberini", "variant": "plain"},
+    {"type": "TARGA", "start": 262, "end": 269, "value": "GK128WB", "variant": "plain"},
+    {"type": "PERSONA", "start": 283, "end": 300, "value": "Kevin Okonkwo Ude", "variant": "plain"},
+    {"type": "TARGA", "start": 324, "end": 333, "value": "EJ 039 RH", "variant": "spaced"},
+    {"type": "INDIRIZZO", "start": 348, "end": 397, "value": "Via del Lavoro 15, 40033 Casalecchio di Reno (BO)", "variant": "plain"},
+    {"type": "PERSONA", "start": 408, "end": 421, "value": "Ivo Venturoli", "variant": "plain"},
+    {"type": "SOCIETA", "start": 471, "end": 524, "value": "Carrozzeria Due Torri di Lambertini Mauro & C. s.a.s.", "variant": "plain"},
+    {"type": "PERSONA", "start": 669, "end": 678, "value": "Gamberini", "variant": "title"},
+    {"type": "TELEFONO", "start": 721, "end": 733, "value": "051 233 7781", "variant": "plain"},
+    {"type": "TELEFONO", "start": 748, "end": 760, "value": "339 006 4410", "variant": "plain"}
+   ],
+   "decoys": [
+    {"kind": "protocol_number", "start": 178, "end": 194},
+    {"kind": "date_non_birth", "start": 199, "end": 209},
+    {"kind": "amount", "start": 578, "end": 588},
+    {"kind": "product_code", "start": 622, "end": 633}
+   ]
+  },
+  {
+   "doc_id": "chat-001",
+   "kind": "chat",
+   "file": "holdout/chat-001.txt",
+   "sha256": "2a23659e85e63f0b4765c0c22704f422aec5246f1fb4e967157434920d4376ff",
+   "entities": [
+    {"type": "PERSONA", "start": 18, "end": 23, "value": "Ruben", "variant": "plain"},
+    {"type": "PERSONA", "start": 72, "end": 77, "value": "Ruben", "variant": "plain"},
+    {"type": "PERSONA", "start": 98, "end": 107, "value": "Grassilli", "variant": "plain"},
+    {"type": "PERSONA", "start": 168, "end": 175, "value": "Cortesi", "variant": "title"},
+    {"type": "PERSONA", "start": 187, "end": 192, "value": "Ruben", "variant": "plain"},
+    {"type": "PERSONA", "start": 241, "end": 246, "value": "Ruben", "variant": "plain"},
+    {"type": "PERSONA", "start": 256, "end": 261, "value": "Abate", "variant": "plain"},
+    {"type": "PERSONA", "start": 338, "end": 346, "value": "Mascagni", "variant": "plain"},
+    {"type": "PERSONA", "start": 366, "end": 371, "value": "Ruben", "variant": "plain"},
+    {"type": "PERSONA", "start": 424, "end": 429, "value": "Lidia", "variant": "plain"},
+    {"type": "PERSONA", "start": 456, "end": 463, "value": "Cortesi", "variant": "title"},
+    {"type": "INDIRIZZO", "start": 513, "end": 539, "value": "via Saragozza 139, Bologna", "variant": "plain"},
+    {"type": "PERSONA", "start": 559, "end": 564, "value": "Ruben", "variant": "plain"},
+    {"type": "PERSONA", "start": 615, "end": 641, "value": "Samanta Abate Ricciardelli", "variant": "plain"},
+    {"type": "PERSONA", "start": 660, "end": 665, "value": "Ruben", "variant": "plain"},
+    {"type": "CF", "start": 679, "end": 695, "value": "btarbn96s02a944y", "variant": "lowercase"},
+    {"type": "PERSONA", "start": 728, "end": 735, "value": "Cortesi", "variant": "title"},
+    {"type": "PERSONA", "start": 780, "end": 787, "value": "Ginevra", "variant": "plain"},
+    {"type": "TELEFONO", "start": 799, "end": 810, "value": "051-6440391", "variant": "plain"},
+    {"type": "PERSONA", "start": 830, "end": 835, "value": "Ruben", "variant": "plain"}
+   ],
+   "decoys": [
+
+   ]
+  },
+  {
+   "doc_id": "chat-002",
+   "kind": "chat",
+   "file": "holdout/chat-002.txt",
+   "sha256": "aea7be6aaec0e5267d2cda0f71da4cc994d1f0df771b32ccfc4e48f5e80966ce",
+   "entities": [
+    {"type": "TELEFONO", "start": 96, "end": 112, "value": "+39 389 512 7740", "variant": "intl_prefix"},
+    {"type": "PERSONA", "start": 122, "end": 143, "value": "LOCOROTONDO SALVATORE", "variant": "uppercase"},
+    {"type": "PERSONA", "start": 192, "end": 197, "value": "Mimmo", "variant": "plain"},
+    {"type": "PERSONA", "start": 221, "end": 238, "value": "Lacatena Domenico", "variant": "inverted"},
+    {"type": "SOCIETA", "start": 279, "end": 306, "value": "Autotrasporti Ionica S.r.l.", "variant": "plain"},
+    {"type": "TARGA", "start": 367, "end": 376, "value": "FD 711 BX", "variant": "spaced"},
+    {"type": "INDIRIZZO", "start": 403, "end": 441, "value": "SS 106 km 471, 74011 Castellaneta (TA)", "variant": "rural"},
+    {"type": "PERSONA", "start": 455, "end": 463, "value": "Ciccillo", "variant": "plain"},
+    {"type": "TELEFONO", "start": 564, "end": 581, "value": "0039 347 220 9418", "variant": "intl_prefix"},
+    {"type": "PERSONA", "start": 634, "end": 651, "value": "Pierpaolo Carucci", "variant": "title"}
+   ],
+   "decoys": [
+    {"kind": "protocol_number", "start": 52, "end": 74},
+    {"kind": "date_non_birth", "start": 150, "end": 160},
+    {"kind": "institution", "start": 653, "end": 693}
+   ]
+  },
+  {
+   "doc_id": "elenco-001",
+   "kind": "elenco",
+   "file": "holdout/elenco-001.txt",
+   "sha256": "932073ab8794d2bac6a877ef8b3bea725faf3599be84ef2a58a84d50558ba68c",
+   "entities": [
+    {"type": "PERSONA", "start": 66, "end": 83, "value": "Ernesta Bonvicini", "variant": "plain"},
+    {"type": "PERSONA", "start": 112, "end": 130, "value": "Tiberio Lanfranchi", "variant": "title"},
+    {"type": "SOCIETA", "start": 184, "end": 234, "value": "Banca di Credito Cooperativo dell'Oglio Soc. Coop.", "variant": "plain"},
+    {"type": "IBAN", "start": 287, "end": 314, "value": "IT25H9900186940000000308812", "variant": "plain"},
+    {"type": "SOCIETA", "start": 317, "end": 344, "value": "Finanziaria Leonessa S.p.A.", "variant": "plain"},
+    {"type": "SOCIETA", "start": 471, "end": 513, "value": "Arredamenti Franciacorta di Ziliani Pietro", "variant": "plain"},
+    {"type": "PIVA", "start": 554, "end": 565, "value": "02819330172", "variant": "plain"},
+    {"type": "PERSONA", "start": 568, "end": 586, "value": "Ottavina Bonvicini", "variant": "plain"},
+    {"type": "PERSONA", "start": 639, "end": 655, "value": "Corradino Buizza", "variant": "title"},
+    {"type": "SOCIETA", "start": 696, "end": 727, "value": "Condominio Residenza Il Roccolo", "variant": "plain"},
+    {"type": "PERSONA", "start": 766, "end": 779, "value": "Elia Scalvini", "variant": "plain"},
+    {"type": "INDIRIZZO", "start": 781, "end": 812, "value": "Via Cefalonia 55, 25124 Brescia", "variant": "plain"},
+    {"type": "INDIRIZZO", "start": 840, "end": 902, "value": "Via della Chiesa 4, frazione Cailina, 25069 Villa Carcina (BS)", "variant": "rural"}
+   ],
+   "decoys": [
+    {"kind": "institution", "start": 132, "end": 181},
+    {"kind": "amount", "start": 256, "end": 267},
+    {"kind": "protocol_number", "start": 369, "end": 382},
+    {"kind": "amount", "start": 385, "end": 396},
+    {"kind": "institution", "start": 399, "end": 432},
+    {"kind": "amount", "start": 458, "end": 468},
+    {"kind": "amount", "start": 535, "end": 545},
+    {"kind": "amount", "start": 620, "end": 631},
+    {"kind": "amount", "start": 683, "end": 693}
+   ]
+  },
+  {
+   "doc_id": "tabella-001",
+   "kind": "tabella",
+   "file": "holdout/tabella-001.txt",
+   "sha256": "e6d16474b56a33fa90951db97d0d6f29399381881e77e9550521f351b7e08132",
+   "entities": [
+    {"type": "PERSONA", "start": 33, "end": 51, "value": "Annunziata Pilotto", "variant": "plain"},
+    {"type": "PERSONA", "start": 246, "end": 262, "value": "Pilotto Graziano", "variant": "inverted"},
+    {"type": "DATA_NASCITA", "start": 280, "end": 290, "value": "12/09/1960", "variant": "numeric"},
+    {"type": "CF", "start": 296, "end": 312, "value": "PLTGZN60P12L736K", "variant": "plain"},
+    {"type": "PERSONA", "start": 329, "end": 343, "value": "Pilotto Ivonne", "variant": "inverted"},
+    {"type": "DATA_NASCITA", "start": 363, "end": 373, "value": "27/02/1964", "variant": "numeric"},
+    {"type": "CF", "start": 379, "end": 395, "value": "PLTVNN64B67L736O", "variant": "plain"},
+    {"type": "PERSONA", "start": 412, "end": 426, "value": "Zennaro Mattia", "variant": "inverted"},
+    {"type": "DATA_NASCITA", "start": 446, "end": 456, "value": "15/10/1992", "variant": "numeric"},
+    {"type": "CF", "start": 462, "end": 478, "value": "ZNNMTT92R15C638K", "variant": "checksum_invalid"},
+    {"type": "PERSONA", "start": 495, "end": 517, "value": "Zennaro Sofia Lucrezia", "variant": "inverted"},
+    {"type": "DATA_NASCITA", "start": 529, "end": 539, "value": "04/06/1995", "variant": "numeric"},
+    {"type": "CF", "start": 545, "end": 561, "value": "ZNNSLC95H44C638T", "variant": "plain"},
+    {"type": "INDIRIZZO", "start": 587, "end": 627, "value": "Calle dei Bottai 18, 30015 Chioggia (VE)", "variant": "plain"},
+    {"type": "PERSONA", "start": 647, "end": 668, "value": "Achille Boscolo Bisto", "variant": "title"}
+   ],
+   "decoys": [
+    {"kind": "date_non_birth", "start": 65, "end": 75}
+   ]
+  },
+  {
+   "doc_id": "tabella-002",
+   "kind": "tabella",
+   "file": "holdout/tabella-002.txt",
+   "sha256": "1a4e8348208a6664f155fcbf20f6d31e632d234f2629dbfb8d6d0921dfd79e7e",
+   "entities": [
+    {"type": "SOCIETA", "start": 135, "end": 158, "value": "Grafiche Tirrene S.r.l.", "variant": "plain"},
+    {"type": "PIVA", "start": 177, "end": 188, "value": "05177440467", "variant": "plain"},
+    {"type": "PERSONA", "start": 192, "end": 204, "value": "Asia Pratesi", "variant": "plain"},
+    {"type": "TELEFONO", "start": 215, "end": 227, "value": "0586 412 900", "variant": "plain"},
+    {"type": "SOCIETA", "start": 228, "end": 254, "value": "Logistica Labronica S.p.A.", "variant": "plain"},
+    {"type": "PIVA", "start": 270, "end": 281, "value": "01930550494", "variant": "plain"},
+    {"type": "PERSONA", "start": 285, "end": 303, "value": "Manrico Bientinesi", "variant": "plain"},
+    {"type": "TELEFONO", "start": 308, "end": 320, "value": "0586 880 214", "variant": "plain"},
+    {"type": "SOCIETA", "start": 321, "end": 372, "value": "Studio Associato Commercialisti Benvenuti Lazzerini", "variant": "plain"},
+    {"type": "PIVA", "start": 375, "end": 386, "value": "01446020495", "variant": "plain"},
+    {"type": "PERSONA", "start": 395, "end": 404, "value": "Lazzerini", "variant": "title"},
+    {"type": "TELEFONO", "start": 407, "end": 419, "value": "050 977 0081", "variant": "plain"},
+    {"type": "SOCIETA", "start": 420, "end": 454, "value": "Coop. Sociale Il Faro a r.l. ONLUS", "variant": "plain"},
+    {"type": "PIVA", "start": 462, "end": 473, "value": "06240080499", "variant": "checksum_invalid"},
+    {"type": "PERSONA", "start": 482, "end": 490, "value": "Clotilde", "variant": "title"},
+    {"type": "TELEFONO", "start": 500, "end": 516, "value": "+39 0586 233 778", "variant": "intl_prefix"}
+   ],
+   "decoys": [
+    {"kind": "date_non_birth", "start": 35, "end": 45},
+    {"kind": "product_code", "start": 539, "end": 547},
+    {"kind": "product_code", "start": 550, "end": 559}
+   ]
+  },
+  {
+   "doc_id": "ocr-001",
+   "kind": "ocr",
+   "file": "holdout/ocr-001.txt",
+   "sha256": "78eb3fe957e79373119a815f1f48367d636ecb48725aaf4bbcd3ad5a46ec75b2",
+   "entities": [
+    {"type": "PERSONA", "start": 73, "end": 93, "value": "Ermenegildo Bertagna", "variant": "title"},
+    {"type": "PERSONA", "start": 144, "end": 166, "value": "Gual-\ntiero Ponzanelli", "variant": "title"},
+    {"type": "DATA_NASCITA", "start": 187, "end": 197, "value": "l4/O3/1955", "variant": "numeric"},
+    {"type": "INDIRIZZO", "start": 213, "end": 246, "value": "Via Aure-\nlia Sud 92, 54100 Massa", "variant": "plain"},
+    {"type": "CF", "start": 255, "end": 271, "value": "PNZGTR55C14B832H", "variant": "plain"},
+    {"type": "SOCIETA", "start": 280, "end": 312, "value": "Marmi Apuani Escavazioni S.r .l.", "variant": "plain"},
+    {"type": "INDIRIZZO", "start": 353, "end": 393, "value": "Loc . Colonnata snc , 54033 Carrara (MS)", "variant": "rural"},
+    {"type": "PERSONA", "start": 483, "end": 493, "value": "Ponzanelli", "variant": "plain"}
+   ],
+   "decoys": [
+    {"kind": "place", "start": 176, "end": 183},
+    {"kind": "institution", "start": 417, "end": 435},
+    {"kind": "date_non_birth", "start": 452, "end": 467}
+   ]
+  },
+  {
+   "doc_id": "ocr-002",
+   "kind": "ocr",
+   "file": "holdout/ocr-002.txt",
+   "sha256": "e126c29fc1d1641fa69afc4c61a03347204302dcd83b60e46985e4f2ef856fd2",
+   "entities": [
+    {"type": "SOCIETA", "start": 42, "end": 81, "value": "Officine Mecca-\nniche Valtrompia S.p.A.", "variant": "plain"},
+    {"type": "INDIRIZZO", "start": 125, "end": 167, "value": "Via Matteotti 1O8, 25063 Gardone V.T. (BS)", "variant": "plain"},
+    {"type": "PERSONA", "start": 212, "end": 236, "value": "Amilcare Beretta Sabatti", "variant": "title"},
+    {"type": "PERSONA", "start": 259, "end": 273, "value": "Zaccaria Gnali", "variant": "plain"},
+    {"type": "PERSONA", "start": 298, "end": 309, "value": "Rina Zubani", "variant": "plain"},
+    {"type": "SOCIETA", "start": 320, "end": 340, "value": "Holding Gnali s.r.l.", "variant": "plain"},
+    {"type": "PERSONA", "start": 351, "end": 364, "value": "Battista Peli", "variant": "plain"},
+    {"type": "PERSONA", "start": 409, "end": 424, "value": "Ferruccio Abeni", "variant": "title"},
+    {"type": "CF", "start": 433, "end": 449, "value": "BNAFRC62A19B157O", "variant": "plain"},
+    {"type": "IBAN", "start": 480, "end": 513, "value": "IT60 S990 0254 1200 0000 0774 102", "variant": "spaced"}
+   ],
+   "decoys": [
+    {"kind": "date_non_birth", "start": 92, "end": 106}
+   ]
+  },
+  {
+   "doc_id": "ocr-003",
+   "kind": "ocr",
+   "file": "holdout/ocr-003.txt",
+   "sha256": "a6a60e62fd5f8997ff3c0c5a1e1f358e4f76dacb71ab2db52de3fe2e140d9ac9",
+   "entities": [
+    {"type": "TELEFONO", "start": 5, "end": 17, "value": "0471 977 302", "variant": "plain"},
+    {"type": "SOCIETA", "start": 52, "end": 87, "value": "Speditionen Pichler Transporte GmbH", "variant": "plain"},
+    {"type": "INDIRIZZO", "start": 90, "end": 130, "value": "Industriezone 14, 39040 Vahrn/Varna (BZ)", "variant": "plain"},
+    {"type": "PERSONA", "start": 146, "end": 165, "value": "Hannelore Oberhofer", "variant": "title"},
+    {"type": "PERSONA", "start": 226, "end": 235, "value": "Oberhofer", "variant": "plain"},
+    {"type": "SOCIETA", "start": 264, "end": 296, "value": "Holzbau Gasser Matthias & Co. KG", "variant": "plain"},
+    {"type": "IBAN", "start": 375, "end": 403, "value": "IT47U990041130\n0000002908711", "variant": "split_line"},
+    {"type": "PERSONA", "start": 421, "end": 434, "value": "Verena Kofler", "variant": "plain"},
+    {"type": "TELEFONO", "start": 441, "end": 457, "value": "+43 512 588 0144", "variant": "foreign"}
+   ],
+   "decoys": [
+    {"kind": "date_non_birth", "start": 31, "end": 41},
+    {"kind": "invoice_number", "start": 196, "end": 207},
+    {"kind": "amount", "start": 332, "end": 344}
+   ]
+  },
+  {
+   "doc_id": "maiuscolo-001",
+   "kind": "maiuscolo",
+   "file": "holdout/maiuscolo-001.txt",
+   "sha256": "c17a397889d7c85279b1bc3b74e5a8d4aecc36b20407ee14b15d61ae438d77de",
+   "entities": [
+    {"type": "PERSONA", "start": 31, "end": 47, "value": "ZAMPIERI ARDUINO", "variant": "uppercase"},
+    {"type": "DATA_NASCITA", "start": 66, "end": 76, "value": "11/11/1950", "variant": "numeric"},
+    {"type": "CF", "start": 83, "end": 99, "value": "ZMPRDN50S11H620W", "variant": "plain"},
+    {"type": "INDIRIZZO", "start": 114, "end": 144, "value": "VIA DEI MILLE 40, 45100 ROVIGO", "variant": "uppercase"},
+    {"type": "PERSONA", "start": 170, "end": 186, "value": "NIVES BATTOCCHIO", "variant": "uppercase"},
+    {"type": "EMAIL", "start": 188, "end": 220, "value": "NIVES.BATTOCCHIO@PEC.EXAMPLE.NET", "variant": "pec"},
+    {"type": "PERSONA", "start": 296, "end": 315, "value": "TRENTACOSTE CORRADO", "variant": "uppercase"},
+    {"type": "DATA_NASCITA", "start": 337, "end": 349, "value": "7 MARZO 1972", "variant": "textual"},
+    {"type": "INDIRIZZO", "start": 364, "end": 400, "value": "C.SO GARIBALDI 9/C, 45011 ADRIA (RO)", "variant": "uppercase"},
+    {"type": "SOCIETA", "start": 409, "end": 467, "value": "TRENTACOSTE COSTRUZIONI DI TRENTACOSTE CORRADO & C. S.A.S.", "variant": "uppercase"},
+    {"type": "PIVA", "start": 475, "end": 486, "value": "01072810292", "variant": "plain"},
+    {"type": "IBAN", "start": 570, "end": 597, "value": "IT04P9900563220000000412997", "variant": "plain"},
+    {"type": "TARGA", "start": 686, "end": 695, "value": "FW 902 MD", "variant": "spaced"},
+    {"type": "TARGA", "start": 718, "end": 725, "value": "DS740KH", "variant": "plain"}
+   ],
+   "decoys": [
+    {"kind": "place", "start": 56, "end": 62},
+    {"kind": "sentence_number", "start": 250, "end": 258},
+    {"kind": "institution", "start": 263, "end": 282},
+    {"kind": "place", "start": 324, "end": 333},
+    {"kind": "amount", "start": 529, "end": 543}
+   ]
+  },
+  {
+   "doc_id": "maiuscolo-002",
+   "kind": "maiuscolo",
+   "file": "holdout/maiuscolo-002.txt",
+   "sha256": "408f76b22f2992dfbda1fef9cea4a95234130b2dd9772838580bc6043958f50a",
+   "entities": [
+    {"type": "SOCIETA", "start": 118, "end": 175, "value": "CASEIFICIO SOCIALE BARBAGIA SOCIETA' COOPERATIVA AGRICOLA", "variant": "uppercase"},
+    {"type": "INDIRIZZO", "start": 189, "end": 230, "value": "LOCALITA' SU PRAU SNC, 08022 DORGALI (NU)", "variant": "uppercase"},
+    {"type": "PIVA", "start": 275, "end": 286, "value": "00912040912", "variant": "plain"},
+    {"type": "PERSONA", "start": 330, "end": 348, "value": "SATTA PORCU GAVINO", "variant": "uppercase"},
+    {"type": "DATA_NASCITA", "start": 367, "end": 377, "value": "19/08/1959", "variant": "numeric"},
+    {"type": "CF", "start": 394, "end": 410, "value": "STTGVN59M19G031Q", "variant": "plain"},
+    {"type": "PERSONA", "start": 424, "end": 437, "value": "MULAS BONARIA", "variant": "uppercase"},
+    {"type": "DATA_NASCITA", "start": 455, "end": 465, "value": "02/02/1966", "variant": "numeric"},
+    {"type": "CF", "start": 482, "end": 498, "value": "MLSBNR66B42F979H", "variant": "plain"},
+    {"type": "EMAIL", "start": 504, "end": 538, "value": "caseificiobarbagia@pec.example.org", "variant": "pec"}
+   ],
+   "decoys": [
+    {"kind": "institution", "start": 0, "end": 64},
+    {"kind": "protocol_number", "start": 299, "end": 309},
+    {"kind": "place", "start": 357, "end": 363},
+    {"kind": "place", "start": 446, "end": 451}
+   ]
+  },
+  {
+   "doc_id": "lettera-001",
+   "kind": "lettera",
+   "file": "holdout/lettera-001.txt",
+   "sha256": "4fbc0aaba3f463bbffcc65c1316f71dad7066c196d1c196c9069c81df9865834",
+   "entities": [
+    {"type": "SOCIETA", "start": 24, "end": 49, "value": "VAN DER BERGHE LO GIUDICE", "variant": "uppercase"},
+    {"type": "INDIRIZZO", "start": 50, "end": 88, "value": "V.le Regina Margherita 290, 00198 Roma", "variant": "abbreviated"},
+    {"type": "TELEFONO", "start": 96, "end": 108, "value": "06 8840 2217", "variant": "plain"},
+    {"type": "TELEFONO", "start": 115, "end": 127, "value": "06 8840 2299", "variant": "plain"},
+    {"type": "EMAIL", "start": 128, "end": 159, "value": "info@vdblg-avvocati.example.com", "variant": "plain"},
+    {"type": "SOCIETA", "start": 187, "end": 218, "value": "Immobiliare Aurelia 2000 S.r.l.", "variant": "plain"},
+    {"type": "PERSONA", "start": 229, "end": 242, "value": "Pio Ferracuti", "variant": "title"},
+    {"type": "INDIRIZZO", "start": 243, "end": 269, "value": "P.le Clodio 12, 00195 Roma", "variant": "abbreviated"},
+    {"type": "PERSONA", "start": 341, "end": 364, "value": "Margaux Lefebvre-Durand", "variant": "plain"},
+    {"type": "PERSONA", "start": 406, "end": 429, "value": "Margaux Lefebvre-Durand", "variant": "title"},
+    {"type": "DATA_NASCITA", "start": 457, "end": 467, "value": "23/04/1988", "variant": "numeric"},
+    {"type": "INDIRIZZO", "start": 498, "end": 553, "value": "Via Cola di Rienzo 212, scala B, interno 11, 00192 Roma", "variant": "plain"},
+    {"type": "IBAN", "start": 643, "end": 670, "value": "FR6199999000010004417721922", "variant": "foreign"},
+    {"type": "PERSONA", "start": 797, "end": 817, "value": "Joost van der Berghe", "variant": "title"},
+    {"type": "PERSONA", "start": 834, "end": 852, "value": "Rosalia Lo Giudice", "variant": "title"}
+   ],
+   "decoys": [
+    {"kind": "place", "start": 271, "end": 275},
+    {"kind": "date_non_birth", "start": 277, "end": 292},
+    {"kind": "place", "start": 438, "end": 443},
+    {"kind": "place", "start": 445, "end": 452},
+    {"kind": "amount", "start": 609, "end": 619},
+    {"kind": "norm", "start": 775, "end": 789}
+   ]
+  },
+  {
+   "doc_id": "lettera-002",
+   "kind": "lettera",
+   "file": "holdout/lettera-002.txt",
+   "sha256": "d7fe8173ae621748bb62340d1764e34a1cf4c7f8e9e3486db592acc2f9115f2c",
+   "entities": [
+    {"type": "SOCIETA", "start": 0, "end": 31, "value": "Rossetto Paolino & Figli S.n.c.", "variant": "plain"},
+    {"type": "INDIRIZZO", "start": 54, "end": 127, "value": "Fraz. Ca' Rainati, Via Bassanese 31, 31020 San Zenone degli Ezzelini (TV)", "variant": "rural"},
+    {"type": "PIVA", "start": 134, "end": 145, "value": "01862190269", "variant": "plain"},
+    {"type": "EMAIL", "start": 148, "end": 190, "value": "amministrazione@serramentirossetto.example", "variant": "plain"},
+    {"type": "PERSONA", "start": 205, "end": 214, "value": "De Marchi", "variant": "title"},
+    {"type": "PERSONA", "start": 275, "end": 292, "value": "Loris Dalla Valle", "variant": "title"},
+    {"type": "INDIRIZZO", "start": 365, "end": 414, "value": "Via Monte Grappa 7, 36061 Bassano del Grappa (VI)", "variant": "plain"},
+    {"type": "PERSONA", "start": 615, "end": 619, "value": "Toni", "variant": "plain"},
+    {"type": "TELEFONO", "start": 624, "end": 636, "value": "340 1191 772", "variant": "plain"},
+    {"type": "PERSONA", "start": 655, "end": 671, "value": "Paolino Rossetto", "variant": "plain"},
+    {"type": "PERSONA", "start": 672, "end": 683, "value": "M. Rossetto", "variant": "plain"}
+   ],
+   "decoys": [
+    {"kind": "date_non_birth", "start": 427, "end": 442},
+    {"kind": "invoice_number", "start": 461, "end": 472},
+    {"kind": "amount", "start": 476, "end": 487},
+    {"kind": "prose", "start": 532, "end": 544}
+   ]
+  },
+  {
+   "doc_id": "contratto-001",
+   "kind": "contratto",
+   "file": "holdout/contratto-001.txt",
+   "sha256": "759d26dbfece6a65acdbeba62b11d8c58e479eba6e4003627727908b72c2e139",
+   "entities": [
+    {"type": "PERSONA", "start": 85, "end": 106, "value": "Iris Valtorta in Comi", "variant": "title"},
+    {"type": "DATA_NASCITA", "start": 124, "end": 139, "value": "10 ottobre 1970", "variant": "textual"},
+    {"type": "CF", "start": 146, "end": 162, "value": "VLTRSI70R50E507H", "variant": "plain"},
+    {"type": "INDIRIZZO", "start": 177, "end": 208, "value": "Via Ghislanzoni 66, 23900 Lecco", "variant": "plain"},
+    {"type": "PERSONA", "start": 244, "end": 262, "value": "Arturo Aleksandrov", "variant": "title"},
+    {"type": "DATA_NASCITA", "start": 291, "end": 305, "value": "1° luglio 1999", "variant": "ordinal"},
+    {"type": "CF", "start": 312, "end": 328, "value": "LKSRTR99L01ZMLQM", "variant": "omocodia"},
+    {"type": "TELEFONO", "start": 335, "end": 351, "value": "+39 366 990 1407", "variant": "intl_prefix"},
+    {"type": "EMAIL", "start": 360, "end": 384, "value": "arturo.aleks@example.org", "variant": "plain"},
+    {"type": "INDIRIZZO", "start": 497, "end": 536, "value": "Via San Nicolo' 4, piano 2, 23900 Lecco", "variant": "plain"},
+    {"type": "TARGA", "start": 581, "end": 590, "value": "GA 652 YT", "variant": "spaced"},
+    {"type": "IBAN", "start": 671, "end": 698, "value": "IT53V9900222900000000660157", "variant": "plain"},
+    {"type": "SOCIETA", "start": 712, "end": 767, "value": "Cooperativa Abitare Lario Societa' Cooperativa Edilizia", "variant": "plain"}
+   ],
+   "decoys": [
+    {"kind": "norm", "start": 41, "end": 69},
+    {"kind": "place", "start": 115, "end": 120},
+    {"kind": "place", "start": 278, "end": 286},
+    {"kind": "amount", "start": 618, "end": 631},
+    {"kind": "date_non_birth", "start": 776, "end": 785}
+   ]
+  },
+  {
+   "doc_id": "contratto-002",
+   "kind": "contratto",
+   "file": "holdout/contratto-002.txt",
+   "sha256": "c406a5b8f85782ffb142619b43b19fbcaa7bda140b039b27acd517c6d7b85848",
+   "entities": [
+    {"type": "SOCIETA", "start": 42, "end": 73, "value": "Fondazione Opera Pia Bonsignori", "variant": "plain"},
+    {"type": "INDIRIZZO", "start": 101, "end": 136, "value": "Contrada Sant'Elia 11, 97100 Ragusa", "variant": "rural"},
+    {"type": "PIVA", "start": 143, "end": 154, "value": "80014220885", "variant": "plain"},
+    {"type": "PERSONA", "start": 182, "end": 212, "value": "Salvatore Giompaolo Occhipinti", "variant": "plain"},
+    {"type": "SOCIETA", "start": 226, "end": 243, "value": "Edil Iblea S.r.l.", "variant": "plain"},
+    {"type": "INDIRIZZO", "start": 245, "end": 285, "value": "S.P. 25 Ragusa-Marina km 8, 97100 Ragusa", "variant": "rural"},
+    {"type": "PIVA", "start": 293, "end": 304, "value": "01528370883", "variant": "plain"},
+    {"type": "PERSONA", "start": 333, "end": 360, "value": "Concettina Iacono Battaglia", "variant": "title"},
+    {"type": "PERSONA", "start": 390, "end": 406, "value": "Giuseppe Cascone", "variant": "title"},
+    {"type": "TARGA", "start": 678, "end": 685, "value": "EP341LZ", "variant": "plain"}
+   ],
+   "decoys": [
+    {"kind": "amount", "start": 430, "end": 442},
+    {"kind": "prose", "start": 505, "end": 526},
+    {"kind": "date_non_birth", "start": 556, "end": 571},
+    {"kind": "institution", "start": 598, "end": 611},
+    {"kind": "norm", "start": 625, "end": 639},
+    {"kind": "product_code", "start": 708, "end": 723}
+   ]
+  },
+  {
+   "doc_id": "ricorso-001",
+   "kind": "ricorso",
+   "file": "holdout/ricorso-001.txt",
+   "sha256": "79105a935b0118f54f67b0056501a6bc971f88ad2b23c58ee32b78b62886cd5f",
+   "entities": [
+    {"type": "PERSONA", "start": 68, "end": 85, "value": "Assunta Iervolino", "variant": "plain"},
+    {"type": "DATA_NASCITA", "start": 113, "end": 123, "value": "13/05/1981", "variant": "numeric"},
+    {"type": "CF", "start": 130, "end": 146, "value": "RVLSNT81E53L259R", "variant": "plain"},
+    {"type": "INDIRIZZO", "start": 161, "end": 221, "value": "Traversa Santa Maria La Bruna 18, 80059 Torre del Greco (NA)", "variant": "plain"},
+    {"type": "PERSONA", "start": 250, "end": 272, "value": "Gennarino Scognamiglio", "variant": "plain"},
+    {"type": "PERSONA", "start": 275, "end": 288, "value": "Rita Di Fusco", "variant": "plain"},
+    {"type": "EMAIL", "start": 290, "end": 317, "value": "ritadifusco@pec.example.com", "variant": "pec"},
+    {"type": "SOCIETA", "start": 327, "end": 365, "value": "Supermercati Vesuviani Discount S.r.l.", "variant": "plain"},
+    {"type": "PIVA", "start": 373, "end": 384, "value": "06819900637", "variant": "plain"},
+    {"type": "INDIRIZZO", "start": 398, "end": 443, "value": "Via Nazionale 404, 80059 Torre del Greco (NA)", "variant": "plain"},
+    {"type": "PERSONA", "start": 469, "end": 496, "value": "Vincenzo Sorrentino Ascione", "variant": "plain"},
+    {"type": "INDIRIZZO", "start": 571, "end": 611, "value": "C.so Vittorio Emanuele 711, 80121 Napoli", "variant": "abbreviated"},
+    {"type": "PERSONA", "start": 650, "end": 658, "value": "Esposito", "variant": "title"},
+    {"type": "PERSONA", "start": 716, "end": 731, "value": "Carmela Ascione", "variant": "plain"},
+    {"type": "PERSONA", "start": 734, "end": 738, "value": "Tina", "variant": "plain"}
+   ],
+   "decoys": [
+    {"kind": "institution", "start": 0, "end": 19},
+    {"kind": "norm", "start": 48, "end": 63},
+    {"kind": "place", "start": 94, "end": 109},
+    {"kind": "date_non_birth", "start": 616, "end": 629}
+   ]
+  },
+  {
+   "doc_id": "citazione-001",
+   "kind": "citazione",
+   "file": "holdout/citazione-001.txt",
+   "sha256": "bb4eee9058978134a9280a408c6429ed02e211aace627411766c3b969d9953e1",
+   "entities": [
+    {"type": "PERSONA", "start": 46, "end": 75, "value": "Bartolomeo Canepa Delle Piane", "variant": "title"},
+    {"type": "CF", "start": 82, "end": 98, "value": "CNPBTL48T24D969K", "variant": "plain"},
+    {"type": "DATA_NASCITA", "start": 118, "end": 134, "value": "24 dicembre 1948", "variant": "textual"},
+    {"type": "INDIRIZZO", "start": 149, "end": 200, "value": "Salita Santa Maria della Sanita' 23/9, 16122 Genova", "variant": "plain"},
+    {"type": "PERSONA", "start": 226, "end": 239, "value": "Ginevra Bixio", "variant": "title"},
+    {"type": "SOCIETA", "start": 244, "end": 282, "value": "Studio Legale Bixio Parodi & Associati", "variant": "plain"},
+    {"type": "EMAIL", "start": 288, "end": 327, "value": "ginevra.bixio@ordineavvocatigenova.test", "variant": "pec"},
+    {"type": "PERSONA", "start": 344, "end": 356, "value": "Olga Mangini", "variant": "title"},
+    {"type": "INDIRIZZO", "start": 371, "end": 407, "value": "Via XX Settembre 141 r, 16121 Genova", "variant": "plain"},
+    {"type": "SOCIETA", "start": 414, "end": 449, "value": "Assicurazioni Liguri Riunite S.p.A.", "variant": "plain"},
+    {"type": "INDIRIZZO", "start": 463, "end": 495, "value": "P.zza De Ferrari 1, 16121 Genova", "variant": "abbreviated"},
+    {"type": "TARGA", "start": 628, "end": 636, "value": "DM 70412", "variant": "keyword_other_format"},
+    {"type": "TARGA", "start": 686, "end": 695, "value": "GL 008 SN", "variant": "spaced"}
+   ],
+   "decoys": [
+    {"kind": "place", "start": 108, "end": 114},
+    {"kind": "date_non_birth", "start": 525, "end": 539},
+    {"kind": "institution", "start": 550, "end": 569},
+    {"kind": "date_non_birth", "start": 584, "end": 597}
+   ]
+  },
+  {
+   "doc_id": "pignoramento-001",
+   "kind": "pignoramento",
+   "file": "holdout/pignoramento-001.txt",
+   "sha256": "50f82f7fbcdf8bf69ebf8b535e40132da3a3bc932fb3c329b8c19cf42d6d05b5",
+   "entities": [
+    {"type": "SOCIETA", "start": 63, "end": 113, "value": "Mangimificio Padano di Bergonzi Ugo e Figli S.a.s.", "variant": "plain"},
+    {"type": "INDIRIZZO", "start": 115, "end": 170, "value": "Strada Provinciale 10 km 22,6, 26041 Casalmaggiore (CR)", "variant": "rural"},
+    {"type": "PIVA", "start": 178, "end": 189, "value": "00997810197", "variant": "plain"},
+    {"type": "PERSONA", "start": 200, "end": 214, "value": "Ermanno Fadani", "variant": "plain"},
+    {"type": "DATA_NASCITA", "start": 234, "end": 244, "value": "06/06/1963", "variant": "numeric"},
+    {"type": "CF", "start": 251, "end": 267, "value": "FDNRNN63H06D150P", "variant": "plain"},
+    {"type": "INDIRIZZO", "start": 282, "end": 313, "value": "Via Bissolati 77, 26100 Cremona", "variant": "plain"},
+    {"type": "SOCIETA", "start": 333, "end": 364, "value": "Banca Agricola Cremonese S.p.A.", "variant": "plain"},
+    {"type": "INDIRIZZO", "start": 366, "end": 392, "value": "Via Dante 2, 26100 Cremona", "variant": "plain"},
+    {"type": "IBAN", "start": 438, "end": 465, "value": "IT68Y9900311400000001900877", "variant": "checksum_invalid"},
+    {"type": "SOCIETA", "start": 469, "end": 515, "value": "Latteria Sociale Gerre de' Caprioli soc. coop.", "variant": "plain"},
+    {"type": "RG", "start": 596, "end": 605, "value": "1880/2025", "variant": "dotted"}
+   ],
+   "decoys": [
+    {"kind": "norm", "start": 35, "end": 50},
+    {"kind": "place", "start": 223, "end": 230},
+    {"kind": "sentence_number", "start": 578, "end": 586},
+    {"kind": "institution", "start": 611, "end": 631},
+    {"kind": "amount", "start": 651, "end": 662},
+    {"kind": "date_non_birth", "start": 689, "end": 699}
+   ]
+  },
+  {
+   "doc_id": "ruolo-001",
+   "kind": "ruolo",
+   "file": "holdout/ruolo-001.txt",
+   "sha256": "e47c39be752510f4500794f959163bfe8eac08d1f2bc6d6c5195537f1da72826",
+   "entities": [
+    {"type": "PERSONA", "start": 73, "end": 90, "value": "Lucia Pasqualotto", "variant": "title"},
+    {"type": "RG", "start": 107, "end": 116, "value": "3301/2022", "variant": "dotted"},
+    {"type": "SOCIETA", "start": 119, "end": 145, "value": "Concerie Valchiampo S.p.A.", "variant": "plain"},
+    {"type": "PERSONA", "start": 149, "end": 164, "value": "Fracasso Nerina", "variant": "inverted"},
+    {"type": "RG", "start": 181, "end": 189, "value": "118/2023", "variant": "dotted"},
+    {"type": "PERSONA", "start": 193, "end": 199, "value": "Zordan", "variant": "plain"},
+    {"type": "PERSONA", "start": 203, "end": 209, "value": "Zordan", "variant": "plain"},
+    {"type": "RG", "start": 224, "end": 233, "value": "7740/2023", "variant": "undotted"},
+    {"type": "SOCIETA", "start": 238, "end": 257, "value": "Orafi Berici S.r.l.", "variant": "plain"},
+    {"type": "SOCIETA", "start": 261, "end": 299, "value": "Gioielleria Dal Lago di Dal Lago Ivana", "variant": "plain"},
+    {"type": "RG", "start": 319, "end": 328, "value": "2019/2024", "variant": "dotted"},
+    {"type": "PERSONA", "start": 330, "end": 342, "value": "Cunico Wilma", "variant": "inverted"},
+    {"type": "SOCIETA", "start": 346, "end": 365, "value": "Condominio Palladio", "variant": "plain"},
+    {"type": "RG", "start": 380, "end": 389, "value": "5512/2024", "variant": "trailing"},
+    {"type": "PERSONA", "start": 396, "end": 414, "value": "Ambrosini Tarcisio", "variant": "inverted"},
+    {"type": "PERSONA", "start": 418, "end": 432, "value": "Chilese Moreno", "variant": "inverted"},
+    {"type": "RG", "start": 448, "end": 456, "value": "611/2025", "variant": "undotted"},
+    {"type": "SOCIETA", "start": 461, "end": 480, "value": "Eredi Lunardon s.s.", "variant": "plain"},
+    {"type": "SOCIETA", "start": 484, "end": 530, "value": "Banca Veneta Pedemontana soc. coop. per azioni", "variant": "plain"},
+    {"type": "RG", "start": 551, "end": 560, "value": "4120/2021", "variant": "dotted"},
+    {"type": "RG", "start": 595, "end": 603, "value": "998/2025", "variant": "dotted"},
+    {"type": "PERSONA", "start": 605, "end": 614, "value": "Xu Mingyu", "variant": "inverted"},
+    {"type": "SOCIETA", "start": 618, "end": 647, "value": "Pelletterie Montecchio S.n.c.", "variant": "plain"}
+   ],
+   "decoys": [
+    {"kind": "institution", "start": 0, "end": 20},
+    {"kind": "date_non_birth", "start": 44, "end": 54},
+    {"kind": "norm", "start": 668, "end": 683}
+   ]
+  },
+  {
+   "doc_id": "querela-001",
+   "kind": "querela",
+   "file": "holdout/querela-001.txt",
+   "sha256": "5c50722b8b3ffc8f3a18d88b2107592dd3782858df54bd35d7e787a3da50aed9",
+   "entities": [
+    {"type": "PERSONA", "start": 109, "end": 130, "value": "Rebecca Gori Malucchi", "variant": "plain"},
+    {"type": "DATA_NASCITA", "start": 149, "end": 159, "value": "22.09.1990", "variant": "numeric"},
+    {"type": "CF", "start": 166, "end": 182, "value": "GRMRCC90P62G491D", "variant": "plain"},
+    {"type": "INDIRIZZO", "start": 197, "end": 250, "value": "Via di Collodi 30, frazione Veneri, 51017 Pescia (PT)", "variant": "rural"},
+    {"type": "TELEFONO", "start": 257, "end": 270, "value": "0572 47 81 03", "variant": "plain"},
+    {"type": "IBAN", "start": 345, "end": 378, "value": "IT32 K990 0170 4200 0000 0233 190", "variant": "spaced"},
+    {"type": "IBAN", "start": 464, "end": 486, "value": "DE92999900000004471820", "variant": "foreign"},
+    {"type": "PERSONA", "start": 505, "end": 520, "value": "Dragan Petrović", "variant": "plain"},
+    {"type": "TELEFONO", "start": 566, "end": 582, "value": "+39 351 220 4471", "variant": "intl_prefix"},
+    {"type": "EMAIL", "start": 597, "end": 637, "value": "sicurezza-clienti@banca-verifica.invalid", "variant": "plain"},
+    {"type": "PERSONA", "start": 701, "end": 713, "value": "Nicolo' Tesi", "variant": "title"}
+   ],
+   "decoys": [
+    {"kind": "institution", "start": 47, "end": 67},
+    {"kind": "place", "start": 139, "end": 145},
+    {"kind": "date_non_birth", "start": 303, "end": 313},
+    {"kind": "amount", "start": 416, "end": 426},
+    {"kind": "place", "start": 726, "end": 733}
+   ]
+  },
+  {
+   "doc_id": "fattura-001",
+   "kind": "fattura",
+   "file": "holdout/fattura-001.txt",
+   "sha256": "39102a9048578863a8e79fc3a2d5fcd2ee8a9f325083fc74359e7ac696744cad",
+   "entities": [
+    {"type": "SOCIETA", "start": 0, "end": 32, "value": "STUDIO LEGALE CAPOZZI & D'ANGELO", "variant": "uppercase"},
+    {"type": "PERSONA", "start": 38, "end": 52, "value": "Nicolò Capozzi", "variant": "title"},
+    {"type": "PERSONA", "start": 60, "end": 80, "value": "Mariagrazia D'Angelo", "variant": "title"},
+    {"type": "INDIRIZZO", "start": 81, "end": 116, "value": "Via Sparano da Bari 102, 70121 Bari", "variant": "plain"},
+    {"type": "PIVA", "start": 124, "end": 135, "value": "07510020725", "variant": "plain"},
+    {"type": "SOCIETA", "start": 179, "end": 222, "value": "Frantoio Oleario Fratelli Lacalamita s.r.l.", "variant": "plain"},
+    {"type": "INDIRIZZO", "start": 223, "end": 260, "value": "SS 16 km 812,400, 70043 Monopoli (BA)", "variant": "rural"},
+    {"type": "PIVA", "start": 268, "end": 279, "value": "06620930724", "variant": "plain"},
+    {"type": "RG", "start": 325, "end": 334, "value": "7731/2024", "variant": "dotted"},
+    {"type": "PERSONA", "start": 338, "end": 359, "value": "Lacalamita Vitantonio", "variant": "inverted"},
+    {"type": "IBAN", "start": 436, "end": 469, "value": "IT42 S990 0441 5600 0000 0102 938", "variant": "spaced"},
+    {"type": "PERSONA", "start": 496, "end": 510, "value": "Annalisa Vurro", "variant": "plain"},
+    {"type": "EMAIL", "start": 512, "end": 554, "value": "amministrazione@capozzidangelo.example.net", "variant": "plain"}
+   ],
+   "decoys": [
+    {"kind": "invoice_number", "start": 147, "end": 154},
+    {"kind": "date_non_birth", "start": 159, "end": 169},
+    {"kind": "norm", "start": 370, "end": 382},
+    {"kind": "amount", "start": 385, "end": 395},
+    {"kind": "amount", "start": 416, "end": 424}
+   ]
+  },
+  {
+   "doc_id": "testamento-001",
+   "kind": "testamento",
+   "file": "holdout/testamento-001.txt",
+   "sha256": "4f940cf34b763e9cadb8e4212f5a9d4ccb801d6fac5cd2e79f068a3d4bdb1ace",
+   "entities": [
+    {"type": "PERSONA", "start": 106, "end": 134, "value": "Leopoldo Gaetano Fortebracci", "variant": "plain"},
+    {"type": "DATA_NASCITA", "start": 153, "end": 168, "value": "2 febbraio 1934", "variant": "textual"},
+    {"type": "INDIRIZZO", "start": 228, "end": 279, "value": "Loc. Il Palazzo 7, 52043 Castiglion Fiorentino (AR)", "variant": "rural"},
+    {"type": "PERSONA", "start": 293, "end": 301, "value": "Clarissa", "variant": "plain"},
+    {"type": "PERSONA", "start": 336, "end": 353, "value": "Duilio Mencarelli", "variant": "plain"},
+    {"type": "SOCIETA", "start": 408, "end": 452, "value": "Misericordia di Castiglion Fiorentino O.d.V.", "variant": "plain"},
+    {"type": "PERSONA", "start": 503, "end": 522, "value": "Pierfrancesco Bindi", "variant": "title"},
+    {"type": "PERSONA", "start": 524, "end": 544, "value": "Leopoldo Fortebracci", "variant": "plain"},
+    {"type": "PERSONA", "start": 601, "end": 621, "value": "Clarissa Fortebracci", "variant": "plain"},
+    {"type": "DATA_NASCITA", "start": 631, "end": 641, "value": "17/03/1985", "variant": "numeric"},
+    {"type": "PERSONA", "start": 645, "end": 662, "value": "Duilio Mencarelli", "variant": "plain"},
+    {"type": "DATA_NASCITA", "start": 672, "end": 682, "value": "29/12/1957", "variant": "numeric"},
+    {"type": "PERSONA", "start": 692, "end": 717, "value": "Ortensia Ghezzi Salvadori", "variant": "plain"}
+   ],
+   "decoys": [
+    {"kind": "sentence_number", "start": 53, "end": 59},
+    {"kind": "place", "start": 143, "end": 149},
+    {"kind": "amount", "start": 388, "end": 402},
+    {"kind": "place", "start": 546, "end": 552},
+    {"kind": "date_non_birth", "start": 554, "end": 570}
+   ]
+  },
+  {
+   "doc_id": "email-004",
+   "kind": "email",
+   "file": "holdout/email-004.txt",
+   "sha256": "72336cb0d59195181e079d0e7aa17dc2c3c5e53a91909ea37fac89d4efc6ca4c",
+   "entities": [
+    {"type": "PERSONA", "start": 6, "end": 25, "value": "Siobhan O'Callaghan", "variant": "plain"},
+    {"type": "EMAIL", "start": 27, "end": 55, "value": "s.ocallaghan@example.ie.test", "variant": "plain"},
+    {"type": "EMAIL", "start": 61, "end": 94, "value": "legal@vinicolacollesi.example.com", "variant": "plain"},
+    {"type": "PERSONA", "start": 149, "end": 156, "value": "Collesi", "variant": "plain"},
+    {"type": "PERSONA", "start": 193, "end": 218, "value": "Maurizio Benvenuti Lo Bue", "variant": "plain"},
+    {"type": "SOCIETA", "start": 250, "end": 280, "value": "O'Callaghan Wine Importers Ltd", "variant": "plain"},
+    {"type": "INDIRIZZO", "start": 282, "end": 348, "value": "Unit 9, Ballymount Industrial Estate, Dublin 12, D12 X2E4, Ireland", "variant": "foreign"},
+    {"type": "IBAN", "start": 354, "end": 381, "value": "IE76 AIBK 9999 9012 3456 78", "variant": "foreign"},
+    {"type": "TELEFONO", "start": 405, "end": 420, "value": "+353 1 555 0144", "variant": "foreign"},
+    {"type": "INDIRIZZO", "start": 450, "end": 490, "value": "Via dei Vigneti 2, 53024 Montalcino (SI)", "variant": "plain"},
+    {"type": "SOCIETA", "start": 506, "end": 533, "value": "Celtic Freight Services Ltd", "variant": "plain"},
+    {"type": "PERSONA", "start": 549, "end": 556, "value": "Siobhan", "variant": "plain"}
+   ],
+   "decoys": [
+
+   ]
+  },
+  {
+   "doc_id": "tabella-003",
+   "kind": "tabella",
+   "file": "holdout/tabella-003.txt",
+   "sha256": "02315d0514d0c8985d029f3e59e465405b19297253752e552341a32d6086e4a8",
+   "entities": [
+    {"type": "SOCIETA", "start": 51, "end": 79, "value": "Noleggi Flaminia Rent S.r.l.", "variant": "plain"},
+    {"type": "INDIRIZZO", "start": 82, "end": 117, "value": "Via Flaminia Nuova 1060, 00191 Roma", "variant": "plain"},
+    {"type": "SOCIETA", "start": 130, "end": 162, "value": "Vigilanza Sabina Security S.r.l.", "variant": "plain"},
+    {"type": "PERSONA", "start": 175, "end": 193, "value": "Ascanio Petrangeli", "variant": "plain"},
+    {"type": "TELEFONO", "start": 195, "end": 208, "value": "0765 24 18 99", "variant": "plain"},
+    {"type": "TARGA", "start": 248, "end": 257, "value": "GB 114 PK", "variant": "spaced"},
+    {"type": "PERSONA", "start": 284, "end": 301, "value": "Nardecchia Tullio", "variant": "inverted"},
+    {"type": "TARGA", "start": 324, "end": 331, "value": "FZ930EV", "variant": "plain"},
+    {"type": "PERSONA", "start": 360, "end": 377, "value": "Pasquali Fiorenza", "variant": "inverted"},
+    {"type": "TARGA", "start": 400, "end": 409, "value": "gc 227 hd", "variant": "lowercase"},
+    {"type": "PERSONA", "start": 436, "end": 445, "value": "Chiarelli", "variant": "plain"},
+    {"type": "TARGA", "start": 474, "end": 480, "value": "X4B7ZL", "variant": "keyword_other_format"},
+    {"type": "PERSONA", "start": 507, "end": 516, "value": "Tullio N.", "variant": "inverted"},
+    {"type": "TARGA", "start": 539, "end": 548, "value": "FS 551 WC", "variant": "spaced"},
+    {"type": "PERSONA", "start": 582, "end": 591, "value": "Crescenzi", "variant": "title"},
+    {"type": "TARGA", "start": 615, "end": 622, "value": "EZ804TT", "variant": "plain"},
+    {"type": "TARGA", "start": 679, "end": 686, "value": "gp071rm", "variant": "lowercase"}
+   ],
+   "decoys": [
+    {"kind": "product_code", "start": 718, "end": 731},
+    {"kind": "date_non_birth", "start": 752, "end": 762},
+    {"kind": "place", "start": 781, "end": 786}
+   ]
+  },
+  {
+   "doc_id": "pec-003",
+   "kind": "pec",
+   "file": "holdout/pec-003.txt",
+   "sha256": "3c987ef9060d1f0e1f2ef1e6a7fb37503497c9d05312a1dded8892de4740f38e",
+   "entities": [
+    {"type": "EMAIL", "start": 4, "end": 42, "value": "pratiche@pec.patronato-esempio.example", "variant": "pec"},
+    {"type": "EMAIL", "start": 86, "end": 134, "value": "direzione.provinciale.trento@postacert.inps.test", "variant": "pec"},
+    {"type": "PERSONA", "start": 170, "end": 183, "value": "ZANDONAI EMMA", "variant": "uppercase"},
+    {"type": "PERSONA", "start": 273, "end": 286, "value": "Emma Zandonai", "variant": "title"},
+    {"type": "DATA_NASCITA", "start": 307, "end": 320, "value": "4 aprile 1949", "variant": "textual"},
+    {"type": "CF", "start": 327, "end": 343, "value": "ZNDMME49D44H612N", "variant": "plain"},
+    {"type": "INDIRIZZO", "start": 358, "end": 408, "value": "Maso Lagheti 3, frazione Lenzima, 38068 Isera (TN)", "variant": "rural"},
+    {"type": "PERSONA", "start": 474, "end": 493, "value": "Fiorenzo Baldessari", "variant": "plain"},
+    {"type": "IBAN", "start": 543, "end": 570, "value": "IT26H9900535010000000880461", "variant": "plain"},
+    {"type": "PERSONA", "start": 583, "end": 599, "value": "Annalinda Tomasi", "variant": "plain"},
+    {"type": "TELEFONO", "start": 606, "end": 618, "value": "0464 431 207", "variant": "plain"},
+    {"type": "TELEFONO", "start": 626, "end": 638, "value": "347-552-0911", "variant": "plain"}
+   ],
+   "decoys": [
+    {"kind": "institution", "start": 46, "end": 84},
+    {"kind": "protocol_number", "start": 194, "end": 222},
+    {"kind": "place", "start": 295, "end": 303},
+    {"kind": "date_non_birth", "start": 507, "end": 517}
+   ]
+  },
+  {
+   "doc_id": "memoria-001",
+   "kind": "memoria",
+   "file": "holdout/memoria-001.txt",
+   "sha256": "5926eb014fbc8373c8ec6699fe05f8a3cef144850b7fd35fd955e8fbe4101f53",
+   "entities": [
+    {"type": "SOCIETA", "start": 94, "end": 157, "value": "Trasporti Eccezionali Calabri di Mazzitelli Orlando & C. s.n.c.", "variant": "plain"},
+    {"type": "PERSONA", "start": 164, "end": 188, "value": "Domenico Pugliese Arcuri", "variant": "title"},
+    {"type": "PERSONA", "start": 197, "end": 213, "value": "Mazzitelli Rocco", "variant": "inverted"},
+    {"type": "PERSONA", "start": 216, "end": 230, "value": "Fazzari Teresa", "variant": "inverted"},
+    {"type": "PERSONA", "start": 237, "end": 257, "value": "Saverio Crea De Masi", "variant": "title"},
+    {"type": "RG", "start": 273, "end": 283, "value": "21447/2023", "variant": "trailing"},
+    {"type": "PERSONA", "start": 559, "end": 575, "value": "Giuseppe Tassone", "variant": "plain"},
+    {"type": "TARGA", "start": 595, "end": 604, "value": "CR 409 VX", "variant": "spaced"},
+    {"type": "INDIRIZZO", "start": 623, "end": 689, "value": "Strada Statale 280 dei Due Mari km 21, 88049 Soveria Mannelli (CZ)", "variant": "rural"}
+   ],
+   "decoys": [
+    {"kind": "institution", "start": 0, "end": 19},
+    {"kind": "norm", "start": 54, "end": 75},
+    {"kind": "case_law", "start": 327, "end": 367},
+    {"kind": "case_law", "start": 373, "end": 398},
+    {"kind": "institution", "start": 470, "end": 498},
+    {"kind": "sentence_number", "start": 502, "end": 511}
+   ]
+  },
+  {
+   "doc_id": "elenco-002",
+   "kind": "elenco",
+   "file": "holdout/elenco-002.txt",
+   "sha256": "575d02d4325d0c5c6f77d582357a5210dedb3c68757441d478563203af0ca63f",
+   "entities": [
+    {"type": "PERSONA", "start": 160, "end": 178, "value": "Augusta Pellizzari", "variant": "plain"},
+    {"type": "PERSONA", "start": 186, "end": 199, "value": "Elvio Durigon", "variant": "plain"},
+    {"type": "PERSONA", "start": 201, "end": 217, "value": "Mirta Bolzonello", "variant": "plain"},
+    {"type": "SOCIETA", "start": 303, "end": 343, "value": "Verde Piave Societa' Cooperativa Sociale", "variant": "plain"},
+    {"type": "INDIRIZZO", "start": 346, "end": 391, "value": "Via Feltrina Sud 210, 31044 Montebelluna (TV)", "variant": "plain"},
+    {"type": "SOCIETA", "start": 414, "end": 449, "value": "Giardini Bortolin di Bortolin Gildo", "variant": "plain"},
+    {"type": "INDIRIZZO", "start": 452, "end": 506, "value": "Fraz. Biadene, Via Ospedale 4, 31044 Montebelluna (TV)", "variant": "rural"},
+    {"type": "SOCIETA", "start": 528, "end": 563, "value": "Consorzio Stabile Agriverde Nordest", "variant": "plain"},
+    {"type": "INDIRIZZO", "start": 566, "end": 605, "value": "V.le della Repubblica 19, 31100 Treviso", "variant": "abbreviated"},
+    {"type": "SOCIETA", "start": 628, "end": 675, "value": "Silvicoltura Grappa S.a.s. di Zuanon Nadia & C.", "variant": "plain"},
+    {"type": "INDIRIZZO", "start": 678, "end": 738, "value": "Via Schiavonesca Vecchia 61, 31040 Volpago del Montello (TV)", "variant": "plain"},
+    {"type": "SOCIETA", "start": 754, "end": 782, "value": "Ecoverde Trevigiana S.r.l.s.", "variant": "plain"},
+    {"type": "INDIRIZZO", "start": 785, "end": 824, "value": "Via Canova 5/7, 31044 Montebelluna (TV)", "variant": "plain"},
+    {"type": "SOCIETA", "start": 846, "end": 903, "value": "A.T.I. Pozzobon Vivai S.r.l. - Botanica Castellana S.n.c.", "variant": "plain"},
+    {"type": "INDIRIZZO", "start": 906, "end": 943, "value": "Via Castellana 300, 31023 Resana (TV)", "variant": "plain"},
+    {"type": "PERSONA", "start": 1060, "end": 1072, "value": "Nadia Zuanon", "variant": "title"}
+   ],
+   "decoys": [
+    {"kind": "institution", "start": 105, "end": 127},
+    {"kind": "product_code", "start": 133, "end": 143},
+    {"kind": "date_non_birth", "start": 286, "end": 296}
+   ]
+  },
+  {
+   "doc_id": "tabella-004",
+   "kind": "tabella",
+   "file": "holdout/tabella-004.txt",
+   "sha256": "0f64e65135599211bc561578058d590b7799de6b4fac3442168c33e6f1af93a2",
+   "entities": [
+    {"type": "SOCIETA", "start": 0, "end": 32, "value": "Condominio Residenza Le Magnolie", "variant": "plain"},
+    {"type": "INDIRIZZO", "start": 35, "end": 63, "value": "Via Pasubio 33, 20154 Milano", "variant": "plain"},
+    {"type": "SOCIETA", "start": 80, "end": 138, "value": "Gestioni Immobiliari Ambrosiane S.a.s. di Brivio Celestino", "variant": "plain"},
+    {"type": "INDIRIZZO", "start": 140, "end": 177, "value": "C.so di Porta Romana 61, 20122 Milano", "variant": "abbreviated"},
+    {"type": "PERSONA", "start": 308, "end": 326, "value": "Brugnatelli Ofelia", "variant": "inverted"},
+    {"type": "IBAN", "start": 345, "end": 372, "value": "IT19E9900101600000000330014", "variant": "plain"},
+    {"type": "PERSONA", "start": 388, "end": 402, "value": "Okafor Chinedu", "variant": "inverted"},
+    {"type": "IBAN", "start": 425, "end": 458, "value": "IT34 J990 0301 7500 0000 4020 071", "variant": "spaced"},
+    {"type": "SOCIETA", "start": 468, "end": 506, "value": "Studio Dentistico Associato Riva Pozzi", "variant": "plain"},
+    {"type": "IBAN", "start": 518, "end": 545, "value": "IT95K9900201620000000102030", "variant": "plain"},
+    {"type": "PERSONA", "start": 561, "end": 583, "value": "Cattaneo Lissoni Gilda", "variant": "inverted"},
+    {"type": "IBAN", "start": 598, "end": 625, "value": "IT65J9900501601000000990011", "variant": "plain"},
+    {"type": "SOCIETA", "start": 658, "end": 688, "value": "Calore Lombardo Energia S.p.A.", "variant": "plain"},
+    {"type": "INDIRIZZO", "start": 690, "end": 720, "value": "Via Rubattino 84, 20134 Milano", "variant": "plain"},
+    {"type": "SOCIETA", "start": 741, "end": 793, "value": "Idrotermica Meneghina di Vismara & Colombetti s.n.c.", "variant": "plain"},
+    {"type": "INDIRIZZO", "start": 795, "end": 823, "value": "Via Padova 288, 20132 Milano", "variant": "plain"}
+   ],
+   "decoys": [
+    {"kind": "amount", "start": 379, "end": 387},
+    {"kind": "amount", "start": 460, "end": 467},
+    {"kind": "amount", "start": 552, "end": 560},
+    {"kind": "amount", "start": 632, "end": 639}
+   ]
+  },
+  {
+   "doc_id": "relazione-001",
+   "kind": "relazione",
+   "file": "holdout/relazione-001.txt",
+   "sha256": "227682bc17cbae9f62a2d75dae2c930ed4fba7390bc4ace0d4ff808df07ff618",
+   "entities": [
+    {"type": "SOCIETA", "start": 0, "end": 33, "value": "AGENZIA INVESTIGATIVA ARGO S.R.L.", "variant": "uppercase"},
+    {"type": "SOCIETA", "start": 89, "end": 121, "value": "Studio Legale Tarabini Vannucchi", "variant": "plain"},
+    {"type": "PERSONA", "start": 143, "end": 155, "value": "Ugo Tarabini", "variant": "title"},
+    {"type": "PERSONA", "start": 166, "end": 191, "value": "Fabrizio Lunardelli Gotti", "variant": "plain"},
+    {"type": "DATA_NASCITA", "start": 201, "end": 211, "value": "12/07/1977", "variant": "numeric"},
+    {"type": "SOCIETA", "start": 324, "end": 357, "value": "Trasporti Lunardelli Gotti S.r.l.", "variant": "plain"},
+    {"type": "INDIRIZZO", "start": 367, "end": 413, "value": "Via dell'Artigianato 12/14, 25030 Erbusco (BS)", "variant": "plain"},
+    {"type": "PERSONA", "start": 443, "end": 454, "value": "Katia Ferro", "variant": "title"},
+    {"type": "INDIRIZZO", "start": 458, "end": 500, "value": "Via Iseo 7 c/o villetta B, 25030 Adro (BS)", "variant": "plain"},
+    {"type": "SOCIETA", "start": 535, "end": 574, "value": "Concessionaria Auto Franciacorta S.p.A.", "variant": "plain"},
+    {"type": "INDIRIZZO", "start": 578, "end": 622, "value": "SP 573 km 4, 25036 Palazzolo sull'Oglio (BS)", "variant": "rural"},
+    {"type": "TARGA", "start": 649, "end": 658, "value": "GM 503 KR", "variant": "spaced"},
+    {"type": "PERSONA", "start": 687, "end": 702, "value": "Gotti Ernestina", "variant": "plain"},
+    {"type": "SOCIETA", "start": 751, "end": 789, "value": "Osteria del Castello di Mabellini Vito", "variant": "plain"},
+    {"type": "TELEFONO", "start": 815, "end": 828, "value": "030 772 10 98", "variant": "plain"},
+    {"type": "SOCIETA", "start": 883, "end": 920, "value": "Tarabini Vannucchi Avvocati Associati", "variant": "plain"},
+    {"type": "INDIRIZZO", "start": 922, "end": 951, "value": "Via Gramsci 17, 25122 Brescia", "variant": "plain"},
+    {"type": "IBAN", "start": 965, "end": 992, "value": "IT47X9900411200000000771003", "variant": "plain"}
+   ],
+   "decoys": [
+    {"kind": "protocol_number", "start": 59, "end": 71},
+    {"kind": "date_non_birth", "start": 247, "end": 267},
+    {"kind": "date_non_birth", "start": 505, "end": 514},
+    {"kind": "date_non_birth", "start": 663, "end": 673}
+   ]
+  }
+ ]
+}

@@ -1,0 +1,12 @@
+From: Siobhan O'Callaghan <s.ocallaghan@example.ie.test>
+To: legal@vinicolacollesi.example.com
+Subject: Shipment 4471 - outstanding balance
+
+Dear Mr Collesi,
+following our call with your agent Maurizio Benvenuti Lo Bue, please find our bank details:
+O'Callaghan Wine Importers Ltd, Unit 9, Ballymount Industrial Estate, Dublin 12, D12 X2E4, Ireland
+IBAN IE76 AIBK 9999 9012 3456 78
+VAT IE 9921884W. Phone +353 1 555 0144.
+The goods were collected at Via dei Vigneti 2, 53024 Montalcino (SI) by our haulier Celtic Freight Services Ltd.
+Kind regards,
+Siobhan
