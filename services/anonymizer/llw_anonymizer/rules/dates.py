@@ -31,11 +31,17 @@ _TEXTUAL = re.compile(
     re.IGNORECASE,
 )
 _CONTEXT = re.compile(
-    r"(?<![A-Za-z])nat[oai](?![A-Za-z])|data\s+di\s+nascita|(?<![A-Za-z])d\.\s?n\.",
+    r"(?<![A-Za-z])nat[oai](?![A-Za-z])|data\s+di\s+nascita|(?<![A-Za-z])d\.\s?n\."
+    r"|(?<![A-Za-z])n\.\s?(?:a\s+[A-Za-z]+(?:\s+[A-Za-z]+){0,3}\s+)?il\s*$",
     re.IGNORECASE,
 )
-# A sentence boundary hides the context that comes before it.
-_BOUNDARY = re.compile(r"[.;]\s+(?=[A-Z])|\n")
+# A sentence boundary hides the context that comes before it: a newline, a semicolon, or a
+# period followed by a capital letter, unless the period ends an abbreviation (S. Giovanni).
+_BOUNDARY = re.compile(r"[.]\s+(?=[A-Z])|;|\n")
+_ABBREVIATIONS_BEFORE_PERIOD = frozenset(
+    {"prov", "sig", "ra", "ssa", "dott", "avv", "ing", "geom", "loc", "fraz", "ss", "cav", "prof"}
+)
+_LAST_WORD = re.compile(r"[A-Za-z]+$")
 _WINDOW = 60
 
 SCORE = 1.0
@@ -52,10 +58,20 @@ def _valid(day: str, month: int, year: str) -> bool:
     return True
 
 
+def _is_abbreviation_period(window: str, period_index: int) -> bool:
+    word = _LAST_WORD.search(window, 0, period_index)
+    if word is None:
+        return False
+    token = word.group().lower()
+    return len(token) <= 2 or token in _ABBREVIATIONS_BEFORE_PERIOD
+
+
 def _has_birth_context(text: str, start: int) -> bool:
     window = text[max(0, start - _WINDOW) : start]
     cut = 0
     for boundary in _BOUNDARY.finditer(window):
+        if boundary.group()[0] == "." and _is_abbreviation_period(window, boundary.start()):
+            continue
         cut = boundary.end()
     return _CONTEXT.search(window, cut) is not None
 
