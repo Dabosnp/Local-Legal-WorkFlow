@@ -290,5 +290,7 @@ def test_runtime_v1_logs_contain_no_marker() -> None:
         text = (result.stdout + result.stderr).decode("utf-8", errors="replace")
         if marker in text:
             pytest.fail(f"marker presente nei log del container {svc}")
+        if SYSTEM_PROMPT[:40] in text:
+            pytest.fail(f"prompt di sistema presente nei log del container {svc}")
         if svc == "core" and f'"user_id": "{user}"' not in text:
             pytest.fail("sonda non eseguita: user_id assente nei log del core")
