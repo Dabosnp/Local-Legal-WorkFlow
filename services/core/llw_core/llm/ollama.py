@@ -4,6 +4,7 @@ Errors are mapped onto the Italian catalogue. The bodies of upstream error respo
 never read, logged or propagated: they may contain the prompt (INV-5).
 """
 
+import asyncio
 import json
 import logging
 import time
@@ -113,7 +114,7 @@ class OllamaClient:
         except CoreError as exc:
             outcome, error_type = "error", exc.code.value
             raise
-        except GeneratorExit:
+        except (GeneratorExit, asyncio.CancelledError):
             outcome = "client_disconnected"
             raise
         finally:

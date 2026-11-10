@@ -110,6 +110,9 @@ async def complete(
     except CoreError as exc:
         _log_chat(user, req, "error", start, prompt_chars=prompt_chars, error_type=exc.code.value)
         raise
+    except BaseException:
+        await gen.aclose()
+        raise
     ttft = _ms(start)
     return StreamingResponse(
         _stream(req, user, gen, first, start, ttft, prompt_chars),
