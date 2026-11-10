@@ -65,6 +65,23 @@ def _month_number(name: str) -> int:
     return _MONTHS.get(lowered) or _ABBREVIATIONS[lowered[:3]]
 
 
+def to_iso(value: str) -> str | None:
+    """Normalize a recognized date expression to ``yyyy-mm-dd`` (``None`` if not parseable)."""
+    for pattern in (_NUMERIC, _TEXTUAL):
+        match = pattern.fullmatch(value.strip())
+        if match is None:
+            continue
+        month = int(match["m"]) if pattern is _NUMERIC else _month_number(match["m"])
+        year = int(match["y"])
+        if len(match["y"]) == 2:
+            year += 2000 if year < 70 else 1900
+        try:
+            return date(year, month, int(match["d"])).isoformat()
+        except ValueError:
+            return None
+    return None
+
+
 def find(text: str) -> list[Span]:
     spans: list[Span] = []
     for match in _NUMERIC.finditer(text):

@@ -8,10 +8,13 @@ from typing import Any
 import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
-for _service in ("core", "anonymizer"):
-    _path = str(ROOT / "services" / _service)
-    if _path not in sys.path:
-        sys.path.insert(0, _path)
+for _dir in (
+    ROOT / "services" / "core",
+    ROOT / "services" / "anonymizer",
+    ROOT / "eval" / "anonymization",
+):
+    if str(_dir) not in sys.path:
+        sys.path.insert(0, str(_dir))
 
 
 def pytest_configure(config: pytest.Config) -> None:

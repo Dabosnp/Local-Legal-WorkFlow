@@ -1,5 +1,6 @@
 """Run the anonymizer rules on the synthetic gold set (in-process, no network)."""
 
+import re
 import sys
 from collections.abc import Sequence
 from pathlib import Path
@@ -9,14 +10,59 @@ for _path in (HERE, HERE.parents[1] / "services" / "anonymizer"):
     if str(_path) not in sys.path:
         sys.path.insert(0, str(_path))
 
+from llw_anonymizer.pseudonymize import pseudonymize  # noqa: E402
 from llw_anonymizer.rules import detect  # noqa: E402
 from llw_eval_anon.cli import run  # noqa: E402
+from llw_eval_anon.gold import GoldSet  # noqa: E402
 from llw_eval_anon.metrics import Prediction  # noqa: E402
+
+_STABILITY_TYPES = ("CF", "PIVA", "IBAN", "EMAIL", "TARGA")
 
 
 def predict(text: str) -> Sequence[Prediction]:
     return [Prediction(str(s.type), s.start, s.end) for s in detect(text)]
 
 
+def _gold_key(type_: str, value: str) -> str:
+    """Independent normalization (does not use the one of the pseudonymizer)."""
+    if type_ in ("CF", "IBAN", "TARGA"):
+        return re.sub(r"[\s-]", "", value).upper()
+    if type_ == "PIVA":
+        return re.sub(r"[^0-9]", "", value)
+    return value.lower()
+
+
+def stability(gold: GoldSet) -> list[str]:
+    """Documents where equal values do not share a pseudonym, or different values do."""
+    unstable: list[str] = []
+    for doc in gold.documents:
+        result = pseudonymize(doc.text, detect(doc.text))
+        tokens_by_key: dict[tuple[str, str], set[str]] = {}
+        keys_by_token: dict[str, set[tuple[str, str]]] = {}
+        for entity in doc.entities:
+            if entity.type not in _STABILITY_TYPES:
+                continue
+            token = next(
+                (
+                    t
+                    for s, t in zip(result.spans, result.pseudonyms, strict=True)
+                    if s.start <= entity.start
+                    and s.end >= entity.end
+                    and str(s.type) == entity.type
+                ),
+                None,
+            )
+            if token is None:
+                continue  # a miss is a recall problem, measured elsewhere
+            key = (entity.type, _gold_key(entity.type, entity.value))
+            tokens_by_key.setdefault(key, set()).add(token)
+            keys_by_token.setdefault(token, set()).add(key)
+        if any(len(v) > 1 for v in tokens_by_key.values()) or any(
+            len(v) > 1 for v in keys_by_token.values()
+        ):
+            unstable.append(doc.doc_id)
+    return unstable
+
+
 if __name__ == "__main__":
-    sys.exit(run(sys.argv[1:], predict, HERE))
+    sys.exit(run(sys.argv[1:], predict, HERE, stability=stability))
