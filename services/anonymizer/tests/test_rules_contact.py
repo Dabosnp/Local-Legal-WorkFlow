@@ -62,3 +62,19 @@ def test_valid_piva_wins_over_phone() -> None:
 def test_phone_boundaries() -> None:
     assert _found("A333 1234567") == []
     assert _found("333 12345678") == []
+
+
+def test_foreign_numbers_only_with_keyword() -> None:
+    assert _found("tel. +41 79 123 45 67 (cellulare svizzero)") == [
+        ("TELEFONO", "+41 79 123 45 67", 1.0)
+    ]
+    assert _found("cell. 0044 20 7946 0958") == [("TELEFONO", "0044 20 7946 0958", 1.0)]
+    assert _found("chiamare +41 79 123 45 67") == []
+    assert _found("riferimento 0044 20 7946 0958") == []
+
+
+def test_tel_inside_longer_words_is_not_a_keyword() -> None:
+    assert _found("il fascicolo telematico 0612345678") == []
+    assert _found("il deposito telematico n. 06 1234567") == []
+    assert _found("recapito telefonico 3471234567") == [("TELEFONO", "3471234567", 1.0)]
+    assert _found("telefono 0612345678") == [("TELEFONO", "0612345678", 1.0)]

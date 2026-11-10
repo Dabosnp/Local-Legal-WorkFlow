@@ -17,8 +17,17 @@ _PHONE = re.compile(
     rf"(?P<core>3(?:{_SEP}[0-9]){{8,9}}|0(?:{_SEP}[0-9]){{5,10}})"
     r"(?![A-Za-z0-9])"
 )
+# Non-Italian numbers (D5): recognized ONLY next to a keyword.
+_FOREIGN = re.compile(
+    r"(?<![A-Za-z0-9])(?<![0-9][.,/-])(?:\+(?!39)|00(?!39))[0-9]{1,3}"
+    rf"(?:{_SEP}[0-9]){{6,12}}(?![A-Za-z0-9])"
+)
 _TYPICAL_FIXED = re.compile(r"0[0-9]{1,3}[ ./-][0-9]{4,8}")
-_KEYWORD = re.compile(r"(?<![A-Za-z])(?:tel|cell|fax|mob|recapito)", re.IGNORECASE)
+_KEYWORD = re.compile(
+    r"(?<![A-Za-z])(?:tel(?:\.|efono|efonico)?|cell(?:\.|ulare)?|fax|mob(?:ile)?|recapito)"
+    r"(?![a-zà-ù])",
+    re.IGNORECASE,
+)
 _KEYWORD_WINDOW = 25
 _EXCLUDED_BEFORE = ("€", "n.", "n°", "prot.", "art.", "artt.", "euro")
 
@@ -57,4 +66,10 @@ def find_phones(text: str) -> list[Span]:
         else:
             continue
         spans.append(Span(EntityType.TELEFONO, start, match.end(), score))
+    for match in _FOREIGN.finditer(text):
+        start = match.start()
+        if _excluded_by_context(text, start):
+            continue
+        if _KEYWORD.search(text, max(0, start - _KEYWORD_WINDOW), start) is not None:
+            spans.append(Span(EntityType.TELEFONO, start, match.end(), SCORE_PHONE_KEYWORD))
     return spans

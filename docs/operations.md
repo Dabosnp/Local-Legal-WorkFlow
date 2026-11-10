@@ -147,7 +147,7 @@ Le metriche sul sintetico **sovrastimano** quelle reali: generatore e regole nas
 
 - numeri di sentenza, cronologico e repertorio non sono mascherati (D3), come le citazioni giurisprudenziali e i riferimenti normativi; i numeri di procedimento sono mascherati solo con una sigla di registro (`R.G.`, `R.G.N.R.`, `R.G.E.`, `R.G.L.`, `R.G.A.C.`, `N.R.G.`, `Reg. Gen.`, `proc.`, `D.I.`) e solo numero e anno, non la sigla;
 - si maschera solo la data di nascita riconosciuta dal contesto (`nato`, `nata`, `data di nascita`, `d.n.`, entro 60 caratteri e nella stessa frase); le altre date restano in chiaro (D2);
-- CF spezzati da a capo o spazi, IBAN con trattini, numeri scritti a parole e telefoni esteri non italiani senza parola chiave non sono riconosciuti: li copre l'anteprima obbligatoria (F-11);
+- CF spezzati da a capo o spazi, IBAN con trattini, numeri scritti a parole e numeri di telefono esteri (prefisso diverso da +39) **senza** parola chiave (`tel`, `cell`, `fax`, `mob`, `recapito`) non sono riconosciuti: li copre l'anteprima obbligatoria (F-11). Con la parola chiave i numeri esteri sono mascherati;
 - CF e IBAN italiani con checksum errato sono mascherati con punteggio 0,6; una P.IVA con checksum errato solo se preceduta da una parola chiave (D1);
 - una sequenza di 11 cifre con checksum valido è sempre mascherata come P.IVA, anche se è un numero di protocollo;
 - le targhe sono quelle delle autovetture (sempre) e, con la parola "targa", altri formati italiani; le targhe estere sono escluse (D4);
