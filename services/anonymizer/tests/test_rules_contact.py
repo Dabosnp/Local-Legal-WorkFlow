@@ -48,7 +48,8 @@ def test_amounts_protocols_and_dates_are_not_phones() -> None:
     assert _found("importo € 3.331.234") == []
     assert _found("prot. n. 3331234567") == []
     assert _found("art. 3331234") == []
-    assert _found("nato il 03.04.1990") == []
+    # A birth date is masked as DATA_NASCITA (step 8), never as a phone number.
+    assert _found("nato il 03.04.1990") == [("DATA_NASCITA", "03.04.1990", 1.0)]
     assert _found("scadenza 30.06.2026") == []
     assert _found("udienza del 05/06/2024") == []
     assert _found("via Roma 12, 00100 Roma") == []
