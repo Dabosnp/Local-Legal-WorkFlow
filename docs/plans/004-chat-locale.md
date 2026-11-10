@@ -450,6 +450,20 @@ Ogni passo è un commit. Comandi da eseguire dalla radice del repository in Powe
   git status
   ```
 
+### 9. Prompt di sistema fisso per `studio-locale` e correzione del log `ollama_call` (decisione owner 2026-11-10)
+
+Aggiunto dopo il test manuale: a "Che modello sei?" qwen3:1.7b ha risposto "GPT-3.5-Turbo di OpenAI" (allucinazione: il core non inviava alcun prompt di sistema). La richiesta e rimasta in locale (litellm non ha ricevuto nulla).
+
+- A) Prompt di sistema:
+  - File: `services/core/llw_core/chat/prompt.py` (costante `SYSTEM_PROMPT`, in italiano, senza dati reali), `chat/local.py`, test.
+  - Il testo dice che l'assistente e "l'assistente locale dello studio", basato su un modello open che gira sul computer dello studio, senza invii a servizi esterni; non deve attribuirsi modelli o aziende di cui non e certo; risponde in italiano salvo diversa richiesta; non presenta come certe informazioni giuridiche non verificate.
+  - Il core lo antepone sempre come primo messaggio `system`; i `system` del client restano dopo, nell'ordine originale.
+  - Solo `studio-locale`: i segnaposto restano invariati (zero rete).
+  - Mai nei log (nessun flag aggiuntivo).
+  - Test: il finto Ollama riceve il prompt come primo messaggio e i `system` del client dopo; INV-5 esteso (il testo del prompt non compare nei log, unit e runtime).
+- B) Log `ollama_call`: dopo il chunk finale `done` il consumer chiude il generatore e `_logged` registrava `client_disconnected`. Ora l'esito e `ok` se `done` e stato ricevuto; `client_disconnected` solo se la chiusura avviene prima. Test di regressione sullo stream completo; `test_disconnect.py` resta verde.
+- Verifica: `.\run.ps1 test`, parte statica di `test-security`, ricostruzione del solo core (`docker compose --progress plain -f compose.yml up -d --build --wait core`) e prova "Che modello sei?" via sonda.
+
 ## Criteri di accettazione
 
 - [x] `.\run.ps1 test` verde (ruff, `mypy --strict`, pytest su core e anonymizer).
@@ -466,6 +480,7 @@ Ogni passo è un commit. Comandi da eseguire dalla radice del repository in Powe
 - [x] `docker compose config --quiet` ok; i test di 003 (`test_secrets.py`, `test_networks.py`, `test_webui_config.py`, `test_egress.ps1`) restano verdi senza modifiche.
 - [x] `check_secrets.py` e `check_image_pins.py` restituiscono 0.
 - [x] `docs/operations.md`, `README.md` e lo Stato di `CLAUDE.md` aggiornati.
+- [x] Passo 9: `studio-locale` antepone sempre il prompt di sistema fisso (i `system` del client restano dopo), i segnaposto non cambiano, il testo del prompt non compare nei log; `ollama_call` registra `ok` per uno stream completato e `client_disconnected` solo prima di `done`.
 
 ## Rischi e invarianti toccate
 
@@ -564,6 +579,8 @@ Implementer: Claude Sonnet 5.5. Branch `feat/004-chat-locale`. Un commit per pas
 - Il test strutturale e `test_core_auth.py` usano ora l'endpoint reale `/v1/chat/completions` (la route di prova del passo 2 e stata rimossa).
 - `mypy` su `tests/integration` non e nei gate della CI (importa `_webui_probe` da `tests/security` via `sys.path`); ruff e pulito.
 - Non e stato aggiunto `run.ps1 test-integration` (facoltativo).
+- Commit `55d6fd0` (`fix(run)`, del coordinatore): `--progress plain` in `Get-ComposeArgs`, perche `run.ps1 up` falliva in una console interattiva con "failed to get console: The handle is invalid".
+- Decisione owner 2026-11-10: aggiunto il Passo 9 prima del merge. Esito: commit 17e5121 (log `ollama_call` ok dopo `done`), e7119f2 e c7b2caf (prompt di sistema fisso e test INV-5). Dopo la ricostruzione del solo core, a "Che modello sei?" la risposta non cita OpenAI/GPT/Claude e dice di essere l'assistente dello studio (controllo su soli booleani); `ollama_call` risulta `ok` in streaming e senza; il prompt di sistema non compare nei log di core, webui, ollama e litellm. Smoke di integrazione e test runtime di sicurezza: 13 passed. Stack lasciato attivo su richiesta dell'owner.
 - JWT firmato (`FORWARD_USER_INFO_HEADER_JWT_SECRET`): decisione dell'owner del 2026-11-10, fuori dal piano 004 e rinviato a un eventuale piano di hardening successivo; il rischio resta quello gia accettato in ADR 009.
 - Per la verifica end-to-end e stato creato in Open WebUI un account temporaneo (`e2e-tmp@example.invalid`, password casuale non conservata) che risultava il primo utente, quindi admin. L'account NON e stato rimosso (la cancellazione del volume `llw_webui-data` e stata negata dal sistema di permessi): prima del test manuale l'owner deve o accedere con un nuovo account solo se la registrazione e aperta, oppure azzerare i dati di Open WebUI con `.\run.ps1 down` seguito da `docker volume rm llw_webui-data` (contiene solo l'utente temporaneo e una chat di prova), cosi il primo account creato dal browser diventa admin.
 
