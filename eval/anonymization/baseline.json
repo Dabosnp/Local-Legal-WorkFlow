@@ -1,0 +1,48 @@
+{
+ "schema_version": 1,
+ "plan": "005",
+ "corpus_digest": "0322806298af3262c8ea7cc02c98a242442111612fe6206097a0ea0ae6116f74",
+ "types": {
+  "CF": {
+   "support": 207,
+   "recall": 0.0,
+   "precision": null
+  },
+  "DATA_NASCITA": {
+   "support": 100,
+   "recall": 0.0,
+   "precision": null
+  },
+  "EMAIL": {
+   "support": 163,
+   "recall": 0.0,
+   "precision": null
+  },
+  "IBAN": {
+   "support": 155,
+   "recall": 0.0,
+   "precision": null
+  },
+  "PIVA": {
+   "support": 169,
+   "recall": 0.0,
+   "precision": null
+  },
+  "RG": {
+   "support": 99,
+   "recall": 0.0,
+   "precision": null
+  },
+  "TARGA": {
+   "support": 94,
+   "recall": 0.0,
+   "precision": null
+  },
+  "TELEFONO": {
+   "support": 171,
+   "recall": 0.0,
+   "precision": null
+  }
+ },
+ "docs_with_leak_evaluated_pct": 100.0
+}
