@@ -1,5 +1,5 @@
 {
-  "gated_types": ["CF", "PIVA", "IBAN"],
+  "gated_types": ["CF", "PIVA", "IBAN", "EMAIL", "TELEFONO"],
   "recall_floor": {"CF": 0.99, "PIVA": 0.99, "IBAN": 0.99},
   "precision_floor": 0.85,
   "recall_tolerance": 0.0
