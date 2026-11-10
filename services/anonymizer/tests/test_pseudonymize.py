@@ -84,6 +84,7 @@ def test_normalization_rules() -> None:
     assert normalize(EntityType.EMAIL, "Mario@Example.COM") == "mario@example.com"
     assert normalize(EntityType.TELEFONO, "+39 333 1234567") == "3331234567"
     assert normalize(EntityType.TELEFONO, "0039 333-1234567") == "3331234567"
+    assert normalize(EntityType.TELEFONO, "00 39 333 1234567") == "3331234567"
     assert normalize(EntityType.RG, "1234/25") == "1234/2025"
     assert normalize(EntityType.RG, "1234/85") == "1234/1985"
     assert normalize(EntityType.DATA_NASCITA, "1° gennaio 1975") == "1975-01-01"

@@ -78,3 +78,24 @@ def test_tel_inside_longer_words_is_not_a_keyword() -> None:
     assert _found("il deposito telematico n. 06 1234567") == []
     assert _found("recapito telefonico 3471234567") == [("TELEFONO", "3471234567", 1.0)]
     assert _found("telefono 0612345678") == [("TELEFONO", "0612345678", 1.0)]
+
+
+def test_number_label_does_not_hide_a_phone_with_a_keyword() -> None:
+    assert _found("Tel. n. 06 1234567") == [("TELEFONO", "06 1234567", 1.0)]
+    assert _found("cellulare n. 333 1234567") == [("TELEFONO", "333 1234567", 1.0)]
+    assert _found("cell. n. 338 1234567") == [("TELEFONO", "338 1234567", 1.0)]
+    assert _found("telefono n. 3331234567") == [("TELEFONO", "3331234567", 1.0)]
+    assert _found("utenza telefonica n. 06 44556677") == [("TELEFONO", "06 44556677", 1.0)]
+    assert _found("utenza cellulare n. 347 1122334") == [("TELEFONO", "347 1122334", 1.0)]
+    assert _found("utenza n. 3381234567") == [("TELEFONO", "3381234567", 1.0)]
+
+
+def test_number_label_without_keyword_still_excludes() -> None:
+    assert _found("prot. n. 0612345678") == []
+    assert _found("fattura n. 3331234567") == []
+    assert _found("pratica nr. 3331234567") == []
+    assert _found("tel. 06 1234567, prot. n. 0612345678") == [("TELEFONO", "06 1234567", 1.0)]
+
+
+def test_prefix_with_an_inner_space() -> None:
+    assert _found("tel. 00 39 06 1234567") == [("TELEFONO", "00 39 06 1234567", 1.0)]

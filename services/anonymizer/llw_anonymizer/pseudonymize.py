@@ -38,10 +38,7 @@ class PseudonymizationResult:
 
 def _strip_phone_prefix(value: str) -> str:
     stripped = value.strip()
-    for prefix in ("(+39)", "+39", "0039"):
-        if stripped.startswith(prefix):
-            return stripped[len(prefix) :]
-    return stripped
+    return re.sub(r"^(?:\(\+39\)|\+39|00\s?39)", "", stripped)
 
 
 def _normalize_case_number(value: str) -> str:
