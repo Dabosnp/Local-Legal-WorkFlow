@@ -54,3 +54,20 @@ def test_user_id_is_whitelisted_but_name_email_role_are_not() -> None:
     assert json.loads(line)["user_id"] == "u-1"
     for secret in ("N-SECRET", "E-SECRET", "R-SECRET"):
         assert secret not in line
+
+
+def test_chat_fields_are_whitelisted() -> None:
+    stream = io.StringIO()
+    fields = {
+        "model": "studio-locale",
+        "stream": True,
+        "prompt_chars": 3,
+        "completion_chars": 4,
+        "prompt_tokens": 5,
+        "completion_tokens": 6,
+        "ttft_ms": 1.5,
+    }
+    _logger(stream).info("chat_completion", extra=fields)
+    data = json.loads(stream.getvalue())
+    for name, value in fields.items():
+        assert data[name] == value

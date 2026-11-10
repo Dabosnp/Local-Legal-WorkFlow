@@ -9,14 +9,12 @@ import logging
 import secrets
 import uuid
 from pathlib import Path
-from typing import Annotated
 
 import httpx
 import pytest
-from fastapi import APIRouter, Depends, FastAPI
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from llw_core.api.admin import make_admin_router
-from llw_core.auth import UserContext, require_internal_key, require_user
 from llw_core.logging_json import JsonFormatter
 from llw_core.main import create_app
 from llw_core.settings import Settings
@@ -50,14 +48,6 @@ def _app(settings: Settings) -> FastAPI:
         return {"ok": "admin"}
 
     app.include_router(admin)
-    # PROBE-V1 (plan 004 step 2): stand-in for the /v1/chat/completions route (step 5).
-    probe = APIRouter(prefix="/v1", dependencies=[Depends(require_internal_key)])
-
-    @probe.post("/chat/completions")
-    def chat_probe(user: Annotated[UserContext, Depends(require_user)]) -> dict[str, str]:
-        return {"user_id": user.user_id}
-
-    app.include_router(probe)
     return app
 
 

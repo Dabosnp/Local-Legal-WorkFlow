@@ -21,6 +21,13 @@ ALLOWED_FIELDS = (
     "outcome",
     "check",
     "error_type",
+    "model",
+    "stream",
+    "prompt_chars",
+    "completion_chars",
+    "prompt_tokens",
+    "completion_tokens",
+    "ttft_ms",
 )
 
 

@@ -1,9 +1,13 @@
 import base64
 import secrets
+from collections.abc import Callable
 from pathlib import Path
 
 import pytest
+from fakes import FakeOllama
+from fastapi.testclient import TestClient
 
+from llw_core.main import create_app
 from llw_core.settings import Settings
 
 
@@ -27,3 +31,24 @@ def settings(secrets_dir: Path) -> Settings:
     return Settings(  # type: ignore[call-arg]
         _secrets_dir=secrets_dir, audit_db_key_file=secrets_dir / "audit_db_key"
     )
+
+
+@pytest.fixture
+def fake_ollama() -> FakeOllama:
+    return FakeOllama()
+
+
+@pytest.fixture
+def make_client(settings: Settings) -> Callable[[FakeOllama], TestClient]:
+    def build(fake: FakeOllama) -> TestClient:
+        return TestClient(create_app(settings, fake.factory))
+
+    return build
+
+
+@pytest.fixture
+def auth_headers(settings: Settings) -> dict[str, str]:
+    return {
+        "Authorization": f"Bearer {settings.core_internal_key.get_secret_value()}",
+        "X-OpenWebUI-User-Id": "u-test",
+    }
