@@ -1,6 +1,6 @@
 # 004 — Chat locale e identità (fase 3)
 
-Stato: IN REVIEW
+Stato: CHIUSO
 Requisiti: F-01, F-02 (solo la scelta del modello; la modalità cloud resta un segnaposto), F-03, F-04 (garantito da Open WebUI, verificato a mano), NF-02, NF-09, F-20 (solo predisposizione: identità disponibile al core) (PRD) · Sezioni TRD: 2.1, 2.5, 3.3, 4.1, 5, 8
 Criticità: critica (autenticazione con la chiave interna, identità dagli header, INV-5, INV-8 nella parte "endpoint amministrativi")
 Branch: `feat/004-chat-locale`, da `main` dopo il merge di `feat/003-infrastruttura`
@@ -476,7 +476,7 @@ Aggiunto dopo il test manuale: a "Che modello sei?" qwen3:1.7b ha risposto "GPT-
 - [x] `/v1/chat/completions` `studio-locale`: test verdi in streaming (chunk `chat.completion.chunk`, `[DONE]`) e senza; errori di connessione, 404 del modello e timeout mappati sugli errori italiani; i segnaposto e il modello sconosciuto non fanno alcuna chiamata di rete; in modalità locale nessuna richiesta a `litellm` né ad `anonymizer`.
 - [x] `test_logs_no_pii.py`, parti unit e runtime: marker (prompt, risposta finta, nome, email, chiave errata, corpo upstream) assente da log e stdout, e dai corpi delle risposte d'errore; controllo positivo su `user_id` presente.
 - [x] Smoke `tests/integration/test_chat_local_smoke.py` verde con lo stack attivo e il modello scaricato: streaming non vuoto, `[DONE]` ricevuto, prompt assente da `docker compose logs`.
-- [ ] Test manuale nel browser eseguito e registrato nel Log: risposta di `studio-locale`, messaggio segnaposto, errore con ollama fermo, `user_id` nei log.
+- [~] (parzialmente soddisfatto: vedi Log, test manuale owner 2026-11-10; R1 e R7 non verificati) Test manuale nel browser eseguito e registrato nel Log: risposta di `studio-locale`, messaggio segnaposto, errore con ollama fermo, `user_id` nei log.
 - [x] `docker compose config --quiet` ok; i test di 003 (`test_secrets.py`, `test_networks.py`, `test_webui_config.py`, `test_egress.ps1`) restano verdi senza modifiche.
 - [x] `check_secrets.py` e `check_image_pins.py` restituiscono 0.
 - [x] `docs/operations.md`, `README.md` e lo Stato di `CLAUDE.md` aggiornati.
@@ -584,9 +584,16 @@ Implementer: Claude Sonnet 5.5. Branch `feat/004-chat-locale`. Un commit per pas
 - JWT firmato (`FORWARD_USER_INFO_HEADER_JWT_SECRET`): decisione dell'owner del 2026-11-10, fuori dal piano 004 e rinviato a un eventuale piano di hardening successivo; il rischio resta quello gia accettato in ADR 009.
 - Per la verifica end-to-end e stato creato in Open WebUI un account temporaneo (`e2e-tmp@example.invalid`, password casuale non conservata) che risultava il primo utente, quindi admin. L'account NON e stato rimosso (la cancellazione del volume `llw_webui-data` e stata negata dal sistema di permessi): prima del test manuale l'owner deve o accedere con un nuovo account solo se la registrazione e aperta, oppure azzerare i dati di Open WebUI con `.\run.ps1 down` seguito da `docker volume rm llw_webui-data` (contiene solo l'utente temporaneo e una chat di prova), cosi il primo account creato dal browser diventa admin.
 
-### Checklist manuale nel browser (da eseguire dall'owner, NON eseguita)
+### Test manuale owner (2026-11-10)
 
-Procedura in `docs/operations.md`, sezione "Test manuale nel browser". Da registrare qui l'esito di: (1) risposta in streaming di `studio-locale` e pulsante di stop; (2) messaggio "non ancora disponibile" con `archivio-locale` e `studio-cloud-anonimizzato`; (3) errore italiano con ollama fermo, anche a meta risposta (R1: verificare come Open WebUI rende l'evento `error` a meta stream; alternativa in review: messaggio come ultimo `delta.content`); (4) `user_id` nei log; (5) facoltativo secondo utente (F-04). Il criterio di accettazione del test manuale resta aperto.
+L'owner ha creato il primo account (admin) su un volume webui azzerato e ha usato `studio-locale` dal browser: la chat in streaming funziona e la richiesta e rimasta locale (verificato dai log: litellm non ha ricevuto niente). Il modello si attribuiva un'identita OpenAI, corretto con il passo 9. I punti R1 (resa dell'errore a meta stream) e R7 (pulsante di stop) NON sono verificati nel browser: per decisione dell'owner restano come voci aperte, da verificare in seguito; eventuali correzioni vanno su un branch `fix/`. Criterio di accettazione segnato come parzialmente soddisfatto.
+
+### Voci aperte / seguiti
+
+- R1 e R7 da verificare nel browser (errore a meta stream, pulsante di stop).
+- Lo stream verso Ollama non viene chiuso se il client si disconnette prima dell'inizio dello stream.
+- Frase del prompt di sistema ("nessun dato inviato a servizi esterni") da rivedere in modalita cloud.
+- `bge-m3` installato con il tag `latest`: da fissare a una versione nel piano RAG (fase 6).
 
 ## Esito review
 
@@ -595,3 +602,5 @@ Giro 1 (Opus): CHANGES REQUESTED. Bloccanti: CR nel messaggio local_model_missin
 Correzioni del giro 1: vedi i commit `fix(...)` successivi a 3fcc725.
 
 Giro 2 (Opus, 2026-11-10): APPROVED. Rilievi del giro 1 risolti: CR nel catalogo corretto con test sui caratteri non stampabili (7dfcd26, 2d08a88); `.\run.ps1` ripristinato in operations.md, piano 004 e piano 003 (371b3a0); consensi owner registrati per richieste di servizio Open WebUI e JWT fuori perimetro (22f2e07, d0d2d70); CancelledError in `_logged`, chiusura di `gen` su eccezioni impreviste, test_disconnect.py (8cfd381); pytest.fail nei test di log (792897a); mypy su tests/integration (288a1d4). Verifiche: run.ps1 test verde (core 111, anonymizer 7); tests/security 92 passati e 12 saltati; gate CI, check_secrets e check_image_pins verdi; nessun CR nei file tracciati. Note residue non bloccanti: ramo `gen.aclose()` senza test dedicato; stream verso Ollama non chiuso se la disconnessione avviene prima dell'avvio dello stream (verificare con il pulsante di stop, R7). Nessuna invariante violata. Resta da eseguire e registrare nel Log il test manuale nel browser dell'owner (R1 errore a metà stream, R7 pulsante di stop).
+
+Passo 9 (Opus, 2026-11-10): APPROVED. Commit 55d6fd0, 17e5121, e7119f2, c7b2caf, 7c4a436. Prompt di sistema in italiano, costante, senza dati reali né dettagli di configurazione, anteposto solo per studio-locale con i system del client conservati dopo, mai nei log (test unit e runtime). Cambio d'indice in test_content_parts_are_concatenated conseguenza del prompt, non indebolimento. Logica done/client_disconnected corretta anche con CancelledError (tre test). --progress plain senza effetti sui comandi con output strutturato. Verifiche verdi (core 114, anonymizer 7, tests/security 92). Note non bloccanti: test segnaposto ridondante; frase 'nessun dato inviato a servizi esterni' da rivedere nel piano cloud; R7 disconnessione prima dello stream.
