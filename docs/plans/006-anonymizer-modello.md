@@ -1,0 +1,528 @@
+# 006 — Anonymizer: modello NER per persone, società e indirizzi, unione con le regole, `/analyze` operativo (fase 4b)
+
+Stato: APPROVATO
+Requisiti: F-10 (persone, società, indirizzi), F-14 (coerenza nella conversazione tramite `known_entities`), F-17, NF-02, NF-03, NF-04, NF-05, NF-07 (PRD) · Sezioni TRD: 2.2, 3.3, 3.4, 5, 7, 8
+Criticità: critica (anonymizer; INV-1 per il passaggio di `/analyze` a 200, INV-2 per i pesi scaricati in build e il runtime senza egress, INV-4, INV-5, INV-6, INV-7; nuove dipendenze pesanti)
+Branch: `feat/006-anonymizer-modello`, da `main` (merge del piano 005, `53dc1d8`)
+ADR di riferimento: 002 (nessuna chiamata a litellm), 004 (reti invariate); **ADR 010 da scrivere** (bozza in fondo al piano)
+
+> **Il piano si ferma dopo il Passo 1.** La scelta del modello (identità del repository, licenza, revisione, runtime) è una decisione architetturale: va presa dall'owner accettando l'ADR 010, insieme alle domande aperte D1–D17. I passi 2–17 sono scritti nell'ipotesi, da confermare al Passo 1, di un modello di *token classification* caricabile con `transformers` senza codice remoto. Se il Passo 1 porta a un modello diverso (per esempio GLiNER o un runtime ONNX), il planner riscrive i passi 5–7 prima dell'approvazione.
+
+> **Prerequisito.** In `main` ci sono, dai piani 003–005:
+> - `services/anonymizer/llw_anonymizer/`: `main.py` (`create_app()`, `/health`, `/analyze` sempre 501 `{"error":"not_implemented","stub":true}`), `models.py` (`AnalyzeRequest` con `known_entities`, `AnalyzeResponse`, `DetectedEntity.source: Literal["rule","model"]`, `MappingEntry`, `ErrorResponse(error, stub)`), `entities.py` (`EntityType` con `PERSONA`, `SOCIETA`, `INDIRIZZO` già presenti; `Span` senza `source`), `rules/` (`detect`, `RulesError`, `overlap.resolve` con unione su sovrapposizione parziale), `pseudonymize.py` (`normalize`, `pseudonymize`, `PseudonymizationError`);
+> - `eval/anonymization/`: gold set generato (123 documenti) con PERSONA (varianti `plain`, `title`, `inverted`, `uppercase`), SOCIETA e INDIRIZZO etichettati e **non** soggetti a gate; `cli.py` con `RULE_TYPES`; `run_eval.py` con `predict` e `stability` sui soli tipi delle regole; `thresholds.json` con 8 tipi in gate; `baseline.json` (`schema_version` 1, `plan` "005");
+> - `tests/security/test_fail_closed.py` (parte anonymizer: 501 sempre, nessun interruttore, `main.py` non importa regole né pseudonimizzatore, route `{"/health","/analyze"}`), `test_mapping_leak.py`, `test_logs_no_pii.py` (con i casi `analyze_rejected` e il test runtime che usa la 501);
+> - `services/anonymizer/tests/test_analyze_contract.py` (asserisce la 501);
+> - `compose.yml`: `anonymizer` solo su `internal`, `read_only`, `tmpfs: [/tmp]`, `mem_limit: 512m`, healthcheck su `/health` con `start_period: 15s`; `core` dipende da `anonymizer` `service_healthy`; `services/core/llw_core/health.py` interroga `anonymizer:/health`;
+> - job CI `checks`, `security`, `eval-anon`; `run.ps1 eval-anon` che esegue `run_eval.py` in-process con `uv run --project services/anonymizer`.
+>
+> Se una di queste parti manca o ha un nome diverso, l'implementer si ferma e lo segnala; per sole differenze di nome si adegua e lo annota nel Log.
+
+## Decisioni dell'owner (2026-11-10)
+
+- **D1**: modello `rizzoaiacademy/rizzo-pii-0.3B`, con **rischio di licenza accettato** dall'owner: licenza MIT dichiarata nei metadati e nel footer del README, ma nessun file `LICENSE` nel repository e dati di addestramento che includono Ai4Privacy senza indicare la versione (le versioni 300k e 400k sono solo per uso non commerciale). Dettagli e consiglio di chiedere conferma scritta all'autore nell'ADR 010.
+- **D3**: licenze transitive approvate (`tqdm` MPL-2.0 AND MIT, `typing-extensions` PSF-2.0, e le altre voci elencate al Passo 1), purche' usate senza modifiche. Gli esiti del Passo 1 differiscono dall'atteso (vedi Log): `certifi` non e' tra le dipendenze, `filelock` e' MIT; `regex` (Apache-2.0 AND CNRI-Python) e' nuova e **da approvare**.
+- **D7**: come da proposta (persone, compresi avvocati e giudici, ed enti privati mascherati; enti pubblici, uffici giudiziari e citta' da sole in chiaro; titoli fuori dallo span).
+- **D2, D4, D5, D6, D8-D17**: approvate come da proposta.
+
+## Obiettivo
+
+Completare la pipeline dell'anonymizer del TRD §2.2 (punti 2 e 3): un modello NER italiano per persone, società e indirizzi, unito alle regole deterministiche e normalizzato sulle varianti dei nomi, e `/analyze` che risponde 200 **solo** quando modello e regole hanno funzionato, con errore esplicito in ogni altro caso (INV-1, F-17). La qualità si misura con gate in `eval-anon` (target NF-04) anche su un set tenuto da parte, scritto indipendentemente dal lavoro di tuning.
+
+## Perimetro
+
+- Incluso:
+  - verifica e scelta del modello (Passo 1, ADR 010), con licenza, identità del repository, revisione fissata con hash, dimensione e prestazioni su CPU;
+  - set di valutazione **tenuto da parte** (`eval/anonymization/holdout/`) con guida di etichettatura, scritto prima dell'integrazione del modello da chi non fa il tuning (D5);
+  - estensione dell'eval: valutazione separata dev/holdout, recall per variante, baseline v2, stabilità dei pseudonimi anche per PERSONA, SOCIETA e INDIRIZZO;
+  - estensione del corpus dev generato: nomi abbreviati ("M. Rossi"), solo cognome, titoli, particelle ("De Luca", "Dell'Acqua"), decoy per enti pubblici e città, frasi dei seguiti del piano 005;
+  - seguiti economici del piano 005 (D13);
+  - dipendenze `torch` (solo CPU) e `transformers`, con licenze verificate e hash in `uv.lock`;
+  - pesi del modello nell'immagine, scaricati in build da un file di lock (`model.lock.json`) con revisione e SHA-256 per file; host e CI usano lo stesso script e lo stesso lock;
+  - backend NER con finestre scorrevoli, mappatura delle etichette, soglie e post-elaborazione; import pigro di `torch`;
+  - regole di supporto per PERSONA (titoli), SOCIETA (forma giuridica) e INDIRIZZO (toponimo + civico) (D17);
+  - unione modello + regole con `overlap` (D6), propagazione dei valori trovati a tutte le occorrenze, normalizzazione delle varianti dei nomi, `known_entities` (D8, D9);
+  - `/analyze` → 200 con fail-closed (modello non caricato, errore, timeout, testo troppo lungo, controllo finale anti-fuga), `/health` che riflette il caricamento del modello (D10, D11);
+  - estensione dei test di sicurezza INV-1, INV-4, INV-5 e dei test runtime;
+  - `compose.yml`: solo `mem_limit`, `start_period` e variabili d'ambiente dell'anonymizer (nessuna rete, porta o servizio);
+  - gate PERSONA, SOCIETA, INDIRIZZO in `eval-anon` e nel job CI; benchmark NF-05 completo;
+  - documentazione: `docs/operations.md`, `docs/licenses.md`, `CLAUDE.md`, TRD §2.2 e ADR 010 secondo le decisioni.
+- Escluso:
+  - qualunque chiamata dal core all'anonymizer, bozze, anteprima, approvazione, ri-identificazione, registro e litellm (fase 5); il core continua solo a interrogare `/health`;
+  - conversione degli offset in UTF-16 o byte (fase 5, R8 del piano 005);
+  - variante GPU di PyTorch (TRD §2.2: solo se misurata e motivata);
+  - fine-tuning del modello su dati propri;
+  - nuovi servizi, reti, porte, segreti o comandi di `run.ps1`;
+  - valutazione su documenti reali dello studio (fuori dal repository, INV-7);
+  - seguiti del piano 005 non economici (D13): B2, CF e IBAN spezzati da spazi o trattini.
+
+## Contesto
+
+- Esistenti (vedi Prerequisito): `services/anonymizer/llw_anonymizer/{main,models,entities,pseudonymize,logging_json}.py`, `rules/*.py`; `services/anonymizer/{Dockerfile,pyproject.toml,uv.lock,.dockerignore}`; `eval/anonymization/**`; `benchmarks/anonymizer_rules.py`; `tests/security/{test_fail_closed,test_mapping_leak,test_logs_no_pii,conftest}.py`; `compose.yml`; `run.ps1`; `.github/workflows/ci.yml`; `docs/operations.md` (sezioni "Valutazione dell'anonymizer" e "Limiti noti delle regole"), `docs/licenses.md` (riga `rizzo-pii` "da verificare").
+- Vincoli dai documenti:
+  - TRD §2.2: modello PII "`rizzo-pii`" con revisione fissata e pesi nell'immagine verificati con hash; PyTorch solo CPU; errore o timeout → errore esplicito trattato dal core come blocco; `POST /analyze` riceve testo, `conversation_id` ed entità già note e restituisce entità (tipo, span, score, sorgente), testo pseudonimizzato e mapping proposto; stateless.
+  - TRD §1.2: i pesi si scaricano solo in build o manutenzione. INV-2: l'anonymizer non ha egress a runtime.
+  - PRD NF-04: recall ≥ 99% su CF, P.IVA, IBAN; ≥ 97% sui nomi di persona; precisione ≥ 85%. **Nessun target per società e indirizzi** (D4).
+  - PRD NF-05: anteprima < 5 s per 2.000 parole sull'hardware di riferimento `[DA CONFERMARE]`; PRD §7, fascia base: Windows 11, 32 GB RAM, senza GPU. Il piano 005 ha riservato 500 ms alle regole (misurati 3 ms).
+  - `docs/licenses.md`: `rizzoaiacademy/rizzo-pii-0.3B` indicato come MIT dalla model card, identità "da verificare"; torch 2.15.0 (eccezione approvata, licenze miste permissive) e transformers 5.22.2 (Apache-2.0) già inventariati come ultime versioni, non ancora fissati.
+- Vincolo tecnico importante: i test di sicurezza girano con l'ambiente di `services/core`, che **non** ha `torch`, e importano `llw_anonymizer.main`. Quindi `main.py` e i moduli che importa non devono importare `torch` né `transformers` a livello di modulo, e `mypy` (configurazione del core) non deve seguirli: il backend reale si carica con `importlib.import_module("llw_anonymizer.ner.hf_backend")` (passi 7 e 11).
+- Nuovi file (proposta del planner):
+  - `services/anonymizer/model.lock.json`, `services/anonymizer/scripts/fetch_model.py` (solo stdlib);
+  - `services/anonymizer/llw_anonymizer/ner/__init__.py` (`NerBackend`, `NerError`), `ner/labels.py`, `ner/windows.py`, `ner/postprocess.py`, `ner/hf_backend.py`;
+  - `services/anonymizer/llw_anonymizer/rules/names.py` (titoli), `rules/companies.py`, `rules/addresses.py`;
+  - `services/anonymizer/llw_anonymizer/names.py` (chiavi e collegamento delle varianti), `pipeline.py`, `settings.py`;
+  - `services/anonymizer/tests/test_fetch_model.py`, `test_ner_windows.py`, `test_ner_postprocess.py`, `test_rules_names_companies_addresses.py`, `test_pipeline.py`, `test_names.py`, `test_known_entities.py`, `test_analyze_endpoint.py`, `test_settings.py`;
+  - `services/anonymizer/tests_model/` (test con i pesi reali, eseguiti da `eval-anon`, mai saltati);
+  - `eval/anonymization/LABELING.md`, `eval/anonymization/holdout/*.txt`, `eval/anonymization/holdout_entities.json`;
+  - `benchmarks/anonymizer_full.py`;
+  - `tests/security/test_anonymizer_image.py` (runtime, marker `docker`);
+  - `docs/adr/010-modello-ner-anonymizer.md` (dopo la decisione dell'owner).
+- Convenzioni: le stesse del piano 005 (codice in inglese, messaggi in italiano, `.ps1` ASCII, nessun contenuto in log, stdout, eccezioni o assert: i test che cercano un valore usano `pytest.fail("<messaggio fisso>")`; mai `--showlocals` né `-l`; `ruff`, `ruff format --check`, `mypy --strict`).
+
+### Decisione: nessuna risposta parziale
+
+`/analyze` restituisce 200 solo se, nella stessa richiesta, il modello è caricato e ha risposto, le regole hanno risposto, l'unione e la pseudonimizzazione sono riuscite e il controllo finale anti-fuga (passo 11) è superato. Ogni altro esito è un errore con corpo fisso e senza contenuti. Non esiste un percorso "solo regole" né un interruttore d'ambiente, come nel piano 005.
+
+### Decisione: un solo lock per i pesi
+
+`services/anonymizer/model.lock.json` è l'unica fonte di verità per repository, revisione (SHA di commit a 40 caratteri), licenza, file con dimensione e SHA-256, mappa delle etichette e lunghezza massima. Lo stesso `fetch_model.py` lo usano il Dockerfile (stage di build), `eval-anon` sull'host (cache in `.cache/llw-models/`, ignorata da git) e la CI. Sono accettati solo file `.safetensors`, `.json`, `.txt` e `.model` (tokenizer sentencepiece): niente pickle (`.bin`, `.pt`, `.pkl`, `.ckpt`) e niente codice (`.py`).
+
+## Passi
+
+Ogni passo è un commit. Comandi da eseguire dalla radice in PowerShell 5.1. Test dell'anonymizer: `uv run --directory services/anonymizer pytest …`; eval: `uv run --project services/anonymizer pytest eval/anonymization/tests …`; sicurezza: `uv run --project services/core pytest tests/security …`.
+
+### 1. Ricognizione del modello e delle dipendenze; ADR 010 (nessun codice nel repository) — **STOP per la decisione dell'owner**
+
+- File: `docs/plans/006-anonymizer-modello.md` (sezione "Esito del Passo 1" nel Log), `docs/licenses.md` (righe del modello e delle dipendenze, con fonti e date). Lo spike si esegue in un ambiente temporaneo fuori dal repository e non si committa.
+- Candidati da verificare (nessuno è verificato: non c'è stata navigazione in rete durante la pianificazione):
+
+  | # | Repository Hugging Face | Perché è candidato | Da verificare |
+  |---|---|---|---|
+  | A | `rizzoaiacademy/rizzo-pii-0.3B` | È il "`rizzo-pii`" del TRD §2.2 secondo `docs/licenses.md` (MIT nella model card) | Che sia davvero il modello inteso dal progetto; testo della licenza nel repository, non solo il campo della card; varianti ONNX di terzi da escludere |
+  | B | `DeepMount00/Italian_NER_XXL` (o versione successiva dello stesso autore) | NER italiano con molte categorie PII | Licenza, dati di addestramento, categorie disponibili |
+  | C | `osiria/bert-italian-cased-ner` o `osiria/deberta-italian-ner` | NER italiano PER/ORG/LOC su base BERT/DeBERTa | Licenza, qualità su testi giuridici, granularità degli indirizzi |
+  | D | `urchade/gliner_multi_pii-v1` (GLiNER) | Etichette PII a zero-shot, multilingue | Licenza; richiede il pacchetto `gliner` (dipendenza in più, ADR) |
+  | — | `Babelscape/wikineural-multilingual-ner`, `iiiorg/piiranha-v1-detect-personal-information`, `spacy/it_core_news_*` | Noti | Licenze non commerciali o share-alike secondo le rispettive card (da riconfermare): esclusi se confermato; spaCy inoltre non usa PyTorch |
+
+- Verifiche per ogni candidato (esito in una tabella nel Log, con URL e data):
+  1. identità: organizzazione o autore, model card, data dell'ultima revisione, dati di addestramento dichiarati, lingua italiana;
+  2. licenza: campo `license` della card **e** file `LICENSE` del repository alla revisione scelta; ammessi Apache-2.0, MIT, BSD (altrimenti D1);
+  3. revisione: SHA di commit a 40 caratteri (`https://huggingface.co/api/models/<repo>/revision/main`, campo `sha`);
+  4. file e hash: elenco dei file alla revisione con dimensione e SHA-256 LFS (`https://huggingface.co/api/models/<repo>/tree/<sha>`); presenza di `model.safetensors` (obbligatoria); nessun `auto_map` in `config.json` (cioè nessun bisogno di `trust_remote_code`);
+  5. etichette: `id2label` di `config.json` e mappatura proposta verso `PERSONA`, `SOCIETA`, `INDIRIZZO`; granularità degli indirizzi (via + civico, oppure solo città);
+  6. dimensione: parametri, MB dei pesi, `max_position_embeddings`;
+  7. prestazioni su CPU (spike, solo candidati con licenza ammessa): tempo di caricamento, mediana e p95 su `eval/anonymization/corpus/bench-2000.txt` con 4 thread, RAM di picco; recall e precision di PERSONA, SOCIETA, INDIRIZZO **sul solo corpus dev** (mai sul set tenuto da parte, che a questo punto non esiste ancora);
+  8. dipendenze: elenco completo dei pacchetti transitivi che `torch` (indice CPU) e `transformers` aggiungono, con licenza da PyPI; quelli non Apache/MIT/BSD vanno in D3 (attesi, da verificare: `certifi` MPL-2.0, `tqdm` MPL-2.0 AND MIT, `filelock` Unlicense, `typing-extensions` PSF).
+- Esito atteso: la bozza dell'ADR 010 (in fondo al piano) completata con i fatti; l'owner decide D1–D4 e accetta l'ADR. Solo dopo l'implementer crea `docs/adr/010-modello-ner-anonymizer.md` (stato Accettata) nello stesso commit del Passo 1 o in un commit dedicato.
+- Verifica:
+  ```powershell
+  git diff --stat main -- services eval tests compose.yml run.ps1   # vuoto: nessun codice in questo passo
+  uv run --project services/core python tests/security/check_secrets.py
+  ```
+
+### 2. Set tenuto da parte e guida di etichettatura (prima di qualunque integrazione del modello)
+
+- Autore: **non** l'implementer che farà il tuning (D5). Proposta: un'invocazione separata dell'agente reviewer (o l'owner), con la sola guida `LABELING.md` e la richiesta di stili diversi dal generatore. L'implementer committa i file così come consegnati e annota nel Log chi li ha scritti.
+- File:
+  - `eval/anonymization/LABELING.md`: convenzioni di etichettatura (vedi sotto);
+  - `eval/anonymization/holdout/*.txt`, `eval/anonymization/holdout_entities.json` (stesso schema del gold, `generator: "manual"`, `synthetic: true`, offset calcolati da uno script di supporto del writer o con segmenti come in `edge_cases.py`, mai a mano);
+  - `eval/anonymization/tests/test_holdout.py`;
+  - `.gitattributes` (fine riga LF anche per `holdout/**` e `holdout_entities.json`).
+- Convenzioni (`LABELING.md`, proposta, D7):
+  - PERSONA: ogni persona fisica nominata (parti, avvocati, giudici, notai, testimoni, consulenti), anche solo cognome ("il Rossi"), forme abbreviate ("M. Rossi", "Rossi M."), doppi cognomi, particelle ("De Luca", "Dell'Acqua", "Di Stefano"), nomi stranieri. Titoli (Avv., Dott., Dott.ssa, Sig., Sig.ra, Prof., Ing., Geom., Rag., Arch., Notaio) **fuori** dallo span. Le sole iniziali ("M.R.") sono PERSONA con variante `initials`;
+  - SOCIETA: ogni ente privato con la sua forma giuridica nello span (S.r.l., S.p.A., S.a.s., S.n.c., S.r.l.s., soc. coop., consorzi, ditte individuali, studi professionali, banche e assicurazioni). Enti pubblici, uffici giudiziari, ordini professionali e autorità (Tribunale di …, Corte di Cassazione, INPS, Agenzia delle Entrate, Comune di …) sono **decoy** `institution`;
+  - INDIRIZZO: toponimo con civico, più CAP, città e provincia se contigui ("Via Garibaldi 12, 00100 Roma (RM)"); località e frazioni con civico o "snc". Una città da sola ("nato a Roma", "Tribunale di Milano") è decoy `place`;
+  - gli altri tipi seguono le decisioni del piano 005 (D1–D5).
+- Stili richiesti (diversi da `templates.py`): intestazioni tutte maiuscole; testo da OCR con a capo nel mezzo di nomi e indirizzi e qualche refuso; email informali senza maiuscole; verbali con discorso diretto; elenchi puntati e tabelle in testo; firme e carta intestata; nomi con apostrofi e accenti ("D'Angelo", "Nicolò", "Nicolo'"); cognomi che sono anche parole comuni ("Ferro", "Mancini", "Bianco", "Fabbri"); società con nomi di persona ("Rossi Mario & C. S.n.c.", "Studio Legale Verdi"); indirizzi abbreviati ("V.le", "P.zza", "C.so") e indirizzi esteri.
+- Quantità minime (proposta): 40 documenti; PERSONA ≥ 200, SOCIETA ≥ 80, INDIRIZZO ≥ 80; ciascun tipo delle regole ≥ 20; decoy ≥ 80, di cui almeno 20 `institution` e 20 `place`. Nessun nome o cognome presente in `llw_eval_anon/vocab.py`.
+- Regola di indipendenza: dopo questo commit i file del set non si modificano (correzioni di etichetta solo con motivazione nel Log, viste in review); `thresholds.json` registra il `holdout_digest` (passo 3) e un test lo verifica. L'implementer non apre i testi del set: legge solo i numeri e le posizioni stampati da `eval-anon`.
+- Test (`test_holdout.py`): `load_gold` accetta il set; quantità minime; domini email riservati; nessun nome o cognome di `vocab.py`; nessun valore PERSONA, SOCIETA o INDIRIZZO del set compare nel corpus dev (controlli con `pytest.fail` fisso).
+- Verifica:
+  ```powershell
+  uv run --project services/anonymizer pytest eval/anonymization/tests/test_holdout.py -v
+  uv run --project services/core python tests/security/check_secrets.py
+  git status
+  ```
+
+### 3. Eval: set dev e holdout, recall per variante, baseline v2, stabilità per i tipi del modello
+
+- File: `eval/anonymization/llw_eval_anon/{baseline,cli,metrics}.py`, `eval/anonymization/run_eval.py`, `thresholds.json`, `baseline.json`, `eval/anonymization/tests/{test_baseline,test_metrics}.py`.
+- `metrics.Report`: aggiunge `per_variant` (support, TP, recall per coppia tipo/variante; nessun valore).
+- `cli.run`: valuta **due** set, `dev` (`gold_entities.json`) e `holdout` (`holdout_entities.json`), con tabelle separate; `--set dev|holdout|all` (default `all`). `RULE_TYPES` diventa `EVAL_TYPES` e include PERSONA, SOCIETA e INDIRIZZO.
+- `thresholds.json` (schema 2, valori proposti in D4): per ogni set `gated_types`, `recall_floor`, `precision_floor`, `recall_tolerance`; `holdout_digest`. In questo passo PERSONA, SOCIETA e INDIRIZZO **non** sono ancora in gate.
+- `baseline.json` (schema 2): sezioni `dev` e `holdout`, ciascuna con `corpus_digest` e metriche per tipo. Migrazione: la sezione `dev` riprende i valori dello schema 1 (stesso digest); `--update-baseline` continua a rifiutare i cali di recall dei tipi in gate, per set.
+- Gate aggiuntivo: `holdout_digest` diverso da quello di `thresholds.json` → exit 1 ("set tenuto da parte modificato").
+- `run_eval.stability`: chiave indipendente anche per PERSONA (casefold, senza titoli e punteggiatura, token ordinati), SOCIETA (casefold, forma giuridica normalizzata) e INDIRIZZO (casefold, spazi compattati); le forme abbreviate e il solo cognome non entrano nel controllo di stabilità (dipendono dal collegamento, D8, e sono misurate dai test del passo 10).
+- Test: gate per set; `holdout_digest` alterato → exit 1; migrazione dello schema; `per_variant` senza valori nell'output (`pytest.fail` fisso).
+- Verifica:
+  ```powershell
+  uv run --project services/anonymizer pytest eval/anonymization/tests -v
+  .\run.ps1 eval-anon        # exit 0: le regole non scendono; i tipi del modello sono riportati e non in gate
+  ```
+
+### 4. Corpus dev esteso (varianti di nome, decoy, frasi dei seguiti del piano 005)
+
+- File: `eval/anonymization/llw_eval_anon/{vocab,templates,edge_cases,generator}.py`, `corpus/*.txt`, `gold_entities.json`, `baseline.json`, `eval/anonymization/tests/test_generator.py`.
+- Aggiunte (con le convenzioni di `LABELING.md`): nomi abbreviati ("M. Rossi", "Rossi M."), solo cognome, titoli femminili e composti ("Dott.ssa", "Sig.ra", "Avv. Prof."), particelle e apostrofi, ditte individuali e studi professionali, indirizzi abbreviati e con "snc"; decoy `institution` e `place`; frasi dei seguiti del piano 005 in `edge_cases.py` ("numero 1234/2025 del ruolo generale", "AB-123-CD", "nato a Monte S. Savino (Mte.) il …", "12 (dodici) maggio 1968", "utenza elettrica POD n. …" come decoy).
+- Quantità minime aggiuntive verificate da `test_generator.py`: per PERSONA almeno il 10% di forme abbreviate e il 10% di solo cognome; almeno 40 decoy `institution` e 40 `place`.
+- Baseline: corpus cambiato, quindi `--update-baseline` riscrive la sezione `dev` con l'avviso. La recall dei tipi delle regole sui documenti esistenti non deve scendere; le nuove frasi dei seguiti possono abbassarla fino al passo 5, e il calo va annotato nel Log con i numeri.
+- Verifica:
+  ```powershell
+  uv run --project services/anonymizer python eval/anonymization/generate.py --check
+  uv run --project services/anonymizer pytest eval/anonymization/tests -v
+  .\run.ps1 eval-anon
+  ```
+
+### 5. Seguiti economici del piano 005 (solo regole)
+
+- File: `services/anonymizer/llw_anonymizer/rules/{proceedings,plates,dates,contact}.py`, test corrispondenti in `services/anonymizer/tests/`, `baseline.json`, `docs/operations.md` (limiti noti).
+- In perimetro (D13): "numero X del ruolo generale" e "n. X del ruolo generale"; targhe con trattini `AB-123-CD` (non dentro codici prodotto: confine `(?![-A-Za-z0-9])`); abbreviazioni di tre lettere nei luoghi di nascita ("Mte.", "Sta.") che non chiudono il contesto; data con numero a parole tra parentesi "12 (dodici) maggio 1968"; "utenza" seguita entro 20 caratteri da `elettrica`, `gas`, `luce`, `POD`, `PDR`, `acqua` non è una parola chiave telefonica.
+- Tracciati e non inclusi: B2 (targhe maiuscole con spazi e coppie di lettere comuni senza "targa"), CF e IBAN spezzati da spazi o trattini fuori dai gruppi di quattro, offset in code point (fase 5).
+- Test: ogni seguito con casi positivi e negativi; `test_redos.py` invariato e verde.
+- Verifica:
+  ```powershell
+  uv run --directory services/anonymizer pytest -v
+  .\run.ps1 eval-anon        # recall dei tipi delle regole tornata ai valori del piano 005
+  ```
+
+### 6. Dipendenze: PyTorch solo CPU e transformers
+
+- File: `services/anonymizer/pyproject.toml`, `services/anonymizer/uv.lock`, `docs/licenses.md`, `tests/security/test_dependency_pins.py` (nuovo, statico).
+- `pyproject.toml`:
+  - `dependencies`: `torch==<versione del Passo 1>`, `transformers==<versione del Passo 1>` (le versioni di `docs/licenses.md`, 2.15.0 e 5.22.2, salvo diversa indicazione del Passo 1); `tokenizers` e `safetensors` arrivano come transitive e restano fissate da `uv.lock`;
+  - indice esplicito per la CPU:
+    ```toml
+    [[tool.uv.index]]
+    name = "pytorch-cpu"
+    url = "https://download.pytorch.org/whl/cpu"
+    explicit = true
+
+    [tool.uv.sources]
+    torch = { index = "pytorch-cpu" }
+    ```
+  - `[[tool.mypy.overrides]]` con `ignore_missing_imports` **solo** per `transformers.*` se non ha tipi completi, e solo se serve (annotarlo nel Log).
+- `uv lock` con hash; il lock deve risolvere per Linux x86_64 (immagine e CI) e Windows x86_64 (host per `eval-anon`).
+- `test_dependency_pins.py` (eseguito con l'ambiente del core, legge i file come testo/TOML): in `services/anonymizer/uv.lock` `torch` proviene dall'indice `download.pytorch.org/whl/cpu`; nessun pacchetto `nvidia-*`, `triton` o `cuda*`; ogni pacchetto ha almeno un hash; `torch` e `transformers` hanno versioni esatte in `pyproject.toml`.
+- `docs/licenses.md`: una riga per **ogni** nuovo pacchetto del `uv tree --no-dev`, con versione, licenza e fonte. Un pacchetto con licenza fuori da Apache/MIT/BSD e non già approvata → l'implementer si ferma (WORKFLOW §7), salvo che l'owner l'abbia già approvato in D3.
+- Verifica:
+  ```powershell
+  cd services/anonymizer; uv lock --check; uv sync --locked; uv tree --no-dev; cd ../..
+  uv run --directory services/anonymizer python -c "import sys, torch; sys.exit(0 if torch.version.cuda is None else 1)"
+  uv run --project services/core pytest tests/security/test_dependency_pins.py -v
+  .\run.ps1 test
+  ```
+
+### 7. Lock dei pesi, `fetch_model.py`, stage di build nel Dockerfile
+
+- File: `services/anonymizer/model.lock.json`, `services/anonymizer/scripts/fetch_model.py`, `services/anonymizer/tests/test_fetch_model.py`, `services/anonymizer/Dockerfile`, `services/anonymizer/.dockerignore`, `.gitignore` (`.cache/`), `tests/security/test_dependency_pins.py` (estensione).
+- `model.lock.json`: `repo_id`, `revision` (40 esadecimali), `license`, `files` (`path`, `size`, `sha256`), `labels` (mappa etichetta del modello → `EntityType` o `null`), `max_length`, `stride`.
+- `fetch_model.py` (solo stdlib, nessun log di contenuti):
+  - scarica `https://huggingface.co/{repo_id}/resolve/{revision}/{path}` per ogni file in un file temporaneo nella cartella di destinazione, verifica dimensione e SHA-256, poi rinomina; in caso di errore cancella i temporanei ed esce con 1;
+  - rifiuta estensioni diverse da `.safetensors`, `.json`, `.txt`, `.model`, revisioni non a 40 caratteri e percorsi con `..` o assoluti;
+  - `--dest <dir>` (obbligatorio); `--verify-only` (solo controllo degli hash di una cartella esistente); `--base-url` solo per i test (URL `file://`);
+  - se la cartella contiene già file con hash corretti non riscarica (cache dell'host e della CI).
+- Dockerfile: nuovo stage `weights` dalla stessa immagine base fissata, che copia `model.lock.json` e `scripts/fetch_model.py` ed esegue `python scripts/fetch_model.py --dest /model`; lo stage finale copia `/model` in `/app/model` (proprietario root, sola lettura per l'utente 10001) e imposta `HF_HUB_OFFLINE=1`, `TRANSFORMERS_OFFLINE=1`, `HF_HUB_DISABLE_TELEMETRY=1`, `HF_HOME=/tmp/hf`, `TOKENIZERS_PARALLELISM=false`, `ANON_MODEL_DIR=/app/model`. Nessuna immagine nuova (INV-6): stessa base già fissata.
+- Test (`test_fetch_model.py`, con un server `file://` in `tmp_path`): hash giusto → file presente; hash errato → exit 1 e nessun file residuo; estensione `.bin` o `.py` nel lock → exit 1; revisione corta → exit 1; percorso con `..` → exit 1; `--verify-only` su un file alterato → exit 1. Estensione di `test_dependency_pins.py`: il lock ha revisione a 40 caratteri, ogni file ha `sha256` a 64 caratteri e un'estensione ammessa, il Dockerfile usa `model.lock.json` e non contiene `latest`.
+- Verifica:
+  ```powershell
+  uv run --directory services/anonymizer pytest tests/test_fetch_model.py -v
+  uv run --directory services/anonymizer python scripts/fetch_model.py --dest ../../.cache/llw-models/current
+  docker compose build anonymizer
+  docker image inspect llw-anonymizer:local --format "{{.Size}}"     # valore nel Log (D12)
+  uv run --project services/core python tests/security/check_image_pins.py
+  ```
+
+### 8. Backend NER (senza endpoint)
+
+- File: `services/anonymizer/llw_anonymizer/ner/{__init__,labels,windows,postprocess,hf_backend}.py`, `services/anonymizer/tests/{test_ner_windows,test_ner_postprocess}.py`, `services/anonymizer/tests_model/{conftest,test_hf_backend}.py`.
+- `ner/__init__.py`: `class NerError(Exception)` (senza messaggio né causa, come `RulesError`); `class NerBackend(Protocol)` con `predict(text: str) -> list[Span]`.
+- `windows.py` (puro, testabile senza torch): divide il testo in finestre di `max_length` token con sovrapposizione `stride` usando gli offset del tokenizer (indici di carattere sulla `str` Python, cioè code point, coerenti con `Span`); riporta gli span agli offset del testo; nelle zone di sovrapposizione tiene la predizione della finestra in cui il token è più lontano dal bordo.
+- `postprocess.py` (puro): aggregazione B-/I- in entità; soglia di `score` per tipo (proposta iniziale 0.5, da fissare al passo 14 sul solo corpus dev); taglio dei titoli iniziali dagli span PERSONA (D7); taglio di spazi e punteggiatura ai bordi; scarto delle entità `LOC` che non sono indirizzi secondo la mappa del lock (D7); scarto degli enti pubblici dall'elenco `institution` (stesse voci di `LABELING.md`).
+- `hf_backend.py`: unico modulo che importa `torch` e `transformers`, dentro `load(model_dir)`:
+  - prima del caricamento verifica gli SHA-256 dei file con la stessa funzione di `fetch_model.py` (D15);
+  - `AutoTokenizer.from_pretrained(model_dir, local_files_only=True)`, `AutoModelForTokenClassification.from_pretrained(model_dir, local_files_only=True, use_safetensors=True, trust_remote_code=False)`, `model.eval()`, `torch.set_num_threads(ANON_NUM_THREADS)`, inferenza sotto `torch.inference_mode()`;
+  - ogni eccezione interna diventa `NerError()` senza messaggio (`from None`); nessun `logging` e nessun `print` nel package `ner`.
+- `tests_model/` (pesi reali; fallisce, non salta, se la cartella del modello manca, con il messaggio "eseguire fetch_model.py"): caricamento con i socket bloccati da una fixture (nessuna connessione di rete); predizione su frasi sintetiche con nomi, società e indirizzi; hash alterato in una copia temporanea → `NerError`; determinismo (due esecuzioni → stessi span).
+- Test unit: finestre su testi più lunghi di `max_length`, entità a cavallo di due finestre, testi con emoji e caratteri fuori dal BMP (offset in code point), post-elaborazione dei titoli e delle istituzioni.
+- Verifica:
+  ```powershell
+  uv run --directory services/anonymizer pytest tests/test_ner_windows.py tests/test_ner_postprocess.py -v
+  $env:ANON_MODEL_DIR = (Resolve-Path .cache/llw-models/current); uv run --directory services/anonymizer pytest tests_model -v
+  .\run.ps1 test
+  ```
+
+### 9. Regole di supporto per PERSONA, SOCIETA e INDIRIZZO (D17)
+
+- File: `services/anonymizer/llw_anonymizer/rules/{names,companies,addresses,overlap,__init__}.py`, `services/anonymizer/tests/test_rules_names_companies_addresses.py`, `test_redos.py` (nuovi input patologici), `baseline.json`.
+- `names.py`: titolo (elenco di `LABELING.md`, con e senza punto, senza distinzione di maiuscole) seguito da 1–4 parole con iniziale maiuscola o tutte maiuscole, particelle comprese → PERSONA, titolo fuori dallo span, `score` 0.8.
+- `companies.py`: 1–6 parole seguite da una forma giuridica (S.r.l., S.p.A., S.a.s., S.n.c., S.r.l.s., s.s., soc. coop., S.c.a.r.l., "& C.") → SOCIETA con la forma nello span, `score` 0.85.
+- `addresses.py`: toponimo (via, viale, v.le, piazza, p.zza, piazzale, p.le, corso, c.so, largo, vicolo, vico, strada, str., località, loc., frazione, fraz., contrada, c.da, borgo, lungomare, salita) + nome di 1–6 parole (compresi numeri ordinali e date come "XX Settembre", "4 Novembre") + civico (`n.`, `nr.`, cifre con lettera o barra, `snc`) + facoltativi CAP a 5 cifre, città e "(XX)" → INDIRIZZO, `score` 0.9.
+- `overlap.PRIORITY`: aggiunge PERSONA, SOCIETA, INDIRIZZO dopo i tipi delle regole esistenti.
+- Regex senza quantificatori annidati; `test_redos.py` con titoli ripetuti, "via " ripetuto e forme giuridiche ripetute (< 2 s ciascuno).
+- Verifica:
+  ```powershell
+  uv run --directory services/anonymizer pytest tests/test_rules_names_companies_addresses.py tests/test_redos.py -v
+  .\run.ps1 eval-anon        # nessun calo dei tipi in gate; PERSONA, SOCIETA e INDIRIZZO riportati
+  ```
+
+### 10. Unione modello + regole, propagazione, varianti dei nomi e `known_entities`
+
+- File: `services/anonymizer/llw_anonymizer/entities.py` (`Span.source`), `rules/overlap.py`, `names.py`, `pipeline.py`, `pseudonymize.py`, `models.py`, test `test_overlap.py` (estensione), `test_pipeline.py`, `test_names.py`, `test_known_entities.py`, `test_pseudonymize.py` (estensione).
+- `Span`: nuovo campo `source: Literal["rule", "model"] = "rule"` (default compatibile con le regole esistenti).
+- `overlap.resolve` (D6, proposta A):
+  - regola contro regola: comportamento del piano 005 invariato (unione con il tipo del vincitore);
+  - modello contro regola: lo span della regola resta intero con il suo tipo; lo span del modello si riduce alle parti fuori dalla regola; le parti senza caratteri alfanumerici si scartano;
+  - modello contro modello: unione;
+  - proprietà (test su almeno 2.000 combinazioni casuali): ogni carattere **alfanumerico** coperto in ingresso resta coperto; nessuna sovrapposizione; idempotenza; indipendenza dall'ordine. La proprietà del piano 005 (ogni carattere coperto) resta verificata identica per i soli span delle regole.
+- `pipeline.analyze(text, known, backend) -> AnalysisResult`:
+  1. `rules.detect(text)`; 2. `backend.predict(text)`; 3. occorrenze letterali delle `known_entities` (senza distinzione di maiuscole, spazi flessibili, confini di parola) come span `rule` con `score` 1.0; 4. `overlap.resolve`; 5. **propagazione**: ogni valore PERSONA, SOCIETA o INDIRIZZO trovato (almeno 4 caratteri) viene cercato in tutto il testo e le occorrenze non coperte diventano span dello stesso tipo; 6. `pseudonymize`.
+  - Le eccezioni di regole, backend e pseudonimizzatore diventano `AnalysisError()` senza messaggio né causa.
+- `names.py` (D8):
+  - `person_key(value)`: NFC, rimozione dei titoli, apostrofo finale come accento ("Nicolo'" = "Nicolò"), rimozione degli accenti per il confronto, casefold, token ordinati (ordine nome/cognome indifferente);
+  - `company_key(value)`: casefold, forma giuridica normalizzata ("srl" = "S.r.l." = "S.R.L."), punteggiatura rimossa; il nome senza forma si collega alla stessa società se è l'unica con quel nome;
+  - `address_key(value)`: casefold, abbreviazioni espanse ("v.le" → "viale"), spazi compattati;
+  - collegamento delle forme ridotte: "M. Rossi", "Rossi M." e "Rossi" da solo si collegano a una persona completa (nel testo o nelle `known_entities`) **solo se è l'unica compatibile** (stesso cognome e, se c'è, stessa iniziale); se ambigua, la forma ridotta riceve un pseudonimo proprio.
+- `pseudonymize(text, spans, known=())`: chiavi del passo precedente per PERSONA, SOCIETA e INDIRIZZO (le altre invariate); i pseudonimi delle `known_entities` si riusano; la numerazione riparte dal massimo tra i token già nel testo e quelli delle `known_entities`; `proposed_mapping` contiene ogni pseudonimo usato nel testo, con il valore della prima forma completa (per le note, il valore noto).
+- `models.KnownEntity`: `type` deve essere un `EntityType`; `pseudonym` deve avere la forma `[<type>_<n>]` con lo stesso tipo; al massimo 1.000 voci e 300 caratteri per valore; altrimenti 422 senza eco.
+- Test: le varianti del gold dev ("Mario Rossi", "ROSSI MARIO", "Avv. Mario Rossi", "Rossi Mario", "M. Rossi" unico) → stesso pseudonimo; "M. Rossi" con "Mario Rossi" e "Marco Rossi" → pseudonimo proprio; una `known_entity` `[PERSONA_3]` riusata e il nuovo nome diventa `[PERSONA_4]`; CF dentro uno span del modello resta `CF` (recall per tipo invariata); propagazione: il secondo "Bianchi Luca" non visto dal modello viene mascherato; nessun valore nel `repr`.
+- Verifica:
+  ```powershell
+  uv run --directory services/anonymizer pytest tests/test_overlap.py tests/test_pipeline.py tests/test_names.py tests/test_known_entities.py tests/test_pseudonymize.py -v
+  .\run.ps1 eval-anon
+  ```
+
+### 11. `/analyze` operativo, fail-closed e readiness
+
+- File: `services/anonymizer/llw_anonymizer/{main,settings,models}.py`, `services/anonymizer/tests/{test_analyze_endpoint,test_settings,test_analyze_contract,test_health}.py`, `tests/security/test_fail_closed.py`.
+- `settings.py` (stdlib, validato all'avvio; valore non valido → il servizio non parte): `ANON_MODEL_DIR`, `ANON_NUM_THREADS` (default 4), `ANON_ANALYZE_TIMEOUT_S` (default 20), `ANON_MAX_CHARS` (default 60.000), `ANON_CONCURRENCY` (default 1). Nessuna variabile che disattivi il modello.
+- `create_app(settings=None, backend_loader=None, load_in_background=True)`:
+  - di default il loader è `importlib.import_module("llw_anonymizer.ner.hf_backend").load`, così né l'import di `main` né `mypy` del core toccano `torch`;
+  - stato del modello: `loading` → `ready` oppure `failed`; il caricamento avviene nel lifespan, in un thread;
+  - `GET /health`: 200 `{"status":"ok"}` solo con modello `ready`; altrimenti 503 `{"status":"starting"}` o `{"status":"unavailable"}` (D10). Il core (`/ready`) e `depends_on: service_healthy` lo riflettono senza modifiche;
+  - `POST /analyze` (D11):
+    - testo oltre `ANON_MAX_CHARS` → 413 `{"error":"text_too_large"}`;
+    - modello non `ready` → 503 `{"error":"model_unavailable"}`;
+    - nessuno slot libero entro il timeout → 503 `{"error":"busy"}`;
+    - `pipeline.analyze` in thread con `asyncio.wait_for(ANON_ANALYZE_TIMEOUT_S)`; timeout → 504 `{"error":"timeout"}` (il thread in corso tiene lo slot finché non termina, così le richieste non si accumulano);
+    - `AnalysisError` o qualunque altra eccezione → 500 `{"error":"analysis_failed"}`;
+    - **controllo finale anti-fuga** prima del 200: span ordinati, non sovrapposti e dentro il testo; nessun valore di `proposed_mapping` di almeno 4 caratteri compare nel `pseudonymized_text` (confronto senza distinzione di maiuscole); fallito → 500 `{"error":"analysis_failed"}`;
+    - 200 → `AnalyzeResponse` con `entities` (tipo, `start`, `end`, `score`, `source`), `pseudonymized_text`, `proposed_mapping`.
+  - `ErrorResponse` diventa `{"error": str}`: il campo `stub` sparisce (il core non lo usa ancora).
+  - Log: `analyze_done` (request_id, conteggi per tipo, `count` dei caratteri, `duration_ms`, `model_ms`), `analyze_failed` (request_id, codice d'errore, nome della classe d'eccezione), `model_loaded` / `model_load_failed` (durata, nome della classe). Mai testo, valori o pseudonimi.
+- `tests/security/test_fail_closed.py`: i test della 501 vengono **sostituiti**, non tolti. Corrispondenza vecchio → nuovo (da riportare nel Log):
+  - "`/analyze` con entità valide → 501" → "con backend non caricato (default nell'ambiente del core, senza `torch`) → 503 `model_unavailable`", "backend che solleva → 500", "backend lento → 504", "backend che restituisce span fuori dal testo → 500", "regole che sollevano (monkeypatch) → 500", "controllo anti-fuga violato (backend finto che non copre una seconda occorrenza e propagazione disattivata con monkeypatch) → 500"; in ogni caso nessun valore nel corpo;
+  - "nessuna variabile d'ambiente abilita `/analyze`" → resta, con `ANON_RULES_ONLY`, `ANONYMIZER_MODE`, `ENABLE_ANALYZE`, `ANON_DISABLE_MODEL` e backend in errore: sempre ≠ 200;
+  - "`main.py` non importa regole e pseudonimizzatore" → "200 solo se, nella stessa richiesta, sono stati chiamati sia `rules.detect` sia `backend.predict`" (spie), più "`import llw_anonymizer.main` non carica `torch`" (`"torch" not in sys.modules`);
+  - "route `{"/health","/analyze"}`" → invariato.
+- `test_analyze_contract.py` e `test_health.py`: i casi che asserivano la 501 diventano casi con backend finto (200 con il contratto completo) e senza backend (503); il caso 422 senza eco resta; `known_entities` con tipo non valido → 422 senza eco.
+- Verifica:
+  ```powershell
+  uv run --directory services/anonymizer pytest -v
+  uv run --project services/core pytest tests/security/test_fail_closed.py -v
+  uv run --project services/core mypy --config-file services/core/pyproject.toml tests/security
+  .\run.ps1 test
+  ```
+
+### 12. INV-4 e INV-5 con il modello; test runtime aggiornati
+
+- File: `tests/security/test_mapping_leak.py`, `tests/security/test_logs_no_pii.py`, `services/anonymizer/tests_model/test_leaks.py`.
+- `test_mapping_leak.py`: `repr`, `str` e `format` di `AnalysisResult`, `KnownEntity`, `Span` con `source` senza valori; `AnalysisError` e `NerError` con `str()` vuoto, `__cause__` nullo e `__suppress_context__` vero; controllo AST esteso: `ner/*.py`, `names.py`, `pipeline.py` e le nuove regole non importano `logging` né chiamano `print`.
+- `test_logs_no_pii.py`: i casi `analyze_rejected` diventano `analyze_done` (backend finto, 200) e `analyze_failed` (backend in errore); marker e valori assenti da log, stdout, stderr e corpi d'errore; il corpo del 200 contiene i valori solo in `proposed_mapping` (è il contratto verso il core) e mai nel `pseudonymized_text`.
+- Test runtime (`-m docker`): la sonda POST verso `anonymizer:8000/analyze` ora riceve 200; si cerca `analyze_done` nei log al posto di `analyze_rejected`; il marker non compare nei log di nessun container.
+- `tests_model/test_leaks.py`: pipeline con il modello reale su tutto il corpus dev, logger root a `DEBUG`, cattura di stdout/stderr: nessun valore del gold compare.
+- Verifica:
+  ```powershell
+  uv run --project services/core pytest tests/security/test_mapping_leak.py tests/security/test_logs_no_pii.py -v
+  .\run.ps1 test-security
+  ```
+
+### 13. Compose e immagine: memoria, avvio, runtime senza rete
+
+- File: `compose.yml` (solo il servizio `anonymizer`), `tests/security/test_anonymizer_image.py` (nuovo, marker `docker`), `docs/operations.md` (prerequisiti di memoria e disco).
+- `compose.yml`: `mem_limit` proposto `3g` (D12); `healthcheck.start_period` proposto `120s`; `environment`: `ANON_NUM_THREADS`, `ANON_ANALYZE_TIMEOUT_S`, `ANON_MAX_CHARS` con default da `.env`; reti, porte, `read_only`, `tmpfs` e `user` invariati. Se `.env.example` va esteso con queste variabili, si aggiunge con commento (nessun segreto).
+- `test_anonymizer_image.py` (stack attivo): nel container `HF_HUB_OFFLINE=1` e `TRANSFORMERS_OFFLINE=1`; `fetch_model.py --verify-only --dest /app/model` → 0; nessun file con estensione vietata in `/app/model`; l'utente 10001 non può scrivere in `/app/model`; `/health` → 200 entro `start_period`; `torch.version.cuda is None`.
+- `test_networks.py`, `test_secrets.py`, `test_egress.ps1`: invariati e verdi (l'anonymizer resta solo su `internal`).
+- Verifica:
+  ```powershell
+  .\run.ps1 up
+  docker stats --no-stream llw-anonymizer-1      # RAM a riposo e dopo una richiesta, nel Log
+  .\run.ps1 test-security                         # comprende test_egress.ps1 e i test docker
+  ```
+
+### 14. Gate in `eval-anon` con il modello e job CI
+
+- File: `eval/anonymization/run_eval.py`, `eval/anonymization/thresholds.json`, `baseline.json`, `run.ps1` (`Invoke-EvalAnon`), `.github/workflows/ci.yml` (job `eval-anon`), `services/anonymizer/llw_anonymizer/ner/postprocess.py` (soglie).
+- `run_eval.predict` usa `pipeline.analyze` con il backend reale caricato da `ANON_MODEL_DIR` (default `.cache/llw-models/current`); se la cartella manca o gli hash non tornano → exit 1 con il messaggio di eseguire `fetch_model.py`.
+- `Invoke-EvalAnon`: `fetch_model.py --dest .cache/llw-models/current` (scarica solo se mancano file o gli hash non tornano; rete dell'host, D14), poi i test dell'eval, poi `tests_model`, poi `run_eval.py`. Nessun nuovo parametro.
+- Soglie del modello: si fissano **solo sul corpus dev**; il set tenuto da parte si guarda alla fine, una volta. Le soglie scelte vanno nel Log con la curva recall/precision del dev.
+- `thresholds.json` (valori di D4): `gated_types` di entrambi i set comprendono PERSONA, SOCIETA e INDIRIZZO; floor PERSONA 0.97; floor SOCIETA e INDIRIZZO secondo D4; `precision_floor` 0.85 per tipo; i tipi delle regole restano in gate con i loro floor e tolleranza 0. Se il set tenuto da parte non raggiunge i floor, **non** si abbassano: l'implementer si ferma e porta i numeri all'owner.
+- CI, job `eval-anon`: `actions/cache@v4` (nuova action, da approvare in D14) per `.cache/llw-models` con chiave lo SHA-256 di `model.lock.json`; poi `fetch_model.py`, `pytest services/anonymizer/tests_model`, il resto invariato. Permessi invariati.
+- Verifica:
+  ```powershell
+  .\run.ps1 eval-anon        # exit 0; tabelle dev e holdout; PERSONA >= 0.97 su entrambi
+  uv run --project services/anonymizer python eval/anonymization/run_eval.py --json $env:TEMP\eval006.json
+  ```
+
+### 15. Benchmark NF-05 completo
+
+- File: `benchmarks/anonymizer_full.py`, `docs/operations.md` (sezione benchmark).
+- Misura su `bench-2000`: caricamento del modello, poi 3 esecuzioni di riscaldamento e 20 misurate di `pipeline.analyze`; JSON con `words`, `chars`, `entities`, `load_s`, `median_ms`, `p95_ms`, `model_ms_p95`, `threads`, `python`, `platform`; nessun contenuto.
+- Due misure nel Log: sull'host e nel container (`docker compose exec anonymizer /app/.venv/bin/python …` con il benchmark copiato in `/tmp`, oppure una richiesta HTTP cronometrata dal container `core`), con `mem_limit` e `ANON_NUM_THREADS` del passo 13.
+- Budget proposto (D12): `p95_ms` ≤ 4.000 nel container sulla macchina di sviluppo con 4 thread (resta 1 s per core e anteprima entro i 5 s di NF-05). Non è un gate di CI. Se il budget non è rispettato: prima `ANON_NUM_THREADS`, poi `max_length`/`stride`; se non basta, l'implementer si ferma (ONNX o quantizzazione richiedono una decisione, D2).
+- Verifica:
+  ```powershell
+  uv run --project services/anonymizer python benchmarks/anonymizer_full.py
+  uv run --project services/anonymizer ruff check --config services/anonymizer/pyproject.toml benchmarks
+  uv run --project services/anonymizer mypy --config-file services/anonymizer/pyproject.toml benchmarks
+  ```
+
+### 16. Verifica indipendente prima della review
+
+- File: `docs/plans/006-anonymizer-modello.md` (Log).
+- `eval-anon` completo con i numeri di dev e holdout per tipo e per variante (solo numeri e posizioni).
+- Controllo a campione di 10 risposte di `/analyze` sul corpus dev nel container: l'implementer verifica a vista che nomi, società e indirizzi non restino in chiaro nel `pseudonymized_text` (senza copiare i testi nel Log).
+- Verifica:
+  ```powershell
+  .\run.ps1 test
+  .\run.ps1 test-security
+  .\run.ps1 eval-anon
+  ```
+
+### 17. Documentazione e Stato
+
+- File: `docs/operations.md`, `docs/licenses.md`, `docs/TRD.md` §2.2 (nome esatto del modello, runtime, `/health` come readiness, codici d'errore) secondo l'ADR 010, `CLAUDE.md` (Stato e ADR), `docs/plans/006-anonymizer-modello.md` (Log).
+- `docs/operations.md`: modello, revisione e dimensione; memoria (anonymizer 3 GB, totale aggiornato) e disco (immagine); `fetch_model.py` e cache dell'host; `eval-anon` con il modello e con il set tenuto da parte (regole d'indipendenza); codici d'errore di `/analyze`; limiti noti aggiornati (quasi-identificatori, città non mascherate, forme ridotte ambigue, enti pubblici in chiaro, B2, CF e IBAN spezzati); avvertenza che le metriche sul sintetico sovrastimano quelle reali.
+- `CLAUDE.md`: Stato "Piano 006 (anonymizer, modello NER, fase 4b): completato, in attesa di review"; ADR 010 tra le accettate; "Servizi implementati: … anonymizer con regole, modello NER e `/analyze` operativo".
+- Verifica:
+  ```powershell
+  .\run.ps1 test
+  .\run.ps1 test-security
+  .\run.ps1 eval-anon
+  uv run --project services/core python tests/security/check_secrets.py
+  uv run --project services/core python tests/security/check_image_pins.py
+  git status
+  ```
+
+## Criteri di accettazione
+
+- [ ] ADR 010 accettata dall'owner prima del primo commit di codice; il modello ha licenza Apache/MIT/BSD (o eccezione approvata), revisione a 40 caratteri e SHA-256 per file in `model.lock.json`.
+- [ ] Il set tenuto da parte è nella storia prima di qualunque codice del modello (`git log --oneline --reverse main..feat/006-anonymizer-modello`: passo 2 prima dei passi 7–11); il suo autore è annotato nel Log; `holdout_digest` invariato dal passo 2 in poi, oppure ogni modifica è motivata nel Log.
+- [ ] `uv lock --check` verde; `torch` dall'indice CPU, nessun pacchetto `nvidia-*`/`triton`; `torch.version.cuda is None`; ogni nuovo pacchetto in `docs/licenses.md` con licenza verificata (`test_dependency_pins.py`).
+- [ ] `fetch_model.py` rifiuta hash errati, pickle e codice (`test_fetch_model.py`); il Dockerfile scarica i pesi solo in build dal lock; nel container `fetch_model.py --verify-only` → 0 e la cartella del modello non è scrivibile (`test_anonymizer_image.py`).
+- [ ] L'anonymizer resta solo su `internal`, senza porte; `test_egress.ps1`, `test_networks.py`, `test_secrets.py` verdi senza modifiche; il caricamento del modello funziona con i socket bloccati (`tests_model`).
+- [ ] `/analyze` → 200 solo con modello e regole eseguiti nella stessa richiesta; 503/504/500/413 negli altri casi, corpi senza valori; nessuna variabile d'ambiente lo rende operativo senza modello (`test_fail_closed.py`).
+- [ ] `/health` → 503 durante il caricamento e dopo un errore, 200 solo con modello pronto (`test_health.py`); `import llw_anonymizer.main` non carica `torch`.
+- [ ] `test_mapping_leak.py` e `test_logs_no_pii.py` estesi e verdi, compresi i test runtime con lo stack attivo.
+- [ ] `.\run.ps1 eval-anon` → exit 0 con PERSONA, SOCIETA e INDIRIZZO in gate su dev **e** holdout: recall PERSONA ≥ 0.97 su entrambi; SOCIETA e INDIRIZZO ≥ i floor di D4; precision ≥ 0.85 per tipo; i tipi delle regole senza cali (CF, PIVA, IBAN ≥ 0.99).
+- [ ] Varianti di nome (titolo, ordine invertito, maiuscolo, abbreviazione univoca) → stesso pseudonimo; `known_entities` riusate senza collisioni (`test_names.py`, `test_known_entities.py`, stabilità in `eval-anon`).
+- [ ] Seguiti del piano 005 inclusi in D13 coperti da test; quelli esclusi elencati in `docs/operations.md`.
+- [ ] Benchmark NF-05 eseguito su host e container, valori nel Log, budget D12 rispettato oppure decisione dell'owner registrata.
+- [ ] Nessun test di sicurezza tolto: ogni test della 501 ha un sostituto più stringente elencato nel Log.
+- [ ] `.\run.ps1 test`, `.\run.ps1 test-security`, `check_secrets.py`, `check_image_pins.py` verdi; comandi del job CI `eval-anon` eseguiti in locale; `docs/operations.md`, `docs/licenses.md`, `CLAUDE.md` e TRD §2.2 aggiornati.
+
+## Rischi e invarianti toccate
+
+Invarianti:
+- **INV-1**: `/analyze` passa da 501 a 200. È il punto più delicato del piano: 200 solo dopo modello + regole + controllo anti-fuga; errore esplicito in ogni altro caso; test sostituiti con casi più stringenti (passo 11).
+- **INV-2**: pesi scaricati solo nella build (rete della build Docker, non del container) e sull'host per l'eval; nel container `HF_HUB_OFFLINE`, `TRANSFORMERS_OFFLINE`, nessuna rete con egress; test con socket bloccati.
+- **INV-4**: `proposed_mapping` esce dall'anonymizer solo nella risposta 200 verso il core (contratto del TRD §2.2); mai nei log, nei corpi d'errore o nei `repr`.
+- **INV-5**: nuovi eventi di log solo con conteggi, durate, codici e nomi di classe.
+- **INV-6**: nessuna immagine nuova; lo stage `weights` usa la base già fissata; i pesi sono fissati per revisione e hash.
+- **INV-7**: set tenuto da parte sintetico, domini riservati, nessun nome del vocabolario; `check_secrets.py`.
+- INV-3, INV-8–INV-11: non toccate.
+
+Rischi:
+- **R1. Metriche fittizie (lezione del piano 005).** Il corpus dev nasce dallo stesso lavoro del tuning. Mitigazioni: set tenuto da parte scritto da altri prima dell'integrazione, digest fissato, soglie fissate solo sul dev, gate anche sull'holdout, nuovo set indipendente scritto dal reviewer a ogni giro (D5). Rischio residuo: anche l'holdout è sintetico; le metriche reali vanno misurate presso lo studio, fuori dal repository.
+- **R2. Licenza o identità del modello.** "rizzo-pii" non è verificato. Se la verifica fallisce si cambia candidato con ADR; nessun modello con licenza non commerciale.
+- **R3. Supply chain dei pesi.** Pickle e codice remoto sono vettori di esecuzione di codice. Mitigazioni: solo safetensors, `trust_remote_code=False`, revisione a 40 caratteri, SHA-256 per file in build, all'avvio e in CI.
+- **R4. Dimensione dell'immagine e RAM.** Stima da verificare: torch CPU circa 0,7–0,9 GB installato, transformers e tokenizers circa 0,1 GB, pesi di un modello da 0,3 B circa 1,2 GB in fp32: immagine attorno a 2,5–3 GB; RAM 1,5–2,5 GB. Sulla fascia base (32 GB, WSL2) il totale dei limiti passa da circa 22 a circa 24,5 GB. Misure nei passi 7, 13 e 15.
+- **R5. Latenza NF-05.** Su CPU un modello da 0,3 B su circa 3.000–4.000 token può richiedere più secondi. Mitigazioni: thread configurabili, finestre, benchmark; ONNX o quantizzazione solo con decisione (D2). La concorrenza è 1: due anteprime simultanee si accodano.
+- **R6. Unione che cambia il tipo delle entità delle regole.** Uno span del modello lungo che copre un CF ne cambierebbe il tipo e abbasserebbe la recall per tipo del CF. Mitigazione: D6, proposta A (lo span della regola resta intero).
+- **R7. Falsi positivi del modello** su enti pubblici, città e parole comuni (cognomi come "Ferro", "Bianco"). Mitigazioni: decoy nel dev e nell'holdout, elenco `institution`, scarto delle città sole, floor di precision.
+- **R8. Propagazione troppo larga.** Un cognome che è anche una parola comune ("Fabbri", "Ferro") propagato a tutte le occorrenze maschera parole comuni. Mitigazioni: minimo 4 caratteri, confini di parola, solo valori trovati con `score` sopra soglia; misurato dalla precision. Errore in favore della privacy.
+- **R9. Collegamento sbagliato delle forme ridotte.** "Rossi" collegato alla persona sbagliata ripristinerebbe il nome sbagliato nella fase 5. Mitigazione: collegamento solo se l'abbinamento è unico, altrimenti pseudonimo proprio.
+- **R10. Timeout e thread non interrompibili.** Un'inferenza oltre il timeout continua nel thread. Mitigazione: lo slot resta occupato fino alla fine, quindi le richieste successive ricevono `busy`, non si accumulano; il core (fase 5) avrà `ANON_TIMEOUT_S` maggiore di `ANON_ANALYZE_TIMEOUT_S`.
+- **R11. Test di sicurezza nell'ambiente del core senza `torch`.** Se `main` importasse `torch`, il job `security` fallirebbe. Mitigazione: import tramite `importlib`, test dedicato; mai escludere file da `mypy` per aggirarlo.
+- **R12. Avvio più lento.** Caricamento del modello e verifica degli hash all'avvio allungano il tempo fino a healthy (NF-07: 3 minuti). Misurato al passo 13; D15.
+- **R13. Non determinismo tra macchine.** Piccole differenze numeriche tra host Windows, CI Linux e container possono spostare punteggi vicini alla soglia. Mitigazione: tolleranza di recall proposta in D4 per i soli tipi del modello; set fissi.
+
+## Domande aperte / ADR necessarie
+
+**ADR necessaria: 010 (bozza qui sotto).** Il piano non procede oltre il Passo 1 senza la sua accettazione e senza le decisioni D1–D4. Le altre domande vanno decise prima dell'approvazione dei passi 2–17.
+
+- **D1. Modello (ADR 010).** Proposta: `rizzoaiacademy/rizzo-pii-0.3B` se il Passo 1 conferma che è il "rizzo-pii" del TRD, che la licenza MIT è nel repository alla revisione scelta, che ha `model.safetensors` e non richiede codice remoto, e che lo spike rispetta il budget D12. Altrimenti il miglior candidato B o C con licenza ammessa. GLiNER (D) solo con un'ulteriore decisione per il pacchetto `gliner`. L'owner conferma quale repository intendeva con "rizzo-pii".
+- **D2. Runtime.** Proposta: PyTorch solo CPU come da TRD §2.2. ONNX Runtime (immagine più piccola, spesso più veloce su CPU) o la quantizzazione dinamica int8 solo se il passo 15 non rispetta il budget; in quel caso serve un'integrazione dell'ADR 010 e del TRD.
+- **D3. Licenze transitive.** Se il Passo 1 conferma pacchetti come `certifi` (MPL-2.0), `tqdm` (MPL-2.0 AND MIT), `filelock` (Unlicense), `typing-extensions` (PSF), proposta: approvarli come librerie non modificate, come già fatto per OCRmyPDF; l'elenco esatto lo porta il Passo 1.
+- **D4. Target e regole del gate.** NF-04 fissa solo le persone (≥ 97%) e la precisione (≥ 85%). Proposta:
+  - PERSONA: recall ≥ 0.97 su dev e holdout;
+  - SOCIETA e INDIRIZZO: recall ≥ 0.95 su dev e ≥ 0.90 su holdout (proposta del planner, non scritta nel PRD; da confermare dopo la prima misura, eventualmente aggiornando NF-04);
+  - precision ≥ 0.85 per tipo su entrambi i set;
+  - tolleranza di recall 0 per i tipi delle regole, 0.01 per i tipi del modello (R13);
+  - se l'holdout resta sotto i floor, nessun abbassamento: decisione dell'owner con i numeri.
+- **D5. Chi scrive il set tenuto da parte.** Proposta: un'invocazione separata dell'agente reviewer al passo 2, con la sola `LABELING.md`; l'implementer non apre i testi; in più il reviewer scrive un set nuovo a ogni giro di review, che dopo il giro entra nel corpus dev come regressione (come `review_cases.py` nel piano 005). Alternativa: l'owner scrive almeno una parte dell'holdout.
+- **D6. Sovrapposizione modello/regole.** Proposta A: lo span della regola resta intero col suo tipo e lo span del modello si riduce alle parti esterne (proprietà: ogni carattere alfanumerico resta coperto); regola/regola invariata (unione); modello/modello unione. Alternativa B: unione pura per tutti (più semplice, ma può far scendere la recall per tipo di CF, P.IVA e IBAN e bloccare il gate).
+- **D7. Cosa mascherare.** Proposta: tutte le persone fisiche (anche avvocati e giudici); tutti gli enti privati (anche banche, assicurazioni, studi); **non** enti pubblici, uffici giudiziari e città da sole; titoli fuori dallo span. Le città restano un quasi-identificatore coperto solo dall'anteprima (limite noto).
+- **D8. Varianti e propagazione.** Proposta: chiavi normalizzate del passo 10; forme ridotte collegate solo se l'abbinamento è unico; nel mapping il valore della prima forma completa; propagazione dei valori trovati (almeno 4 caratteri) a tutte le occorrenze.
+- **D9. `known_entities` già in questo piano.** Proposta: sì (validazione, riuso dei pseudonimi, numerazione senza collisioni, ricerca letterale nel testo), così la fase 5 trova F-14 già pronto lato anonymizer. `proposed_mapping` contiene tutti i pseudonimi usati nel testo, compresi quelli riusati.
+- **D10. Readiness.** Proposta: `/health` diventa readiness (503 finché il modello non è pronto), senza nuove route; `depends_on: service_healthy` del core attende il modello. Alternativa: nuova route `/ready` e `/health` di sola liveness (cambia l'insieme delle route verificato dai test).
+- **D11. Contratto d'errore e limiti.** Proposta: 413 `text_too_large` (60.000 caratteri: circa 2.000 parole di domanda più 6 brani da 800 token), 503 `model_unavailable` e `busy`, 504 `timeout` (20 s), 500 `analysis_failed`; campo `stub` rimosso; concorrenza 1.
+- **D12. Budget e risorse.** Proposta: `p95` ≤ 4 s per `bench-2000` nel container con 4 thread sulla macchina di sviluppo; `mem_limit` 3 GB; `start_period` 120 s; immagine accettata fino a circa 3,5 GB. L'hardware di riferimento resta `[DA CONFERMARE]` (PRD §7): la misura sulla fascia base andrebbe fatta prima del pilota.
+- **D13. Seguiti del piano 005.** Proposta: inclusi "ruolo generale", targhe con trattini, "Mte." e abbreviazioni di tre lettere, date notarili con numero a parole tra parentesi, "utenza" su luce, gas e acqua; tracciati e non inclusi B2, CF e IBAN spezzati, offset in code point (fase 5).
+- **D14. Pesi sull'host e in CI.** Proposta: `eval-anon` scarica i pesi in `.cache/llw-models/` (ignorata da git) con `fetch_model.py` e gli stessi hash della build, usando la rete dell'host (non dei container); in CI si aggiunge `actions/cache@v4` (nuova action, da approvare) con chiave l'hash del lock. Alternativa: eseguire `eval-anon` dentro l'immagine con `eval/` montato in sola lettura (nessun download sull'host, ma serve Docker anche per l'eval e cambia il job CI).
+- **D15. Verifica degli hash all'avvio.** Proposta: sì, se costa meno di 10 s (misura al passo 7); altrimenti solo in build e in `test_anonymizer_image.py`, visto che l'immagine è in sola lettura.
+- **D16. Test con i pesi reali.** Proposta: cartella `services/anonymizer/tests_model/`, eseguita da `eval-anon` e dal job CI `eval-anon`, mai saltata (fallisce se i pesi mancano); `.\run.ps1 test` resta veloce e senza pesi.
+- **D17. Regole di supporto per PERSONA, SOCIETA e INDIRIZZO.** Il TRD §2.2 elenca per le regole solo i tipi strutturati. Proposta: aggiungere regole con contesto forte (titoli, forme giuridiche, toponimo + civico) come rete di sicurezza del modello e per l'intero indirizzo con CAP e città, che i modelli spesso spezzano. È un chiarimento del punto 1 del TRD §2.2 da riportare nell'ADR 010, non una nuova architettura.
+
+### Bozza ADR 010 (da `docs/adr/_template.md`)
+
+```markdown
+# 010 — Modello NER dell'anonymizer: identità, revisione, runtime e distribuzione dei pesi
+
+Stato: Proposta
+Data: AAAA-MM-GG
+
+## Contesto
+
+Il TRD §2.2 prevede un "modello PII `rizzo-pii`" con revisione fissata e pesi nell'immagine verificati con hash, su PyTorch solo CPU. `docs/licenses.md` indica `rizzoaiacademy/rizzo-pii-0.3B` (MIT nella model card) ma l'identità non è verificata. Servono persone, società e indirizzi in italiano (PRD F-10) con recall persone ≥ 97% (NF-04) e anteprima < 5 s per 2.000 parole su CPU (NF-05). L'anonymizer non ha egress a runtime (INV-2).
+
+Fatti verificati al Passo 1 del piano 006: <tabella dei candidati: repository, licenza (card e LICENSE), revisione, file e SHA-256, etichette, parametri, MB, tempi su CPU, RAM, recall/precision sul corpus dev>.
+
+## Decisione
+
+1. Modello: `<repo>` alla revisione `<sha a 40 caratteri>`, licenza `<licenza>`; mappa delle etichette `<…>`.
+2. Runtime: PyTorch `<versione>` solo CPU dall'indice `download.pytorch.org/whl/cpu`, transformers `<versione>`; `trust_remote_code=False`, solo safetensors.
+3. Distribuzione: `services/anonymizer/model.lock.json` con revisione e SHA-256 per file; download solo nello stage di build (`fetch_model.py`), sull'host per `eval-anon` e in CI; a runtime `HF_HUB_OFFLINE=1` e `TRANSFORMERS_OFFLINE=1`.
+4. Pipeline: regole (comprese quelle di supporto per titoli, forme giuridiche e indirizzi) + modello, unione con priorità degli span delle regole, propagazione, normalizzazione delle varianti; `/analyze` 200 solo con entrambe le parti riuscite.
+5. Readiness: `/health` risponde 200 solo con il modello caricato.
+
+## Alternative considerate
+
+- Altri modelli NER italiani (`<candidati B/C>`): <motivo>.
+- GLiNER: dipendenza in più (`gliner`), <motivo>.
+- ONNX Runtime o quantizzazione int8: immagine più piccola e inferenza più veloce, ma si discosta dal TRD; da riconsiderare se NF-05 non è rispettato.
+- Pesi scaricati a runtime o con `models-pull`: scartato, l'anonymizer non deve avere egress (INV-2) e i pesi devono essere verificati in build.
+- Modelli con licenza non commerciale o share-alike: esclusi (NF-10).
+
+## Conseguenze
+
+- Immagine dell'anonymizer di circa <X> GB; `mem_limit` <Y>; avvio fino a healthy <Z> s.
+- Nuove dipendenze e licenze in `docs/licenses.md`; eventuali eccezioni approvate: <…>.
+- Aggiornare il modello significa cambiare `model.lock.json`, rifare la build e rieseguire `eval-anon` (dev e holdout) senza cali di recall.
+- TRD §2.2 aggiornato con il nome esatto del modello, `/health` come readiness e i codici d'errore di `/analyze`.
+
+## Invarianti/requisiti toccati
+
+INV-1 (200 solo con pipeline completa), INV-2 (nessun download a runtime), INV-4, INV-5, INV-6 (pesi fissati per revisione e hash); F-10, F-14, F-17, NF-04, NF-05, NF-07, NF-10; TRD §2.2.
+```
+
+## Log di implementazione
+
+(compilato dall'implementer)
+
+## Esito review
+
+(compilato dal reviewer)
+
+## Voci aperte / seguiti
+
+(compilato alla chiusura)
