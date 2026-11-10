@@ -59,9 +59,9 @@ jobs:
       - run: uv sync --locked --project services/anonymizer
       - name: Lint and types
         run: |
-          uv run --project services/anonymizer ruff check --config services/anonymizer/pyproject.toml eval/anonymization
-          uv run --project services/anonymizer ruff format --check --config services/anonymizer/pyproject.toml eval/anonymization
-          uv run --project services/anonymizer mypy --config-file services/anonymizer/pyproject.toml eval/anonymization
+          uv run --project services/anonymizer ruff check --config services/anonymizer/pyproject.toml eval/anonymization benchmarks
+          uv run --project services/anonymizer ruff format --check --config services/anonymizer/pyproject.toml eval/anonymization benchmarks
+          uv run --project services/anonymizer mypy --config-file services/anonymizer/pyproject.toml eval/anonymization benchmarks
       - name: Corpus matches the generator
         run: uv run --project services/anonymizer python eval/anonymization/generate.py --check
       - name: Eval tests
