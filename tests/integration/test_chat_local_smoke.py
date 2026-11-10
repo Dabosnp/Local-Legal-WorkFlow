@@ -10,8 +10,8 @@ import uuid
 from datetime import UTC, datetime, timedelta
 
 import pytest
-from _compose import containers, docker
-from _webui_probe import new_user_id, run_in_webui
+from _compose import containers, docker  # type: ignore[import-not-found]
+from _webui_probe import new_user_id, run_in_webui  # type: ignore[import-not-found]
 
 SERVICES = ("webui", "core", "anonymizer", "ollama", "litellm")
 MODELS = ["studio-locale", "archivio-locale", "studio-cloud-anonimizzato"]
