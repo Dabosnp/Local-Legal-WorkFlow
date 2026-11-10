@@ -53,7 +53,7 @@ def test_content_parts_are_concatenated(
     body = {"model": "studio-locale", "messages": [{"role": "user", "content": parts}]}
     r = make_client(fake_ollama).post("/v1/chat/completions", json=body, headers=auth_headers)
     assert r.status_code == 200
-    assert json.loads(fake_ollama.requests[0].content)["messages"][0]["content"] == "uno due"
+    assert json.loads(fake_ollama.requests[0].content)["messages"][1]["content"] == "uno due"
 
 
 @pytest.mark.parametrize("model", ["archivio-locale", "studio-cloud-anonimizzato"])
@@ -150,3 +150,38 @@ def test_local_mode_never_calls_litellm_or_anonymizer(
     for stream in (False, True):
         client.post("/v1/chat/completions", json=_body(stream=stream), headers=auth_headers)
     assert {x.url.host for x in fake_ollama.requests} == {"ollama"}
+
+
+def test_system_prompt_is_first_and_client_system_messages_follow(
+    fake_ollama: FakeOllama, make_client: Make, auth_headers: dict[str, str]
+) -> None:
+    from llw_core.chat.prompt import SYSTEM_PROMPT
+
+    body = {
+        "model": "studio-locale",
+        "messages": [
+            {"role": "system", "content": "del client"},
+            {"role": "user", "content": "ciao"},
+        ],
+    }
+    r = make_client(fake_ollama).post("/v1/chat/completions", json=body, headers=auth_headers)
+    assert r.status_code == 200
+    sent = json.loads(fake_ollama.requests[0].content)["messages"]
+    assert sent[0] == {"role": "system", "content": SYSTEM_PROMPT}
+    assert sent[1:] == [
+        {"role": "system", "content": "del client"},
+        {"role": "user", "content": "ciao"},
+    ]
+    for word in ("OpenAI", "GPT", "Claude"):
+        if word.lower() in SYSTEM_PROMPT.lower():
+            pytest.fail("il prompt di sistema cita un modello")
+
+
+def test_placeholders_do_not_carry_the_system_prompt(
+    fake_ollama: FakeOllama, make_client: Make, auth_headers: dict[str, str]
+) -> None:
+    r = make_client(fake_ollama).post(
+        "/v1/chat/completions", json=_body("archivio-locale"), headers=auth_headers
+    )
+    assert r.status_code == 200
+    assert fake_ollama.requests == []

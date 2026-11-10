@@ -13,6 +13,7 @@ from fastapi.responses import JSONResponse, Response, StreamingResponse
 
 from llw_core.auth import UserContext
 from llw_core.chat import sse
+from llw_core.chat.prompt import SYSTEM_PROMPT
 from llw_core.chat.schemas import ChatCompletionRequest
 from llw_core.errors import CATALOG, CoreError
 from llw_core.llm.ollama import OllamaChunk, OllamaClient, build_options
@@ -63,8 +64,10 @@ async def complete(
     req: ChatCompletionRequest, user: UserContext, ollama: OllamaClient, settings: Settings
 ) -> Response:
     start = time.perf_counter()
-    messages = [{"role": m.role, "content": m.text()} for m in req.messages]
-    prompt_chars = sum(len(m["content"]) for m in messages)
+    client_messages = [{"role": m.role, "content": m.text()} for m in req.messages]
+    prompt_chars = sum(len(m["content"]) for m in client_messages)
+    # The fixed system prompt always comes first; the client's system messages follow it.
+    messages = [{"role": "system", "content": SYSTEM_PROMPT}, *client_messages]
     options = build_options(
         temperature=req.temperature,
         top_p=req.top_p,

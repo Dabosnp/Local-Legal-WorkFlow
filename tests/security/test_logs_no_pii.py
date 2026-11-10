@@ -25,6 +25,7 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from llw_anonymizer.logging_json import JsonFormatter as AnonFormatter
 from llw_anonymizer.main import create_app as create_anonymizer
+from llw_core.chat.prompt import SYSTEM_PROMPT
 from llw_core.logging_json import JsonFormatter as CoreFormatter
 from llw_core.main import create_app as create_core
 from llw_core.settings import Settings
@@ -205,6 +206,9 @@ def test_v1_logs_contain_no_marker(
     captured = capsys.readouterr()
     if marker in stream.getvalue() or marker in captured.out or marker in captured.err:
         pytest.fail("marker presente nei log o in stdout/stderr")
+    everything = stream.getvalue() + captured.out + captured.err
+    if SYSTEM_PROMPT in everything or SYSTEM_PROMPT[:40] in everything:
+        pytest.fail("prompt di sistema presente nei log o in stdout/stderr")
     for response in responses:
         if response.status_code >= 400 and marker in response.text:
             pytest.fail("marker presente nel corpo di una risposta di errore")
