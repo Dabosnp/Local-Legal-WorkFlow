@@ -1,0 +1,50 @@
+"""IBAN rule: optional single spaces between groups of four; linear scan, no backtracking."""
+
+import re
+
+from llw_anonymizer.entities import EntityType, Span
+from llw_anonymizer.rules.checksums import IBAN_LENGTHS, iban_is_valid
+
+_START = re.compile(r"(?<![A-Za-z0-9])[A-Za-z]{2}[0-9]{2}")
+_STRICT_IT = re.compile(r"IT[0-9]{2}[A-Z][0-9]{10}[0-9A-Z]{12}")
+
+SCORE_VALID = 1.0
+SCORE_BAD_CHECKSUM = 0.6  # D1 = A, only for the strict Italian structure
+
+
+def _scan(text: str, start: int, expected: int) -> int | None:
+    """End index of an IBAN of ``expected`` characters starting at ``start``, else ``None``."""
+    collected = 0
+    i = start
+    n = len(text)
+    while i < n and collected < expected:
+        ch = text[i]
+        if ch.isascii() and ch.isalnum():
+            collected += 1
+            i += 1
+        elif ch == " " and collected % 4 == 0 and collected > 0:
+            i += 1
+        else:
+            return None
+    if collected != expected:
+        return None
+    if i < n and text[i].isascii() and text[i].isalnum():
+        return None
+    return i
+
+
+def find(text: str) -> list[Span]:
+    spans: list[Span] = []
+    for match in _START.finditer(text):
+        expected = IBAN_LENGTHS.get(match.group()[:2].upper())
+        if expected is None:
+            continue
+        end = _scan(text, match.start(), expected)
+        if end is None:
+            continue
+        candidate = text[match.start() : end]
+        if iban_is_valid(candidate):
+            spans.append(Span(EntityType.IBAN, match.start(), end, SCORE_VALID))
+        elif _STRICT_IT.fullmatch(candidate.replace(" ", "").upper()):
+            spans.append(Span(EntityType.IBAN, match.start(), end, SCORE_BAD_CHECKSUM))
+    return spans

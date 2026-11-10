@@ -1,6 +1,7 @@
 """Deterministic detection rules (TRD 2.2, step 1 of the pipeline)."""
 
 from llw_anonymizer.entities import Span
+from llw_anonymizer.rules import cf, iban, overlap, piva
 
 
 class RulesError(Exception):
@@ -9,4 +10,10 @@ class RulesError(Exception):
 
 def detect(text: str) -> list[Span]:
     """Return the non-overlapping spans found by the rules, sorted by position."""
-    return []
+    try:
+        spans: list[Span] = []
+        for module in (cf, piva, iban):
+            spans.extend(module.find(text))
+        return overlap.resolve(spans)
+    except Exception:
+        raise RulesError() from None
