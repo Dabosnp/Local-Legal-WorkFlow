@@ -519,6 +519,13 @@ INV-1 (200 solo con pipeline completa), INV-2 (nessun download a runtime), INV-4
 
 (compilato dall'implementer)
 
+### Esito del Passo 1 (2026-11-10)
+
+- Decisioni dell'owner registrate e piano APPROVATO (commit 53a8698). Il candidato A e' stato verificato sull'API pubblica di Hugging Face: revisione `d4f989333bcda1fcb188785a12937b0f52b52580`, MIT solo da metadati e README (nessun LICENSE), 5 file utili con SHA-256 (vedi ADR 010), `max_position_embeddings` 8192, 45 etichette BIO, nessun `auto_map`.
+- Spike su CPU (venv fuori dal repository, pesi in `.cache/llw-models/`, ignorata da git; `.gitignore` aggiornato nel passo 1, in anticipo sul passo 7): PERSONA recall 0,931 (precision 0,998), SOCIETA 1,000, INDIRIZZO 1,000 sul solo corpus dev, senza tuning; mancati PERSONA concentrati nei documenti email; `bench-2000` mediana 5,0 s a 4 thread (4,0 s a 8, 3,4 s a 16), RAM di picco circa 2,0 GB, caricamento 2,7 s (30,6 s a freddo).
+- Deviazioni dall'atteso: (1) `certifi` non e' tra le dipendenze; (2) `filelock` e' MIT; (3) `regex` (Apache-2.0 AND CNRI-Python) e' nuova e va approvata; (4) il budget D12 (p95 <= 4 s a 4 thread) non e' rispettato sull'host: riesaminare al passo 15.
+- Nessun codice di servizio toccato.
+
 ## Esito review
 
 (compilato dal reviewer)
