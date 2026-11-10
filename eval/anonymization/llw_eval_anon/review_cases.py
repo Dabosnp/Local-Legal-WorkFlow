@@ -113,6 +113,24 @@ def _lines() -> list[str]:
         "residente in via Roma 123, scala B, interno 12, CAP 00100",
         f"il veicolo e passato {d('prose', 'da 100 km')}/h a 130 km/h",
         f"vedi pagine {d('prose', 'da 120 al')} 135",
+        # Round 2 (phones): a number label next to a phone keyword must not hide the number.
+        f"Tel. n. {c('TELEFONO', 'plain', '06 1234567')}",
+        f"cellulare n. {c('TELEFONO', 'plain', '333 1234567')}",
+        f"cell. n. {c('TELEFONO', 'plain', '338 1234567')}",
+        f"telefono n. {c('TELEFONO', 'plain', '3331234567')}",
+        f"utenza telefonica n. {c('TELEFONO', 'plain', '06 44556677')} intestata alla vittima",
+        f"utenza cellulare n. {c('TELEFONO', 'plain', '347 1122334')}",
+        f"utenza n. {c('TELEFONO', 'plain', '3381234567')}",
+        f"tel. {c('TELEFONO', 'intl_prefix', '00 39 06 1234567')}",
+        f"Tel/Fax: {c('TELEFONO', 'plain', '051 223344')} - Cell.: "
+        f"{c('TELEFONO', 'plain', '340-1234567')}",
+        f"Telefono: {c('TELEFONO', 'intl_prefix', '(+39) 02-1234-5678')}",
+        f"mob. {c('TELEFONO', 'foreign', '+44 7700 900123')} (UK)",
+        f"tel. {c('TELEFONO', 'foreign', '0041 79 123 45 67')}",
+        f"TELEFONO {c('TELEFONO', 'plain', '3201234567')} NATO IL "
+        f"{c('DATA_NASCITA', 'numeric', '14/03/1991')}",
+        f"prot. n. {d('protocol_number', '0612345678')}, "
+        f"fattura n. {d('invoice_number', '3331234567')}",
     ]
 
 

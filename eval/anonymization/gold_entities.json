@@ -3476,7 +3476,7 @@
    "doc_id": "edge-cases-review1",
    "kind": "review1",
    "file": "corpus/edge-cases-review1.txt",
-   "sha256": "ee046532e30dd9764400bebbb90bb2c9d78434897b5deeb766d324817055ff63",
+   "sha256": "8c34633fdbd7a61e71e7f6940ca1f67775f8e4fa8bf96b240b5565c9cc01fae0",
    "entities": [
     {"type": "CF", "start": 28, "end": 44, "value": "BNCNDR90D03F205J", "variant": "plain"},
     {"type": "CF", "start": 97, "end": 113, "value": "bncndr90d03f205j", "variant": "lowercase"},
@@ -3526,7 +3526,22 @@
     {"type": "DATA_NASCITA", "start": 1687, "end": 1697, "value": "01/02/1970", "variant": "numeric"},
     {"type": "DATA_NASCITA", "start": 1706, "end": 1714, "value": "3.4.1990", "variant": "numeric"},
     {"type": "DATA_NASCITA", "start": 1731, "end": 1741, "value": "15-06-1972", "variant": "numeric"},
-    {"type": "DATA_NASCITA", "start": 1750, "end": 1760, "value": "12/05/1980", "variant": "numeric"}
+    {"type": "DATA_NASCITA", "start": 1750, "end": 1760, "value": "12/05/1980", "variant": "numeric"},
+    {"type": "TELEFONO", "start": 2737, "end": 2747, "value": "06 1234567", "variant": "plain"},
+    {"type": "TELEFONO", "start": 2761, "end": 2772, "value": "333 1234567", "variant": "plain"},
+    {"type": "TELEFONO", "start": 2782, "end": 2793, "value": "338 1234567", "variant": "plain"},
+    {"type": "TELEFONO", "start": 2806, "end": 2816, "value": "3331234567", "variant": "plain"},
+    {"type": "TELEFONO", "start": 2838, "end": 2849, "value": "06 44556677", "variant": "plain"},
+    {"type": "TELEFONO", "start": 2893, "end": 2904, "value": "347 1122334", "variant": "plain"},
+    {"type": "TELEFONO", "start": 2915, "end": 2925, "value": "3381234567", "variant": "plain"},
+    {"type": "TELEFONO", "start": 2931, "end": 2947, "value": "00 39 06 1234567", "variant": "intl_prefix"},
+    {"type": "TELEFONO", "start": 2957, "end": 2967, "value": "051 223344", "variant": "plain"},
+    {"type": "TELEFONO", "start": 2977, "end": 2988, "value": "340-1234567", "variant": "plain"},
+    {"type": "TELEFONO", "start": 2999, "end": 3017, "value": "(+39) 02-1234-5678", "variant": "intl_prefix"},
+    {"type": "TELEFONO", "start": 3023, "end": 3038, "value": "+44 7700 900123", "variant": "foreign"},
+    {"type": "TELEFONO", "start": 3049, "end": 3066, "value": "0041 79 123 45 67", "variant": "foreign"},
+    {"type": "TELEFONO", "start": 3076, "end": 3086, "value": "3201234567", "variant": "plain"},
+    {"type": "DATA_NASCITA", "start": 3095, "end": 3105, "value": "14/03/1991", "variant": "numeric"}
    ],
    "decoys": [
     {"kind": "date_non_birth", "start": 1781, "end": 1791},
@@ -3550,7 +3565,9 @@
     {"kind": "sentence_number", "start": 2383, "end": 2391},
     {"kind": "invoice_number", "start": 2551, "end": 2561},
     {"kind": "prose", "start": 2680, "end": 2689},
-    {"kind": "prose", "start": 2715, "end": 2724}
+    {"kind": "prose", "start": 2715, "end": 2724},
+    {"kind": "protocol_number", "start": 3115, "end": 3125},
+    {"kind": "invoice_number", "start": 3138, "end": 3148}
    ]
   },
   {

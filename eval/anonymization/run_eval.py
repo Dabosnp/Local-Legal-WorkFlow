@@ -50,7 +50,7 @@ def _gold_key(type_: str, value: str) -> str:
         digits = re.sub(r"[^0-9]", "", value)
         if digits.startswith("0039"):
             return digits[4:]
-        return digits[2:] if value.lstrip().startswith("+39") else digits
+        return digits[2:] if value.lstrip().startswith(("+39", "(+39)")) else digits
     if type_ == "RG":
         number, year = value.split("/")
         full_year = int(year) + (2000 if int(year) < 70 else 1900) if len(year) == 2 else int(year)

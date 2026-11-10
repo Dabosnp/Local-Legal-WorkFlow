@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "plan": "005",
- "corpus_digest": "e2f04b6f472d2c70220618297a3192fffb1be142c85a0fddc3147ed4109e8b14",
+ "corpus_digest": "5fe76563631677778803843f19f2957b545c0f787d56c6331ca1b6b123034ac3",
  "types": {
   "CF": {
    "support": 214,
@@ -9,7 +9,7 @@
    "precision": 1.0
   },
   "DATA_NASCITA": {
-   "support": 108,
+   "support": 109,
    "recall": 1.0,
    "precision": 1.0
   },
@@ -39,7 +39,7 @@
    "precision": 1.0
   },
   "TELEFONO": {
-   "support": 180,
+   "support": 194,
    "recall": 1.0,
    "precision": 1.0
   }
