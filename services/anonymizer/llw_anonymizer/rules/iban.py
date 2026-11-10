@@ -1,4 +1,4 @@
-"""IBAN rule: optional single spaces between groups of four; linear scan, no backtracking."""
+"""IBAN rule: optional space or line break between groups of four; linear scan, no backtracking."""
 
 import re
 
@@ -22,8 +22,10 @@ def _scan(text: str, start: int, expected: int) -> int | None:
         if ch.isascii() and ch.isalnum():
             collected += 1
             i += 1
-        elif ch == " " and collected % 4 == 0 and collected > 0:
+        elif ch in (" ", "\n") and collected % 4 == 0 and collected > 0:
             i += 1
+        elif ch == "\r" and text[i + 1 : i + 2] == "\n" and collected % 4 == 0 and collected > 0:
+            i += 2
         else:
             return None
     if collected != expected:
@@ -42,9 +44,9 @@ def find(text: str) -> list[Span]:
         end = _scan(text, match.start(), expected)
         if end is None:
             continue
-        candidate = text[match.start() : end]
+        candidate = "".join(text[match.start() : end].split())
         if iban_is_valid(candidate):
             spans.append(Span(EntityType.IBAN, match.start(), end, SCORE_VALID))
-        elif _STRICT_IT.fullmatch(candidate.replace(" ", "").upper()):
+        elif _STRICT_IT.fullmatch(candidate.upper()):
             spans.append(Span(EntityType.IBAN, match.start(), end, SCORE_BAD_CHECKSUM))
     return spans

@@ -101,3 +101,11 @@ def test_spans_are_sorted_and_free_of_value() -> None:
     spans = detect(f"{IBAN} e {CF}")
     assert spans == sorted(spans, key=lambda s: s.start)
     assert all(isinstance(s, Span) for s in spans)
+
+
+def test_iban_split_by_a_line_break() -> None:
+    split = "IT60 X054 2811\n1010 0000 0123 456"
+    assert _found(f"IBAN {split} fine") == [("IBAN", split, 1.0)]
+    crlf = split.replace("\n", "\r\n")
+    assert _found(f"IBAN {crlf} fine") == [("IBAN", crlf, 1.0)]
+    assert _found("IT60 X054 281\n11010") == []
