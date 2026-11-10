@@ -13,20 +13,23 @@ Set di tool open source containerizzati da utilizzare in locale per avere un wor
 
 ```powershell
 cp .env.example .env     # poi compilare .env
-.\run.ps1 test
+.\run.ps1 up            # avvia i 5 servizi
+.\run.ps1 models-pull   # scarica i modelli locali
 ```
+
+Aprire `http://127.0.0.1:3000`, creare il primo account (admin) e scegliere il modello `studio-locale`. `archivio-locale` e `studio-cloud-anonimizzato` sono per ora segnaposto: rispondono che la modalita non e ancora disponibile. Per i test: `.\run.ps1 test`.
 
 ## Comandi di `run.ps1`
 
 | Comando | Stato |
 |---|---|
-| `up`, `down`, `logs` | Implementati; richiedono `compose.yml`, non ancora presente |
+| `up`, `down`, `logs` | Implementati |
 | `test` | Implementato |
 | `test-security` | Implementato |
 | `eval-anon` | stub |
 | `eval-rag` | stub |
 | `reindex` | stub |
-| `models-pull` | stub |
+| `models-pull` | Implementato |
 | `backup` | stub |
 
 ## Documentazione
