@@ -21,7 +21,7 @@ ADR di riferimento: 002 (nessuna chiamata a litellm), 004 (reti invariate); **AD
 ## Decisioni dell'owner (2026-11-10)
 
 - **D1**: modello `rizzoaiacademy/rizzo-pii-0.3B`, con **rischio di licenza accettato** dall'owner: licenza MIT dichiarata nei metadati e nel footer del README, ma nessun file `LICENSE` nel repository e dati di addestramento che includono Ai4Privacy senza indicare la versione (le versioni 300k e 400k sono solo per uso non commerciale). Dettagli e consiglio di chiedere conferma scritta all'autore nell'ADR 010.
-- **D3**: licenze transitive approvate (`tqdm` MPL-2.0 AND MIT, `typing-extensions` PSF-2.0, e le altre voci elencate al Passo 1), purche' usate senza modifiche. Gli esiti del Passo 1 differiscono dall'atteso (vedi Log): `certifi` non e' tra le dipendenze, `filelock` e' MIT; `regex` (Apache-2.0 AND CNRI-Python) e' nuova e **da approvare**.
+- **D3**: licenze transitive approvate (`tqdm` MPL-2.0 AND MIT, `typing-extensions` PSF-2.0, e le altre voci elencate al Passo 1), purche' usate senza modifiche. Gli esiti del Passo 1 differiscono dall'atteso (vedi Log): `certifi` non e' tra le dipendenze, `filelock` e' MIT; `regex` (Apache-2.0 AND CNRI-Python) e' nuova ed e' stata **approvata dall'owner il 2026-11-10** (uso non modificato).
 - **D7**: come da proposta (persone, compresi avvocati e giudici, ed enti privati mascherati; enti pubblici, uffici giudiziari e citta' da sole in chiaro; titoli fuori dallo span).
 - **D2, D4, D5, D6, D8-D17**: approvate come da proposta.
 
@@ -525,6 +525,13 @@ INV-1 (200 solo con pipeline completa), INV-2 (nessun download a runtime), INV-4
 - Spike su CPU (venv fuori dal repository, pesi in `.cache/llw-models/`, ignorata da git; `.gitignore` aggiornato nel passo 1, in anticipo sul passo 7): PERSONA recall 0,931 (precision 0,998), SOCIETA 1,000, INDIRIZZO 1,000 sul solo corpus dev, senza tuning; mancati PERSONA concentrati nei documenti email; `bench-2000` mediana 5,0 s a 4 thread (4,0 s a 8, 3,4 s a 16), RAM di picco circa 2,0 GB, caricamento 2,7 s (30,6 s a freddo).
 - Deviazioni dall'atteso: (1) `certifi` non e' tra le dipendenze; (2) `filelock` e' MIT; (3) `regex` (Apache-2.0 AND CNRI-Python) e' nuova e va approvata; (4) il budget D12 (p95 <= 4 s a 4 thread) non e' rispettato sull'host: riesaminare al passo 15.
 - Nessun codice di servizio toccato.
+- `regex` approvata dall'owner il 2026-11-10 (D3 esteso); `docs/licenses.md` aggiornato.
+
+### Passo 2 (commit 118dc45)
+
+- Autore: agente indipendente, separato dall'implementer. 47 documenti; PERSONA 234, SOCIETA 86, INDIRIZZO 87; tipi delle regole tra 21 e 36 ciascuno; 213 decoy (31 institution, 40 place). Digest `3d2a21dd65bd78fe19ba96cfd4fa09c5e8c558d4a091c4906f4b099deeb84f9a`. Varianti nuove: SOCIETA `uppercase`; INDIRIZZO `uppercase`, `abbreviated`, `rural`, `foreign`; PERSONA senza `initials` (non misurabile sul set tenuto da parte).
+- L'implementer non ha aperto i testi ne' i valori del set; usa solo le metriche aggregate di eval-anon.
+
 
 ## Esito review
 
