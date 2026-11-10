@@ -476,7 +476,7 @@ Aggiunto dopo il test manuale: a "Che modello sei?" qwen3:1.7b ha risposto "GPT-
 - [x] `/v1/chat/completions` `studio-locale`: test verdi in streaming (chunk `chat.completion.chunk`, `[DONE]`) e senza; errori di connessione, 404 del modello e timeout mappati sugli errori italiani; i segnaposto e il modello sconosciuto non fanno alcuna chiamata di rete; in modalità locale nessuna richiesta a `litellm` né ad `anonymizer`.
 - [x] `test_logs_no_pii.py`, parti unit e runtime: marker (prompt, risposta finta, nome, email, chiave errata, corpo upstream) assente da log e stdout, e dai corpi delle risposte d'errore; controllo positivo su `user_id` presente.
 - [x] Smoke `tests/integration/test_chat_local_smoke.py` verde con lo stack attivo e il modello scaricato: streaming non vuoto, `[DONE]` ricevuto, prompt assente da `docker compose logs`.
-- [~] (parzialmente soddisfatto: vedi Log, test manuale owner 2026-11-10; R1 e R7 non verificati) Test manuale nel browser eseguito e registrato nel Log: risposta di `studio-locale`, messaggio segnaposto, errore con ollama fermo, `user_id` nei log.
+- [~] (parzialmente soddisfatto: vedi Log, test manuale owner 2026-11-10; R7 verificato dall'owner il 2026-11-10, R1 non verificato) Test manuale nel browser eseguito e registrato nel Log: risposta di `studio-locale`, messaggio segnaposto, errore con ollama fermo, `user_id` nei log.
 - [x] `docker compose config --quiet` ok; i test di 003 (`test_secrets.py`, `test_networks.py`, `test_webui_config.py`, `test_egress.ps1`) restano verdi senza modifiche.
 - [x] `check_secrets.py` e `check_image_pins.py` restituiscono 0.
 - [x] `docs/operations.md`, `README.md` e lo Stato di `CLAUDE.md` aggiornati.
@@ -590,7 +590,7 @@ L'owner ha creato il primo account (admin) su un volume webui azzerato e ha usat
 
 ### Voci aperte / seguiti
 
-- R1 e R7 da verificare nel browser (errore a meta stream, pulsante di stop).
+- R1 da verificare nel browser (errore a meta stream). R7 verificato dall'owner il 2026-11-10: il pulsante di stop interrompe la generazione.
 - Lo stream verso Ollama non viene chiuso se il client si disconnette prima dell'inizio dello stream.
 - Frase del prompt di sistema ("nessun dato inviato a servizi esterni") da rivedere in modalita cloud.
 - `bge-m3` installato con il tag `latest`: da fissare a una versione nel piano RAG (fase 6).
