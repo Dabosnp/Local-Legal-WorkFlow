@@ -112,3 +112,20 @@ def test_local_stream_closed_by_client() -> None:
     assert closed == [True]
     chat = _events(stream, "chat_completion")
     assert [c["outcome"] for c in chat] == ["client_disconnected"]
+
+
+def test_ollama_call_completed_stream_logs_ok_even_if_closed_after_done() -> None:
+    client = OllamaClient(FakeOllama().factory(5.0), "http://ollama:11434")
+    stream, handler = _capture()
+
+    async def run() -> None:
+        async with aclosing(client.chat_stream("m", MSGS, {}, False)) as gen:
+            async for chunk in gen:
+                if chunk.done:
+                    break  # the consumer stops at `done` and the generator is closed after
+
+    try:
+        asyncio.run(run())
+    finally:
+        logging.getLogger().removeHandler(handler)
+    assert [c["outcome"] for c in _events(stream, "ollama_call")] == ["ok"]

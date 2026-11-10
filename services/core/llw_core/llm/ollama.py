@@ -106,16 +106,18 @@ class OllamaClient:
         return payload
 
     @asynccontextmanager
-    async def _logged(self, stream: bool) -> AsyncIterator[None]:
+    async def _logged(self, stream: bool) -> AsyncIterator[dict[str, bool]]:
         start = time.perf_counter()
         outcome, error_type = "ok", None
+        state = {"done": False}
         try:
-            yield
+            yield state
         except CoreError as exc:
             outcome, error_type = "error", exc.code.value
             raise
         except (GeneratorExit, asyncio.CancelledError):
-            outcome = "client_disconnected"
+            # Closing after the final `done` chunk is a normal completion, not a disconnect.
+            outcome = "ok" if state["done"] else "client_disconnected"
             raise
         finally:
             _log.info(
@@ -172,7 +174,7 @@ class OllamaClient:
         released when the client disconnects.
         """
         payload = self._payload(model, messages, options, think, stream=True)
-        async with self._logged(stream=True):
+        async with self._logged(stream=True) as state:
             try:
                 async with self._client.stream("POST", self._url, json=payload) as response:
                     _check_status(response)
@@ -190,6 +192,7 @@ class OllamaClient:
                         message = data.get("message")
                         content = message.get("content") if isinstance(message, dict) else ""
                         done = data.get("done") is True
+                        state["done"] = done
                         yield OllamaChunk(
                             content=content if isinstance(content, str) else "",
                             done=done,
