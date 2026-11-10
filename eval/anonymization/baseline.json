@@ -30,13 +30,13 @@
   },
   "RG": {
    "support": 99,
-   "recall": 0.0,
-   "precision": null
+   "recall": 1.0,
+   "precision": 1.0
   },
   "TARGA": {
    "support": 94,
-   "recall": 0.0,
-   "precision": null
+   "recall": 1.0,
+   "precision": 1.0
   },
   "TELEFONO": {
    "support": 171,
@@ -44,5 +44,5 @@
    "precision": 1.0
   }
  },
- "docs_with_leak_evaluated_pct": 91.8033
+ "docs_with_leak_evaluated_pct": 72.1311
 }

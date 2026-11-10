@@ -1,7 +1,7 @@
 """Deterministic detection rules (TRD 2.2, step 1 of the pipeline)."""
 
 from llw_anonymizer.entities import Span
-from llw_anonymizer.rules import cf, contact, iban, overlap, piva
+from llw_anonymizer.rules import cf, contact, iban, overlap, piva, plates, proceedings
 
 
 class RulesError(Exception):
@@ -16,6 +16,8 @@ def detect(text: str) -> list[Span]:
             spans.extend(module.find(text))
         spans.extend(contact.find_emails(text))
         spans.extend(contact.find_phones(text))
+        spans.extend(proceedings.find(text))
+        spans.extend(plates.find(text))
         return overlap.resolve(spans)
     except Exception:
         raise RulesError() from None
