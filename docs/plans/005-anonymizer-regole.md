@@ -1,6 +1,6 @@
 # 005 — Anonymizer: gold set sintetico, eval-anon, regole deterministiche (fase 4a)
 
-Stato: IN REVIEW
+Stato: CHIUSO
 Requisiti: F-10 (solo i tipi coperti da regole), F-14 (solo stabilità nel singolo testo), F-17 (`/analyze` resta in errore esplicito), NF-02, NF-04 (solo CF, P.IVA e IBAN), NF-05 (solo la parte regole) (PRD) · Sezioni TRD: 2.2, 3.3, 6, 7, 8
 Criticità: critica (anonymizer; INV-1 per il fail-closed di `/analyze`, INV-4, INV-5, INV-7)
 Branch: `feat/005-anonymizer-regole`, da `main` (merge del piano 004, `e4d153f`)
@@ -646,6 +646,16 @@ Script indipendente del reviewer (60 frasi): prima recall 38/46 e 5 falsi positi
 
 Giro 2 (2026-11-10, Opus): CHANGES REQUESTED, escalation all'owner. Bloccanti del giro 1 risolti; unione in overlap corretta (proprietà su 20.000 casi); nessun ReDoS; baseline legittima; nessun codice banca reale. Set indipendente nuovo: recall 50/61, 2 FP. Bloccanti: B1 'n.' esclude i telefoni anche con parola chiave; B2 filtro anti-prosa scarta targhe maiuscole con spazi. Decisione owner: terzo giro limitato a B1; B2 e minori come limiti noti.
 
-Giro 3 (da completare dopo la review): ...
+Giro 3 (2026-11-10, Opus, limitato a B1 per decisione dell'owner): APPROVED. B1 risolto: 'n.', 'n°', 'nr.' escludono solo senza parola chiave telefonica; aggiunta 'utenza'; €, prot., art., euro escludono sempre. Prefisso '00 39' gestito con normalizzazione stabile (5 grafie → stesso pseudonimo); chiave '(+39)' corretta in run_eval.py. Baseline aggiornata legittimamente (recall 1,0, TELEFONO support 194). Nessun ReDoS; nessun test indebolito; verifiche locali verdi. Set indipendente di 20 frasi telefoniche: 13/13, 1 FP prudente ('utenza elettrica POD n.'). B2 e minori del giro 2: limiti noti accettati dall'owner. Job CI eval-anon da vedere verde al primo push.
+
+## Voci aperte / seguiti
+
+- B2: targhe maiuscole con spazi e coppie di lettere comuni ("DL 456 MA", "AB 123 KM") senza la parola "targa": limite accettato, da rivedere in un piano successivo.
+- Minori del giro 2: "numero X del ruolo generale"; targhe con trattini o dentro codici prodotto; "Mte." e abbreviazioni di tre lettere nei luoghi di nascita; date notarili con il numero a parole; CF e IBAN spezzati da spazi o trattini.
+- "utenza" come parola chiave scatta anche sulle utenze di luce e gas (falso positivo prudente).
+- "nata la questione...; 10/10/2010": il contesto "nato/nata" fuori dal senso di nascita produce un falso positivo DATA_NASCITA.
+- "classe 1990" non è contesto di nascita (D2): limite noto.
+- Offset in code point Python: la conversione (UTF-16 o byte) va gestita nella fase 5.
+- Job CI `eval-anon` da vedere verde al primo push.
 
 Giro 1 (2026-11-10, Opus): CHANGES REQUESTED. Verifiche locali verdi; il gate blocca davvero i cali di recall; INV-1/4/5/7 rispettate; checksum corretti; nessun ReDoS su 23 input patologici. La verifica indipendente su 60 frasi dà recall 38/46 e 5 falsi positivi (rischio R1 confermato). Bloccanti: telefoni esteri con parola chiave (D5); confine di frase su 'S. Giovanni' che fa perdere DATA_NASCITA; overlap che scarta lo span perdente (fail-open). Minori: varianti RG, targhe 'da 100 km', 'tel' in 'telematico', contesto oltre ';', IBAN su due righe, stabilità su soli 5 tipi, ABI reali negli esempi, update-baseline con stabilità fallita, job CI non eseguito su GitHub.

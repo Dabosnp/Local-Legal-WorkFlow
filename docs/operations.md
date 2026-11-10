@@ -152,6 +152,8 @@ Le metriche sul sintetico **sovrastimano** quelle reali: generatore e regole nas
 - una sequenza di 11 cifre con checksum valido è sempre mascherata come P.IVA, anche se è un numero di protocollo;
 - le targhe sono quelle delle autovetture (sempre) e, con la parola "targa", altri formati italiani; le targhe estere sono escluse (D4);
 - targhe maiuscole con spazi in cui una coppia di lettere è una parola comune o un'unità ("DL 456 MA", "AB 123 KM"), senza la parola "targa": non mascherate (decisione dell'owner del 2026-11-10, limite accettato, da rivedere in un piano successivo); targhe con trattini ("AB-123-CD") e targhe dentro codici prodotto ("XY 999 ZZ-1", dove la parte iniziale può essere mascherata per errore);
+- la parola chiave "utenza" scatta anche sulle utenze di luce e gas ("utenza elettrica POD n. ..." viene mascherata come telefono): falso positivo prudente;
+- il contesto "nato/nata" usato fuori dal senso di nascita ("nata la questione...; 10/10/2010") produce un falso positivo DATA_NASCITA;
 - "numero X del ruolo generale" (numero dopo la parola "numero" e sigla dopo il numero in forma estesa) non è riconosciuto;
 - abbreviazioni di tre lettere fuori elenco nei luoghi di nascita ("Mte.") chiudono il contesto della data di nascita; date notarili con il numero scritto a parole ("12 (dodici) maggio 1968") non sono riconosciute;
 - CF e IBAN spezzati da spazi o trattini in posizioni diverse dai gruppi di quattro dell'IBAN (R6) non sono riconosciuti;

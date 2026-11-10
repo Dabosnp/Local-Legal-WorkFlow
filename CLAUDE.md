@@ -75,5 +75,5 @@ Regole operative del progetto "AI privata per lo studio legale". Il cosa è in [
 - Licenze: [docs/licenses.md](docs/licenses.md).
 - Piano 003 (infrastruttura Compose, fase 2): CHIUSO (merge in main).
 - Piano 004 (chat locale e identità, fase 3): CHIUSO (merge in main).
-- Piano 005 (anonymizer, regole deterministiche, fase 4a): completato, in attesa di review.
-- Servizi implementati: core con autenticazione con chiave interna, identità da header, /v1/models e /v1/chat/completions per studio-locale con prompt di sistema fisso (archivio e cloud come segnaposto); anonymizer con regole deterministiche e pseudonimizzazione come libreria, `/analyze` ancora 501 (piano 006); stack Compose a 5 servizi e 4 reti.
+- Piano 005 (anonymizer: gold set, eval-anon, regole deterministiche, fase 4a): CHIUSO (merge in main).
+- Servizi implementati: core con autenticazione con chiave interna, identità da header, /v1/models e /v1/chat/completions per studio-locale con prompt di sistema fisso (archivio e cloud come segnaposto); anonymizer con regole deterministiche e pseudonimizzazione stabile come libreria, `/analyze` resta 501 fino al modello NER (piano 006); stack Compose a 5 servizi e 4 reti.
