@@ -512,7 +512,7 @@ Rischi:
 
 - Nessuna nuova ADR: il piano applica ADR 009 (chiave interna, header, ruolo admin) e ADR 002 (in locale nessuna chiamata a litellm).
 - **JWT firmato** (`FORWARD_USER_INFO_HEADER_JWT_SECRET`, rinviato da 003 "al piano dell'autenticazione del core"). Proposta: resta fuori dal 004, perché con la chiave interna gli header sono già affidabili per ADR 009. Il JWT richiederebbe un nuovo segreto condiviso e una nuova gestione dei segreti (WORKFLOW §7): eventuale piano di hardening successivo. **Conferma dell'owner richiesta.**
-  - **Decisione owner in attesa** (la richiede il coordinatore).
+  - **Decisione dell'owner (2026-11-10): confermato fuori dal piano 004**, rinviato a un eventuale piano di hardening successivo. Il rischio resta quello già accettato in ADR 009.
 - [SUGGERIMENTO, richiede consenso] Disattivare in Open WebUI le richieste di servizio (titoli, tag, follow-up, autocompletamento) per la latenza su CPU (R3) e in vista del flusso cloud (R4).
   - **Decisione dell'owner (2026-11-09): approvato.** Generazione di titoli, tag, follow-up e autocompletamento disattivata in Open WebUI; l'owner ha autorizzato la modifica a `compose.yml` e il rafforzamento di `test_webui_config.py` (commit 079ecbc).
 - Proposte del planner da confermare in review:
@@ -564,6 +564,7 @@ Implementer: Claude Sonnet 5.5. Branch `feat/004-chat-locale`. Un commit per pas
 - Il test strutturale e `test_core_auth.py` usano ora l'endpoint reale `/v1/chat/completions` (la route di prova del passo 2 e stata rimossa).
 - `mypy` su `tests/integration` non e nei gate della CI (importa `_webui_probe` da `tests/security` via `sys.path`); ruff e pulito.
 - Non e stato aggiunto `run.ps1 test-integration` (facoltativo).
+- JWT firmato (`FORWARD_USER_INFO_HEADER_JWT_SECRET`): decisione dell'owner del 2026-11-10, fuori dal piano 004 e rinviato a un eventuale piano di hardening successivo; il rischio resta quello gia accettato in ADR 009.
 - Per la verifica end-to-end e stato creato in Open WebUI un account temporaneo (`e2e-tmp@example.invalid`, password casuale non conservata) che risultava il primo utente, quindi admin. L'account NON e stato rimosso (la cancellazione del volume `llw_webui-data` e stata negata dal sistema di permessi): prima del test manuale l'owner deve o accedere con un nuovo account solo se la registrazione e aperta, oppure azzerare i dati di Open WebUI con `.\run.ps1 down` seguito da `docker volume rm llw_webui-data` (contiene solo l'utente temporaneo e una chat di prova), cosi il primo account creato dal browser diventa admin.
 
 ### Checklist manuale nel browser (da eseguire dall'owner, NON eseguita)
