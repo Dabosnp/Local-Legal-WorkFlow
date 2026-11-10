@@ -75,21 +75,21 @@ Il core espone a Open WebUI tre modelli (`GET /v1/models`):
 
 | Messaggio / codice | Causa | Rimedio |
 |---|---|---|
-| `local_model_missing` | Il modello non e stato scaricato | `.un.ps1 models-pull` |
+| `local_model_missing` | Il modello non e stato scaricato | `.\run.ps1 models-pull` |
 | `local_model_unavailable` | Ollama non raggiungibile | `docker compose ps`, riavviare `ollama` |
 | `local_model_timeout` | Latenza su CPU oltre `OLLAMA_READ_TIMEOUT_S` (300 s tra due chunk) | Richieste piu brevi; attendere il caricamento del modello |
 | `user_identity_missing` | Open WebUI non ha inviato l'identita | Verificare `ENABLE_FORWARD_USER_INFO_HEADERS=true` |
-| `auth_invalid` | Chiave interna errata | Rieseguire `.un.ps1 up` e riavviare `webui` e `core` |
+| `auth_invalid` | Chiave interna errata | Rieseguire `.\run.ps1 up` e riavviare `webui` e `core` |
 
 ### Test manuale nel browser
 
-1. `.un.ps1 up`, poi `.un.ps1 models-pull` se il modello non c'e.
+1. `.\run.ps1 up`, poi `.\run.ps1 models-pull` se il modello non c'e.
 2. Aprire `http://127.0.0.1:3000` e creare il primo account (diventa admin).
 3. Pannello di amministrazione, Impostazioni, Connessioni: una sola connessione OpenAI verso `http://core:8000/v1`, con i tre modelli.
 4. Nuova chat con `studio-locale`: "Ciao, rispondi in una frase". La risposta arriva in streaming e il pulsante di stop interrompe la generazione.
 5. Scegliere `archivio-locale` e poi `studio-cloud-anonimizzato`: compare il messaggio "non ancora disponibile".
 6. `docker compose stop ollama`, inviare un messaggio con `studio-locale`: compare l'errore italiano "Il modello locale non e raggiungibile..."; poi `docker compose start ollama`. Provare anche a fermare ollama durante una risposta lunga (errore a meta stream).
-7. `.un.ps1 logs`: nessun testo dei messaggi; `user_id` nei log del core uguale all'id dell'utente.
+7. `.\run.ps1 logs`: nessun testo dei messaggi; `user_id` nei log del core uguale all'id dell'utente.
 8. Facoltativo (F-04): creare un secondo utente non admin e verificare che non veda la chat del primo.
 
 ### Smoke di integrazione

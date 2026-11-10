@@ -561,7 +561,7 @@ Implementer: Claude Sonnet 5.5. Branch `feat/004-chat-locale`. Un commit per pas
 - Il test strutturale e `test_core_auth.py` usano ora l'endpoint reale `/v1/chat/completions` (la route di prova del passo 2 e stata rimossa).
 - `mypy` su `tests/integration` non e nei gate della CI (importa `_webui_probe` da `tests/security` via `sys.path`); ruff e pulito.
 - Non e stato aggiunto `run.ps1 test-integration` (facoltativo).
-- Per la verifica end-to-end e stato creato in Open WebUI un account temporaneo (`e2e-tmp@example.invalid`, password casuale non conservata) che risultava il primo utente, quindi admin. L'account NON e stato rimosso (la cancellazione del volume `llw_webui-data` e stata negata dal sistema di permessi): prima del test manuale l'owner deve o accedere con un nuovo account solo se la registrazione e aperta, oppure azzerare i dati di Open WebUI con `.un.ps1 down` seguito da `docker volume rm llw_webui-data` (contiene solo l'utente temporaneo e una chat di prova), cosi il primo account creato dal browser diventa admin.
+- Per la verifica end-to-end e stato creato in Open WebUI un account temporaneo (`e2e-tmp@example.invalid`, password casuale non conservata) che risultava il primo utente, quindi admin. L'account NON e stato rimosso (la cancellazione del volume `llw_webui-data` e stata negata dal sistema di permessi): prima del test manuale l'owner deve o accedere con un nuovo account solo se la registrazione e aperta, oppure azzerare i dati di Open WebUI con `.\run.ps1 down` seguito da `docker volume rm llw_webui-data` (contiene solo l'utente temporaneo e una chat di prova), cosi il primo account creato dal browser diventa admin.
 
 ### Checklist manuale nel browser (da eseguire dall'owner, NON eseguita)
 
