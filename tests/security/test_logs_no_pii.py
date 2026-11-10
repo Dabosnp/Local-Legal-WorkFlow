@@ -7,6 +7,7 @@ query string, a header, a non-existent path and a route that raises. Runtime mod
 
 import base64
 import io
+import json
 import logging
 import secrets
 import uuid
@@ -14,10 +15,12 @@ from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
+from urllib.parse import quote
 
 import httpx
 import pytest
 from _compose import containers, docker
+from _webui_probe import new_user_id, run_in_webui
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from llw_anonymizer.logging_json import JsonFormatter as AnonFormatter
@@ -125,6 +128,92 @@ def test_core_logs_contain_no_marker(capsys: pytest.CaptureFixture[str], tmp_pat
     assert '"event": "request"' in stream.getvalue()
 
 
+# --- /v1 endpoints (unit) --------------------------------------------------------------
+
+
+def _ollama(marker: str, mode: str) -> Callable[[httpx.Request], httpx.Response]:
+    """Fake Ollama that echoes the marker in every way it can: content, errors, mid-stream."""
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.host != "ollama":
+            pytest.fail("chiamata a host non previsto")
+        stream = json.loads(request.content)["stream"]
+        if mode == "http500":
+            return httpx.Response(500, text=marker)
+        if mode == "timeout":
+            raise httpx.ReadTimeout(marker)
+        if mode == "midstream" and stream:
+            lines = [{"message": {"content": marker}, "done": False}, {"error": marker}]
+            return httpx.Response(200, text="\n".join(json.dumps(x) for x in lines) + "\n")
+        if stream:
+            lines = [
+                {"message": {"content": marker}, "done": False},
+                {"message": {"content": ""}, "done": True, "done_reason": "stop"},
+            ]
+            return httpx.Response(200, text="\n".join(json.dumps(x) for x in lines) + "\n")
+        body = {"message": {"content": marker}, "done": True, "done_reason": "stop"}
+        return httpx.Response(200, json=body)
+
+    return handler
+
+
+def _v1_responses(app: FastAPI, key: str, marker: str, mode: str) -> list[Any]:
+    user_headers = {
+        "Authorization": f"Bearer {key}",
+        "X-OpenWebUI-User-Id": "u-pii",
+        "X-OpenWebUI-User-Name": quote(marker),
+        "X-OpenWebUI-User-Email": f"{marker}@example.invalid",
+    }
+    client = TestClient(app, raise_server_exceptions=False)
+    messages = [
+        {"role": "system", "content": marker},
+        {"role": "user", "content": marker},
+        {"role": "user", "content": [{"type": "text", "text": marker}]},
+    ]
+    responses: list[Any] = []
+    for model in ("studio-locale", "archivio-locale", "studio-cloud-anonimizzato"):
+        for stream in (False, True):
+            body = {"model": model, "messages": messages, "stream": stream}
+            responses.append(client.post("/v1/chat/completions", json=body, headers=user_headers))
+    unknown = {"model": marker, "messages": messages}
+    responses.append(client.post("/v1/chat/completions", json=unknown, headers=user_headers))
+    invalid = {"model": "studio-locale", "messages": marker}
+    responses.append(client.post("/v1/chat/completions", json=invalid, headers=user_headers))
+    wrong = {**user_headers, "Authorization": f"Bearer {marker}"}
+    responses.append(client.post("/v1/chat/completions", json=unknown, headers=wrong))
+    responses.append(client.get("/v1/models", headers=user_headers))
+    return responses
+
+
+@pytest.mark.parametrize("mode", ["ok", "http500", "timeout", "midstream"])
+def test_v1_logs_contain_no_marker(
+    mode: str, capsys: pytest.CaptureFixture[str], tmp_path: Path
+) -> None:
+    marker = _marker()
+    settings = _core_settings(tmp_path)
+
+    def factory(timeout: float | httpx.Timeout) -> httpx.AsyncClient:
+        return httpx.AsyncClient(
+            transport=httpx.MockTransport(_ollama(marker, mode)), timeout=timeout
+        )
+
+    app = create_core(settings, factory)
+    stream = io.StringIO()
+    _attach(stream, CoreFormatter("core"))
+    key = settings.core_internal_key.get_secret_value()
+    responses = _v1_responses(app, key, marker, mode)
+    captured = capsys.readouterr()
+    if marker in stream.getvalue() or marker in captured.out or marker in captured.err:
+        pytest.fail("marker presente nei log o in stdout/stderr")
+    for response in responses:
+        if response.status_code >= 400 and marker in response.text:
+            pytest.fail("marker presente nel corpo di una risposta di errore")
+    events = [json.loads(line) for line in stream.getvalue().splitlines() if line.startswith("{")]
+    chat = [e for e in events if e["event"] == "chat_completion"]
+    if not chat or not all(e.get("user_id") == "u-pii" for e in chat):
+        pytest.fail("evento chat_completion o user_id assente: la cattura non funziona")
+
+
 # --- runtime -----------------------------------------------------------------------------
 
 
@@ -163,3 +252,39 @@ def test_runtime_logs_contain_no_marker() -> None:
     for svc, text in logs.items():
         if marker in text:
             pytest.fail(f"marker presente nei log del container {svc}")
+
+
+@pytest.mark.docker
+def test_runtime_v1_logs_contain_no_marker() -> None:
+    found = containers()
+    for needed in ("core", "webui", "anonymizer", "litellm", "ollama"):
+        if needed not in found:
+            pytest.fail(f"container {needed} non in esecuzione")
+    marker = _marker()
+    since = (datetime.now(UTC) - timedelta(seconds=5)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    user = new_user_id()
+    headers = {
+        "X-OpenWebUI-User-Id": user,
+        "X-OpenWebUI-User-Name": quote(marker),
+        "X-OpenWebUI-User-Email": f"{marker}@example.invalid",
+    }
+    body = {
+        "model": "studio-locale",
+        "stream": True,
+        "max_tokens": 8,
+        "messages": [{"role": "user", "content": f"Rispondi OK. {marker}"}],
+    }
+    # 200, or 503 local_model_missing when the model is not downloaded: both are fine here.
+    ok = run_in_webui("POST", "/v1/chat/completions", body=body, headers=headers)
+    if ok["status"] not in (200, 503):
+        pytest.fail("sonda: esito inatteso")
+    bad = run_in_webui("POST", "/v1/chat/completions", body=body, headers=headers, key=marker)
+    if bad["status"] != 401:
+        pytest.fail("sonda: chiave errata non rifiutata")
+    for svc, cid in found.items():
+        result = docker("logs", "--since", since, cid)
+        text = (result.stdout + result.stderr).decode("utf-8", errors="replace")
+        if marker in text:
+            pytest.fail(f"marker presente nei log del container {svc}")
+        if svc == "core" and f'"user_id": "{user}"' not in text:
+            pytest.fail("sonda non eseguita: user_id assente nei log del core")
