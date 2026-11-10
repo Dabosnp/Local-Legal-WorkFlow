@@ -30,7 +30,9 @@ function Get-ComposeArgs {
         Write-Host 'File compose.yml non trovato.'
         exit 1
     }
-    $composeArgs = @('compose', '-f', $composeFile)
+    # Output is piped to Out-Host, so stdout is not a console: the TTY progress UI fails on
+    # Windows with "failed to get console: The handle is invalid". Force plain progress.
+    $composeArgs = @('compose', '--progress', 'plain', '-f', $composeFile)
     $envFile = Join-Path $Root '.env'
     if (Test-Path $envFile) {
         # Si legge soltanto USE_GPU; il resto di .env non viene letto ne stampato.
