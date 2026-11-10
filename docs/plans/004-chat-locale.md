@@ -1,6 +1,6 @@
 # 004 — Chat locale e identità (fase 3)
 
-Stato: IN CORSO
+Stato: IN REVIEW
 Requisiti: F-01, F-02 (solo la scelta del modello; la modalità cloud resta un segnaposto), F-03, F-04 (garantito da Open WebUI, verificato a mano), NF-02, NF-09, F-20 (solo predisposizione: identità disponibile al core) (PRD) · Sezioni TRD: 2.1, 2.5, 3.3, 4.1, 5, 8
 Criticità: critica (autenticazione con la chiave interna, identità dagli header, INV-5, INV-8 nella parte "endpoint amministrativi")
 Branch: `feat/004-chat-locale`, da `main` dopo il merge di `feat/003-infrastruttura`
@@ -452,20 +452,20 @@ Ogni passo è un commit. Comandi da eseguire dalla radice del repository in Powe
 
 ## Criteri di accettazione
 
-- [ ] `.\run.ps1 test` verde (ruff, `mypy --strict`, pytest su core e anonymizer).
-- [ ] `uv run --project services/core pytest tests/security` verde senza stack; mypy e ruff su `tests/security` verdi come in CI.
-- [ ] `test_core_auth.py`: senza chiave → 401, chiave errata → 401, chiave valida senza `X-OpenWebUI-User-Id` su `/v1/chat/completions` → 400, non admin su un endpoint admin → 403, chiave errata con ruolo admin → 401; `/health` e `/ready` aperti.
-- [ ] `test_routes_protected.py`: ogni route diversa da `/health` e `/ready` dipende da `require_internal_key`.
-- [ ] Confronto della chiave con `hmac.compare_digest` su digest SHA-256 (verificato in review); nessun uso di `HTTPBearer`.
-- [ ] Tutte le risposte d'errore del core hanno la forma `{"error":{"message","type","code"}}` con messaggio italiano preso dal catalogo; nessun messaggio interpola input.
-- [ ] `GET /v1/models` restituisce esattamente `studio-locale`, `archivio-locale`, `studio-cloud-anonimizzato` con la sola chiave.
-- [ ] `/v1/chat/completions` `studio-locale`: test verdi in streaming (chunk `chat.completion.chunk`, `[DONE]`) e senza; errori di connessione, 404 del modello e timeout mappati sugli errori italiani; i segnaposto e il modello sconosciuto non fanno alcuna chiamata di rete; in modalità locale nessuna richiesta a `litellm` né ad `anonymizer`.
-- [ ] `test_logs_no_pii.py`, parti unit e runtime: marker (prompt, risposta finta, nome, email, chiave errata, corpo upstream) assente da log e stdout, e dai corpi delle risposte d'errore; controllo positivo su `user_id` presente.
-- [ ] Smoke `tests/integration/test_chat_local_smoke.py` verde con lo stack attivo e il modello scaricato: streaming non vuoto, `[DONE]` ricevuto, prompt assente da `docker compose logs`.
+- [x] `.\run.ps1 test` verde (ruff, `mypy --strict`, pytest su core e anonymizer).
+- [x] `uv run --project services/core pytest tests/security` verde senza stack; mypy e ruff su `tests/security` verdi come in CI.
+- [x] `test_core_auth.py`: senza chiave → 401, chiave errata → 401, chiave valida senza `X-OpenWebUI-User-Id` su `/v1/chat/completions` → 400, non admin su un endpoint admin → 403, chiave errata con ruolo admin → 401; `/health` e `/ready` aperti.
+- [x] `test_routes_protected.py`: ogni route diversa da `/health` e `/ready` dipende da `require_internal_key`.
+- [x] Confronto della chiave con `hmac.compare_digest` su digest SHA-256 (verificato in review); nessun uso di `HTTPBearer`.
+- [x] Tutte le risposte d'errore del core hanno la forma `{"error":{"message","type","code"}}` con messaggio italiano preso dal catalogo; nessun messaggio interpola input.
+- [x] `GET /v1/models` restituisce esattamente `studio-locale`, `archivio-locale`, `studio-cloud-anonimizzato` con la sola chiave.
+- [x] `/v1/chat/completions` `studio-locale`: test verdi in streaming (chunk `chat.completion.chunk`, `[DONE]`) e senza; errori di connessione, 404 del modello e timeout mappati sugli errori italiani; i segnaposto e il modello sconosciuto non fanno alcuna chiamata di rete; in modalità locale nessuna richiesta a `litellm` né ad `anonymizer`.
+- [x] `test_logs_no_pii.py`, parti unit e runtime: marker (prompt, risposta finta, nome, email, chiave errata, corpo upstream) assente da log e stdout, e dai corpi delle risposte d'errore; controllo positivo su `user_id` presente.
+- [x] Smoke `tests/integration/test_chat_local_smoke.py` verde con lo stack attivo e il modello scaricato: streaming non vuoto, `[DONE]` ricevuto, prompt assente da `docker compose logs`.
 - [ ] Test manuale nel browser eseguito e registrato nel Log: risposta di `studio-locale`, messaggio segnaposto, errore con ollama fermo, `user_id` nei log.
-- [ ] `docker compose config --quiet` ok; i test di 003 (`test_secrets.py`, `test_networks.py`, `test_webui_config.py`, `test_egress.ps1`) restano verdi senza modifiche.
-- [ ] `check_secrets.py` e `check_image_pins.py` restituiscono 0.
-- [ ] `docs/operations.md`, `README.md` e lo Stato di `CLAUDE.md` aggiornati.
+- [x] `docker compose config --quiet` ok; i test di 003 (`test_secrets.py`, `test_networks.py`, `test_webui_config.py`, `test_egress.ps1`) restano verdi senza modifiche.
+- [x] `check_secrets.py` e `check_image_pins.py` restituiscono 0.
+- [x] `docs/operations.md`, `README.md` e lo Stato di `CLAUDE.md` aggiornati.
 
 ## Rischi e invarianti toccate
 
@@ -526,7 +526,46 @@ Rischi:
 
 ## Log di implementazione
 
-(compilato dall'implementer)
+Implementer: Claude Sonnet 5.5. Branch `feat/004-chat-locale`. Un commit per passo.
+
+### Passi
+
+| Passo | Commit | Note |
+|---|---|---|
+| 1 Catalogo errori | bb8d8fb | |
+| 2 Chiave interna, identita, admin | ac5312a, 75a1f92 | fix del test sulla whitelist di `user_id` |
+| 3 `GET /v1/models` | a3e98ac | |
+| 4 Client Ollama, `LOCAL_MODEL` | dd05fe4 | |
+| Decisione owner: niente richieste di servizio di Open WebUI | 079ecbc | titoli, tag, follow-up, autocompletamento disattivati in `compose.yml` + `test_webui_config.py` |
+| 5 `POST /v1/chat/completions` | 319178e | |
+| 6 INV-5 sui nuovi endpoint, `_webui_probe` | dc1e466 | |
+| 7 Smoke di integrazione | bbe8770 | |
+| 8 Documentazione e Stato | f4b93f2 | |
+
+### Verifiche (esito)
+
+- `.\run.ps1 test` (ruff, mypy --strict, pytest core e anonymizer): verde.
+- `.\run.ps1 test-security` con stack attivo: 92 passed, 12 skipped statici/unit; 12 runtime passed; `test_egress.ps1` conforme.
+- Gate CI su `tests/security` (ruff check, ruff format --check, mypy con la config del core): verdi.
+- Smoke `tests/integration -m docker` (stack reale, `qwen3:1.7b`): 1 passed in circa 5 s.
+- `check_secrets.py` e `check_image_pins.py`: exit 0. `docker compose config --quiet`: ok.
+- Verifica end-to-end via API di Open WebUI (utente temporaneo creato con `/api/v1/auths/signup`): `/api/models` restituisce i tre modelli; una chat `studio-locale` passa da Open WebUI al core; nei log del core `chat_completion` ha `user_id` uguale all'id dell'utente Open WebUI (header inoltrati confermati a runtime, ADR 009); nessun testo nei log.
+- Ollama fermo (`docker compose stop ollama`), sonda dal namespace di webui: 503 `local_model_unavailable` sia in streaming sia senza.
+- Latenza misurata nei log del core (`qwen3:1.7b`, CPU, `max_tokens` 32): primo token circa 3,3 s al primo caricamento, circa 0,2 s a modello caldo.
+
+### Deviazioni e note
+
+- Helper di test del core in `services/core/tests/fakes.py` (`FakeOllama`), fixture in `conftest.py`: non previsti dal piano, solo per evitare duplicazioni.
+- Il client Ollama e creato con la stessa `client_factory` usata da `/ready` (nessun parametro `http_transport` aggiuntivo): i test vedono tutte le chiamate in uscita.
+- Il test unit di INV-5 per i nuovi endpoint e parametrizzato su quattro modalita del finto Ollama (ok, 500 con marker nel corpo, timeout, errore a meta stream); il marker non compare in log, stdout/stderr e corpi di risposta d'errore.
+- Il test strutturale e `test_core_auth.py` usano ora l'endpoint reale `/v1/chat/completions` (la route di prova del passo 2 e stata rimossa).
+- `mypy` su `tests/integration` non e nei gate della CI (importa `_webui_probe` da `tests/security` via `sys.path`); ruff e pulito.
+- Non e stato aggiunto `run.ps1 test-integration` (facoltativo).
+- Per la verifica end-to-end e stato creato in Open WebUI un account temporaneo (`e2e-tmp@example.invalid`, password casuale non conservata) che risultava il primo utente, quindi admin. L'account NON e stato rimosso (la cancellazione del volume `llw_webui-data` e stata negata dal sistema di permessi): prima del test manuale l'owner deve o accedere con un nuovo account solo se la registrazione e aperta, oppure azzerare i dati di Open WebUI con `.un.ps1 down` seguito da `docker volume rm llw_webui-data` (contiene solo l'utente temporaneo e una chat di prova), cosi il primo account creato dal browser diventa admin.
+
+### Checklist manuale nel browser (da eseguire dall'owner, NON eseguita)
+
+Procedura in `docs/operations.md`, sezione "Test manuale nel browser". Da registrare qui l'esito di: (1) risposta in streaming di `studio-locale` e pulsante di stop; (2) messaggio "non ancora disponibile" con `archivio-locale` e `studio-cloud-anonimizzato`; (3) errore italiano con ollama fermo, anche a meta risposta (R1: verificare come Open WebUI rende l'evento `error` a meta stream; alternativa in review: messaggio come ultimo `delta.content`); (4) `user_id` nei log; (5) facoltativo secondo utente (F-04). Il criterio di accettazione del test manuale resta aperto.
 
 ## Esito review
 
