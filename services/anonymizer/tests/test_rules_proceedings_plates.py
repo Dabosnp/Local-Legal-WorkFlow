@@ -87,3 +87,17 @@ def test_second_number_after_a_register() -> None:
         ("RG", "3/2025"),
     ]
     assert _found("L. 241/1990 e n. 1235/2025") == []
+
+
+def test_prose_that_looks_like_a_plate_is_ignored() -> None:
+    assert _found("si rinvia ai punti da 101 al 110 della CTU") == []
+    assert _found("vedi pagine da 120 al 135") == []
+    assert _found("il veicolo e passato da 100 km/h a 130 km/h") == []
+    assert _found("peso 120 kg e 100 ml") == []
+
+
+def test_lowercase_and_spaced_real_plates_are_still_found() -> None:
+    assert _found("targa ab 123 cd") == [("TARGA", "ab 123 cd")]
+    assert _found("la vettura fk987lm era parcheggiata") == [("TARGA", "fk987lm")]
+    assert _found("veicolo AB 123 CD") == [("TARGA", "AB 123 CD")]
+    assert _found("targata da 101 al") == [("TARGA", "da 101 al")]
