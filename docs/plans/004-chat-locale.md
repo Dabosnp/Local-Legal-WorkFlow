@@ -512,7 +512,9 @@ Rischi:
 
 - Nessuna nuova ADR: il piano applica ADR 009 (chiave interna, header, ruolo admin) e ADR 002 (in locale nessuna chiamata a litellm).
 - **JWT firmato** (`FORWARD_USER_INFO_HEADER_JWT_SECRET`, rinviato da 003 "al piano dell'autenticazione del core"). Proposta: resta fuori dal 004, perché con la chiave interna gli header sono già affidabili per ADR 009. Il JWT richiederebbe un nuovo segreto condiviso e una nuova gestione dei segreti (WORKFLOW §7): eventuale piano di hardening successivo. **Conferma dell'owner richiesta.**
+  - **Decisione owner in attesa** (la richiede il coordinatore).
 - [SUGGERIMENTO, richiede consenso] Disattivare in Open WebUI le richieste di servizio (titoli, tag, follow-up, autocompletamento) per la latenza su CPU (R3) e in vista del flusso cloud (R4).
+  - **Decisione dell'owner (2026-11-09): approvato.** Generazione di titoli, tag, follow-up e autocompletamento disattivata in Open WebUI; l'owner ha autorizzato la modifica a `compose.yml` e il rafforzamento di `test_webui_config.py` (commit 079ecbc).
 - Proposte del planner da confermare in review:
   - status 400 (non 401) per l'identità mancante;
   - 404 per il modello sconosciuto;
@@ -523,6 +525,7 @@ Rischi:
   - chunk `usage` solo con `include_usage`;
   - disattivazione di `/docs` e `/openapi.json` nel core;
   - vincolo di 128 caratteri su `user_id`.
+  - **Esito:** il reviewer (giro 1) ha approvato queste proposte: 400 per identita mancante, 404 per modello sconosciuto, timeout 5/300 s, `think=false`, immagini ignorate, chunk `usage` solo con `include_usage`, niente `/docs` e `/openapi.json`, id fino a 128 caratteri.
 
 ## Log di implementazione
 
@@ -569,4 +572,6 @@ Procedura in `docs/operations.md`, sezione "Test manuale nel browser". Da regist
 
 ## Esito review
 
-(compilato dal reviewer, Opus: criticità critica)
+Giro 1 (Opus): CHANGES REQUESTED. Bloccanti: CR nel messaggio local_model_missing; \run.ps1 corrotto nei docs; consensi owner da registrare. Minori: CancelledError in _logged, chiusura gen, test disconnessione, mypy tests/integration, assert not in. Nessuna invariante violata.
+
+Correzioni del giro 1: vedi i commit `fix(...)` successivi a 3fcc725.
