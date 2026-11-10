@@ -10,8 +10,8 @@ from typing import Any
 
 from llw_eval_anon.metrics import Report
 
-BASELINE_SCHEMA = 1
-PLAN = "005"
+BASELINE_SCHEMA = 2
+PLAN = "006"
 _EPS = 1e-9
 
 
@@ -21,16 +21,44 @@ class Thresholds:
     recall_floor: dict[str, float] = field(default_factory=dict)
     precision_floor: float = 0.0
     recall_tolerance: float = 0.0
+    # Per-type tolerance overrides (model types: platform numeric noise, plan 006 R13).
+    type_tolerance: dict[str, float] = field(default_factory=dict)
+
+    def tolerance(self, type_: str) -> float:
+        return self.type_tolerance.get(type_, self.recall_tolerance)
 
 
-def load_thresholds(path: Path) -> Thresholds:
-    raw = json.loads(path.read_text(encoding="utf-8"))
+@dataclass
+class ThresholdSet:
+    """Thresholds of every evaluated set plus the pinned digest of the held-out set."""
+
+    sets: dict[str, Thresholds]
+    holdout_digest: str | None = None
+
+
+def _thresholds(raw: dict[str, Any]) -> Thresholds:
     return Thresholds(
         gated_types=list(raw["gated_types"]),
         recall_floor={k: float(v) for k, v in raw["recall_floor"].items()},
         precision_floor=float(raw["precision_floor"]),
         recall_tolerance=float(raw["recall_tolerance"]),
+        type_tolerance={k: float(v) for k, v in raw.get("type_tolerance", {}).items()},
     )
+
+
+def load_threshold_set(path: Path) -> ThresholdSet:
+    """Schema 2 (``sets``) or the flat schema 1, which describes the dev set only."""
+    raw = json.loads(path.read_text(encoding="utf-8"))
+    if "sets" not in raw:
+        return ThresholdSet(sets={"dev": _thresholds(raw)})
+    return ThresholdSet(
+        sets={name: _thresholds(value) for name, value in raw["sets"].items()},
+        holdout_digest=raw.get("holdout_digest"),
+    )
+
+
+def load_thresholds(path: Path) -> Thresholds:
+    return load_threshold_set(path).sets["dev"]
 
 
 def corpus_digest(gold_path: Path) -> str:
@@ -43,10 +71,8 @@ def corpus_digest(gold_path: Path) -> str:
     return digest.hexdigest()
 
 
-def baseline_from_report(report: Report, digest: str) -> dict[str, Any]:
+def section_from_report(report: Report, digest: str) -> dict[str, Any]:
     return {
-        "schema_version": BASELINE_SCHEMA,
-        "plan": PLAN,
         "corpus_digest": digest,
         "types": {
             t: {"support": m.support, "recall": m.recall, "precision": m.precision}
@@ -56,11 +82,18 @@ def baseline_from_report(report: Report, digest: str) -> dict[str, Any]:
     }
 
 
-def load_baseline(path: Path) -> dict[str, Any] | None:
+def baseline_from_sections(sections: dict[str, dict[str, Any]]) -> dict[str, Any]:
+    return {"schema_version": BASELINE_SCHEMA, "plan": PLAN, **sections}
+
+
+def load_baseline(path: Path) -> dict[str, dict[str, Any]] | None:
+    """Return ``{set_name: section}``; a schema 1 file becomes its ``dev`` section."""
     if not path.is_file():
         return None
     data: dict[str, Any] = json.loads(path.read_text(encoding="utf-8"))
-    return data
+    if int(data.get("schema_version", 1)) == 1:
+        return {"dev": {k: v for k, v in data.items() if k not in ("schema_version", "plan")}}
+    return {k: v for k, v in data.items() if k in ("dev", "holdout")}
 
 
 @dataclass
@@ -70,36 +103,37 @@ class GateResult:
 
 
 def recall_drops(
-    report: Report, baseline: dict[str, Any], tolerance: float, only: list[str] | None
+    report: Report,
+    section: dict[str, Any],
+    thresholds: Thresholds,
+    only: list[str] | None,
 ) -> list[str]:
     """Types whose recall is lower than the baseline (optionally restricted to ``only``)."""
     dropped: list[str] = []
     for type_, metrics in sorted(report.per_type.items()):
         if only is not None and type_ not in only:
             continue
-        base = baseline["types"].get(type_, {}).get("recall")
+        base = section["types"].get(type_, {}).get("recall")
         current = metrics.recall
         if base is None or current is None:
             continue
-        if current < float(base) - tolerance - _EPS:
+        if current < float(base) - thresholds.tolerance(type_) - _EPS:
             dropped.append(type_)
     return dropped
 
 
 def check_gate(
-    report: Report, baseline: dict[str, Any], thresholds: Thresholds, digest: str
+    report: Report, section: dict[str, Any], thresholds: Thresholds, digest: str
 ) -> GateResult:
     result = GateResult()
-    if baseline.get("corpus_digest") != digest:
+    if section.get("corpus_digest") != digest:
         result.failures.append(
             "corpus cambiato: rigenerare la baseline con --update-baseline e motivarlo nel piano"
         )
         return result
-    for type_ in recall_drops(
-        report, baseline, thresholds.recall_tolerance, thresholds.gated_types
-    ):
+    for type_ in recall_drops(report, section, thresholds, thresholds.gated_types):
         result.failures.append(f"recall in calo rispetto alla baseline: {type_}")
-    for type_ in recall_drops(report, baseline, thresholds.recall_tolerance, None):
+    for type_ in recall_drops(report, section, thresholds, None):
         if type_ not in thresholds.gated_types:
             result.warnings.append(
                 f"avviso: recall in calo su un tipo non soggetto a gate: {type_}"

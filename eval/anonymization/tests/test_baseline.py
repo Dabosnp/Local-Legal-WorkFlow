@@ -21,7 +21,13 @@ def _setup(
     floor: dict[str, float] | None = None,
     precision_floor: float = 0.0,
 ) -> Path:
-    entity = {"type": "CF", "start": START, "end": END, "value": MARKER, "variant": "plain"}
+    entity = {
+        "type": "CF",
+        "start": START,
+        "end": END,
+        "value": MARKER,
+        "variant": "plain",
+    }
     write_toy_gold(tmp_path, TEXT, [entity])
     (tmp_path / "thresholds.json").write_text(
         json.dumps(
@@ -75,7 +81,11 @@ def test_precision_floor_not_met_fails(tmp_path: Path) -> None:
     directory = _setup(tmp_path, ["CF"], precision_floor=0.9)
 
     def noisy(_text: str) -> Sequence[Prediction]:
-        return [Prediction("CF", START, END), Prediction("CF", 0, 2), Prediction("CF", 17, 19)]
+        return [
+            Prediction("CF", START, END),
+            Prediction("CF", 0, 2),
+            Prediction("CF", 17, 19),
+        ]
 
     _make_baseline(directory, noisy)
     assert run([], noisy, directory, TYPES) == 1
@@ -85,7 +95,7 @@ def test_changed_corpus_fails(tmp_path: Path) -> None:
     directory = _setup(tmp_path, ["CF"])
     _make_baseline(directory)
     baseline = json.loads((directory / "baseline.json").read_text(encoding="utf-8"))
-    baseline["corpus_digest"] = "0" * 64
+    baseline["dev"]["corpus_digest"] = "0" * 64
     (directory / "baseline.json").write_text(json.dumps(baseline), encoding="utf-8")
     assert run([], _good, directory, TYPES) == 1
 
@@ -123,3 +133,65 @@ def test_update_baseline_refuses_when_stability_fails(tmp_path: Path) -> None:
     code = run(["--update-baseline"], _good, directory, TYPES, stability=lambda _gold: ["toy"])
     assert code == 1
     assert (directory / "baseline.json").read_bytes() == before
+
+
+def _write_schema2(directory: Path, digest: str | None) -> None:
+    section = {
+        "gated_types": ["CF"],
+        "recall_floor": {},
+        "precision_floor": 0.0,
+        "recall_tolerance": 0.0,
+    }
+    raw: dict[str, object] = {
+        "schema_version": 2,
+        "sets": {"dev": section, "holdout": section},
+    }
+    if digest is not None:
+        raw["holdout_digest"] = digest
+    (directory / "thresholds.json").write_text(json.dumps(raw), encoding="utf-8")
+
+
+def test_altered_holdout_digest_fails(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    directory = _setup(tmp_path, ["CF"])
+    holdout = tmp_path / "holdout_entities.json"
+    holdout.write_text((tmp_path / "gold_entities.json").read_text(encoding="utf-8"), "utf-8")
+    from llw_eval_anon.baseline import corpus_digest
+
+    _write_schema2(directory, corpus_digest(holdout))
+    _make_baseline(directory)
+    assert run([], _good, directory, TYPES) == 0
+    _write_schema2(directory, "0" * 64)
+    assert run([], _good, directory, TYPES) == 1
+    assert "set tenuto da parte modificato" in capsys.readouterr().out
+
+
+def test_schema1_baseline_migrates_to_dev_section(tmp_path: Path) -> None:
+    directory = _setup(tmp_path, ["CF"])
+    _make_baseline(directory)
+    new = json.loads((directory / "baseline.json").read_text(encoding="utf-8"))
+    assert new["schema_version"] == 2
+    old = {"schema_version": 1, "plan": "005", **new["dev"]}
+    (directory / "baseline.json").write_text(json.dumps(old), encoding="utf-8")
+    assert run([], _good, directory, TYPES) == 0
+    assert run(["--update-baseline"], _good, directory, TYPES) == 0
+    assert (
+        json.loads((directory / "baseline.json").read_text(encoding="utf-8"))["schema_version"] == 2
+    )
+
+
+def test_holdout_json_has_no_locations(tmp_path: Path) -> None:
+    directory = _setup(tmp_path, ["CF"])
+    holdout = tmp_path / "holdout_entities.json"
+    holdout.write_text((tmp_path / "gold_entities.json").read_text(encoding="utf-8"), "utf-8")
+    from llw_eval_anon.baseline import corpus_digest
+
+    _write_schema2(directory, corpus_digest(holdout))
+    _make_baseline(directory)
+    out = tmp_path / "r.json"
+    run(["--json", str(out)], _bad, directory, TYPES)
+    data = json.loads(out.read_text(encoding="utf-8"))
+    assert data["holdout"]["false_negatives"] == []
+    assert data["dev"]["false_negatives"] != []
+    assert "per_variant" in data["dev"]
+    if MARKER in out.read_text(encoding="utf-8"):
+        pytest.fail("valori del gold nell'output")

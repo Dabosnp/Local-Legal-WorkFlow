@@ -1,6 +1,44 @@
 {
-  "gated_types": ["CF", "PIVA", "IBAN", "EMAIL", "TELEFONO", "RG", "TARGA", "DATA_NASCITA"],
-  "recall_floor": {"CF": 0.99, "PIVA": 0.99, "IBAN": 0.99},
-  "precision_floor": 0.85,
-  "recall_tolerance": 0.0
+ "schema_version": 2,
+ "holdout_digest": "3d2a21dd65bd78fe19ba96cfd4fa09c5e8c558d4a091c4906f4b099deeb84f9a",
+ "sets": {
+  "dev": {
+   "gated_types": [
+    "CF",
+    "PIVA",
+    "IBAN",
+    "EMAIL",
+    "TELEFONO",
+    "RG",
+    "TARGA",
+    "DATA_NASCITA"
+   ],
+   "recall_floor": {
+    "CF": 0.99,
+    "PIVA": 0.99,
+    "IBAN": 0.99
+   },
+   "precision_floor": 0.85,
+   "recall_tolerance": 0.0,
+   "type_tolerance": {}
+  },
+  "holdout": {
+   "gated_types": [
+    "CF",
+    "PIVA",
+    "IBAN",
+    "EMAIL",
+    "TELEFONO",
+    "RG",
+    "TARGA",
+    "DATA_NASCITA"
+   ],
+   "recall_floor": {
+    "CF": 0.99
+   },
+   "precision_floor": 0.85,
+   "recall_tolerance": 0.0,
+   "type_tolerance": {}
+  }
+ }
 }

@@ -19,8 +19,7 @@ EVAL_DIR = Path(__file__).resolve().parents[1]
 HOLDOUT = EVAL_DIR / "holdout_entities.json"
 DEV = EVAL_DIR / "gold_entities.json"
 
-# Pinned at plan 006 step 2; plan 006 step 3 moves the check to thresholds.json (holdout_digest).
-HOLDOUT_DIGEST = "3d2a21dd65bd78fe19ba96cfd4fa09c5e8c558d4a091c4906f4b099deeb84f9a"
+THRESHOLDS = EVAL_DIR / "thresholds.json"
 
 RULE_TYPES = ("CF", "PIVA", "IBAN", "EMAIL", "TELEFONO", "RG", "TARGA", "DATA_NASCITA")
 MODEL_TYPES = ("PERSONA", "SOCIETA", "INDIRIZZO")
@@ -75,7 +74,8 @@ def test_holdout_loads_and_is_manual_and_synthetic(holdout: GoldSet) -> None:
 
 
 def test_holdout_digest_is_pinned() -> None:
-    if corpus_digest(HOLDOUT) != HOLDOUT_DIGEST:
+    pinned = json.loads(THRESHOLDS.read_text(encoding="utf-8")).get("holdout_digest")
+    if not pinned or corpus_digest(HOLDOUT) != pinned:
         pytest.fail("set tenuto da parte modificato")
 
 

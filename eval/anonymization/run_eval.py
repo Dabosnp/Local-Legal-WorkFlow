@@ -16,7 +16,27 @@ from llw_eval_anon.cli import run  # noqa: E402
 from llw_eval_anon.gold import GoldSet  # noqa: E402
 from llw_eval_anon.metrics import Prediction  # noqa: E402
 
-_STABILITY_TYPES = ("CF", "PIVA", "IBAN", "EMAIL", "TARGA", "TELEFONO", "RG", "DATA_NASCITA")
+_STABILITY_TYPES = (
+    "CF",
+    "PIVA",
+    "IBAN",
+    "EMAIL",
+    "TARGA",
+    "TELEFONO",
+    "RG",
+    "DATA_NASCITA",
+    "PERSONA",
+    "SOCIETA",
+    "INDIRIZZO",
+)
+_TITLES = re.compile(
+    r"\b(avv|dott|dott\.ssa|dr|sig|sig\.ra|prof|ing|geom|rag|arch|notaio)\b\.?",
+    re.IGNORECASE,
+)
+_LEGAL_FORMS = re.compile(
+    r"\b(s\.?\s?r\.?\s?l\.?s?|s\.?\s?p\.?\s?a|s\.?\s?a\.?\s?s|s\.?\s?n\.?\s?c)\b\.?",
+    re.IGNORECASE,
+)
 _MONTHS = "gen feb mar apr mag giu lug ago set ott nov dic".split()
 
 
@@ -57,6 +77,22 @@ def _gold_key(type_: str, value: str) -> str:
         return f"{int(number)}/{full_year}"
     if type_ == "DATA_NASCITA":
         return _date_key(value)
+    if type_ == "PERSONA":
+        words = re.sub(r"[^\w\s]", " ", _TITLES.sub(" ", value).casefold()).split()
+        return " ".join(sorted(words))
+    if type_ == "SOCIETA":
+        name = _LEGAL_FORMS.sub(lambda m: re.sub(r"\W", "", m.group(0)).lower() + " ", value)
+        return " ".join(re.sub(r"[^\w\s]", " ", name.casefold()).split())
+    if type_ == "INDIRIZZO":
+        return " ".join(value.casefold().split())
+    if type_ == "PERSONA":
+        words = re.sub(r"[^\w\s]", " ", _TITLES.sub(" ", value).casefold()).split()
+        return " ".join(sorted(words))
+    if type_ == "SOCIETA":
+        name = _LEGAL_FORMS.sub(lambda m: re.sub(r"\W", "", m.group(0)).lower() + " ", value)
+        return " ".join(re.sub(r"[^\w\s]", " ", name.casefold()).split())
+    if type_ == "INDIRIZZO":
+        return " ".join(value.casefold().split())
     return value.lower()
 
 

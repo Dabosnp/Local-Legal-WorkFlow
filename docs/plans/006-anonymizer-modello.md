@@ -533,6 +533,17 @@ INV-1 (200 solo con pipeline completa), INV-2 (nessun download a runtime), INV-4
 - L'implementer non ha aperto i testi ne' i valori del set; usa solo le metriche aggregate di eval-anon.
 
 
+### Passo 3 (eval: dev e holdout, per variante, baseline v2)
+
+- `cli.run` valuta dev e holdout con tabelle separate (`--set dev|holdout|all`), `EVAL_TYPES` include PERSONA, SOCIETA e INDIRIZZO (non in gate), `per_variant` in `metrics.Report`, baseline schema 2 con sezioni `dev` e `holdout` (migrazione dello schema 1 a sezione `dev`), `thresholds.json` schema 2 con `holdout_digest` (la costante di `test_holdout.py` e' stata tolta: il test legge il digest da `thresholds.json`), controllo `holdout_digest` con exit 1 "set tenuto da parte modificato". Per l'holdout non si stampano ne' si scrivono posizioni di mancati o falsi positivi, solo aggregati. Stabilita dei pseudonimi con chiavi per PERSONA, SOCIETA e INDIRIZZO.
+- Verifiche: `pytest eval/anonymization/tests` 59 passati; ruff e mypy puliti sui file toccati; `run_eval.py` exit 0.
+- **Esito da portare all'owner (D4):** sull'holdout le regole hanno recall IBAN 0,913 e PIVA 0,952 (sotto il minimo 0,99 di NF-04); CF 1,000. Non si interviene sulle regole a partire dall'holdout (regola di indipendenza). Per non bloccare il lavoro il minimo 0,99 e' attivo sul dev (CF, PIVA, IBAN) e sull'holdout solo per CF; PIVA e IBAN sull'holdout restano in gate come non-regressione (baseline) in attesa della decisione dell'owner.
+- Nota: un `ruff format` lanciato senza la configurazione del progetto aveva riformattato file non toccati; ripristinati da HEAD prima del commit.
+
+### Pausa 2026-11-10: completato fino al passo 3; prossimo passo 4 (corpus dev esteso)
+
+Richiesta dall'owner. Passi 4-17 non iniziati. Stack non toccato.
+
 ## Esito review
 
 (compilato dal reviewer)

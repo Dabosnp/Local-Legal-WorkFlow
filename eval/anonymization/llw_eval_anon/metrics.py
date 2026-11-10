@@ -35,8 +35,20 @@ class TypeMetrics:
 
 
 @dataclass
+class VariantMetrics:
+    support: int = 0
+    tp: int = 0
+
+    @property
+    def recall(self) -> float | None:
+        return None if self.support == 0 else self.tp / self.support
+
+
+@dataclass
 class Report:
     per_type: dict[str, TypeMetrics] = field(default_factory=dict)
+    # Keyed "TYPE/variant": counts only, never values.
+    per_variant: dict[str, VariantMetrics] = field(default_factory=dict)
     documents: int = 0
     docs_with_leak_evaluated: int = 0
     docs_with_leak_all: int = 0
@@ -70,6 +82,10 @@ class Report:
                 }
                 for t, m in sorted(self.per_type.items())
             },
+            "per_variant": {
+                k: {"support": v.support, "tp": v.tp, "recall": v.recall}
+                for k, v in sorted(self.per_variant.items())
+            },
             "false_negatives": list(self.false_negatives),
             "false_positives": list(self.false_positives),
             "leaks": list(self.leaks),
@@ -100,6 +116,9 @@ def _evaluate_document(
         metrics = report.per_type[g.type]
         metrics.support += 1
         found = any(p.type == g.type and p.start <= g.start and p.end >= g.end for p in predictions)
+        variant = report.per_variant.setdefault(f"{g.type}/{g.variant}", VariantMetrics())
+        variant.support += 1
+        variant.tp += int(found)
         if not found:
             metrics.fn += 1
             report.false_negatives.append(f"{doc.doc_id}:{g.start}-{g.end}:{g.type}")
