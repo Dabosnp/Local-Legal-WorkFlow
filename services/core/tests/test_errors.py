@@ -42,6 +42,9 @@ def test_messages_have_no_interpolation_slots() -> None:
     for spec in CATALOG.values():
         assert "{" not in spec.message
         assert "%" not in spec.message
+        # No control characters (e.g. a CR from an unescaped backslash sequence).
+        if not all(ch.isprintable() for ch in spec.message):
+            pytest.fail("messaggio del catalogo con caratteri non stampabili")
 
 
 def test_core_error_str_is_only_the_code() -> None:

@@ -66,7 +66,7 @@ CATALOG: Final[Mapping[ErrorCode, ErrorSpec]] = {
     ErrorCode.LOCAL_MODEL_MISSING: ErrorSpec(
         503,
         "api_error",
-        "Il modello locale non è installato. L'amministratore deve eseguire .\run.ps1 models-pull.",
+        "Il modello locale non è installato. L'amministratore deve eseguire .\\run.ps1 models-pull.",
     ),
     ErrorCode.LOCAL_MODEL_TIMEOUT: ErrorSpec(
         504,
