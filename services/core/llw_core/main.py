@@ -3,13 +3,20 @@
 import logging
 import time
 import uuid
-from collections.abc import Awaitable, Callable
+from collections.abc import AsyncIterator, Awaitable, Callable
+from contextlib import asynccontextmanager
 
+import httpx
 from fastapi import FastAPI, Request, Response
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+from starlette.exceptions import HTTPException as StarletteHTTPException
 
+from llw_core.api import openai_compat
+from llw_core.auth import key_digest
+from llw_core.errors import CoreError, ErrorCode, error_response
 from llw_core.health import ClientFactory, default_client, router
+from llw_core.llm.ollama import OllamaClient
 from llw_core.logging_json import configure_logging
 from llw_core.settings import Settings, load_settings
 
@@ -20,9 +27,36 @@ def create_app(
     settings: Settings | None = None, client_factory: ClientFactory = default_client
 ) -> FastAPI:
     configure_logging()
-    app = FastAPI(title="llw-core", docs_url=None, redoc_url=None, openapi_url=None)
-    app.state.settings = settings if settings is not None else load_settings()
+    resolved = settings if settings is not None else load_settings()
+    # One Ollama client for the whole app, built by the same factory used by /ready, so tests
+    # that inject a transport see every outgoing call.
+    ollama = OllamaClient(
+        client_factory(
+            httpx.Timeout(
+                connect=resolved.ollama_connect_timeout_s,
+                read=resolved.ollama_read_timeout_s,
+                write=10.0,
+                pool=5.0,
+            )
+        ),
+        resolved.ollama_url,
+    )
+
+    @asynccontextmanager
+    async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+        yield
+        await ollama.aclose()
+
+    app = FastAPI(
+        title="llw-core", docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan
+    )
+    app.state.settings = resolved
+    app.state.ollama = ollama
     app.state.client_factory = client_factory
+    # Only the digest is kept: the plaintext key is not stored in app.state.
+    app.state.internal_key_digest = key_digest(
+        app.state.settings.core_internal_key.get_secret_value()
+    )
 
     @app.middleware("http")
     async def request_log(
@@ -39,13 +73,15 @@ def create_app(
                 "request_failed",
                 extra={"request_id": request_id, "error_type": type(exc).__name__},
             )
-            response = JSONResponse(status_code=500, content={"error": "internal_error"})
+            response = error_response(ErrorCode.INTERNAL_ERROR)
         response.headers["X-Request-ID"] = request_id
         route = request.scope.get("route")
         template = getattr(route, "path", "unmatched")
+        user_id = getattr(request.state, "user_id", None)
         _log.info(
             "request",
             extra={
+                "user_id": user_id,
                 "request_id": request_id,
                 "status_code": status,
                 "duration_ms": round((time.perf_counter() - start) * 1000, 2),
@@ -54,16 +90,32 @@ def create_app(
         )
         return response
 
+    @app.exception_handler(CoreError)
+    async def core_error_handler(_: Request, exc: CoreError) -> JSONResponse:
+        _log.info("request_error", extra={"error_type": exc.code.value})
+        return error_response(exc.code)
+
     @app.exception_handler(RequestValidationError)
-    async def validation_handler(_: Request, exc: RequestValidationError) -> JSONResponse:
-        detail = [{"loc": e["loc"], "type": e["type"]} for e in exc.errors()]
-        return JSONResponse(status_code=422, content={"detail": detail})
+    async def validation_handler(_: Request, __: RequestValidationError) -> JSONResponse:
+        # No `detail`, no `input`: the body never echoes what the client sent (INV-5).
+        _log.info("request_error", extra={"error_type": ErrorCode.INVALID_REQUEST.value})
+        return error_response(ErrorCode.INVALID_REQUEST)
+
+    @app.exception_handler(StarletteHTTPException)
+    async def http_error_handler(_: Request, exc: StarletteHTTPException) -> JSONResponse:
+        code = {404: ErrorCode.NOT_FOUND, 405: ErrorCode.METHOD_NOT_ALLOWED}.get(
+            exc.status_code, ErrorCode.INTERNAL_ERROR
+        )
+        _log.info("request_error", extra={"error_type": code.value})
+        return error_response(code, exc.status_code)
 
     @app.exception_handler(Exception)
-    async def generic_handler(_: Request, __: Exception) -> JSONResponse:
-        return JSONResponse(status_code=500, content={"error": "internal_error"})
+    async def generic_handler(_: Request, exc: Exception) -> JSONResponse:
+        _log.error("request_error", extra={"error_type": type(exc).__name__})
+        return error_response(ErrorCode.INTERNAL_ERROR)
 
     app.include_router(router)
+    app.include_router(openai_compat.router)
     return app
 
 

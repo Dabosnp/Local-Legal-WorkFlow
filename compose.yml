@@ -59,6 +59,10 @@ services:
       ENABLE_IMAGE_GENERATION: "false"
       ENABLE_CODE_INTERPRETER: "false"
       ENABLE_CODE_EXECUTION: "false"
+      ENABLE_TITLE_GENERATION: "false"
+      ENABLE_TAGS_GENERATION: "false"
+      ENABLE_FOLLOW_UP_GENERATION: "false"
+      ENABLE_AUTOCOMPLETE_GENERATION: "false"
     volumes:
       - webui-data:/app/backend/data
     healthcheck:
@@ -79,6 +83,8 @@ services:
     read_only: true
     tmpfs: [/tmp]
     networks: [internal, llm]
+    environment:
+      LOCAL_MODEL: ${LOCAL_MODEL:-qwen3:1.7b}
     secrets: [litellm_master_key, core_internal_key, audit_db_key]
     volumes:
       - core-data:/data/core

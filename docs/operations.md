@@ -55,6 +55,57 @@ Altri comandi: `.\run.ps1 down` (non cancella mai i volumi), `.\run.ps1 logs`, `
 - `test_egress.ps1`, per ogni cella: `RAGGIUNTO` (la sonda e riuscita), `BLOCCATO` (la sonda e stata eseguita ed e fallita; vale solo se il controllo interno dello stesso namespace e riuscito), `ERRORE` (la sonda non ha potuto girare o il suo controllo e fallito: risultato non valido, mai conteggiato come superato). Exit code: 0 conforme, 1 violazione, 2 almeno un ERRORE.
 - Dopo ogni aggiornamento di Docker Desktop rieseguire `bash tests/security/spike_egress.sh` (ADR 004).
 
+## Chat locale
+
+### Modelli virtuali
+
+Il core espone a Open WebUI tre modelli (`GET /v1/models`):
+
+| Modello | Cosa fa oggi |
+|---|---|
+| `studio-locale` | Inoltra la chat a Ollama (`LOCAL_MODEL`), in streaming; nessuna chiamata a litellm o anonymizer (F-03). |
+| `archivio-locale` | Segnaposto: risponde che la modalita non e ancora disponibile. |
+| `studio-cloud-anonimizzato` | Segnaposto: risponde che la modalita non e ancora disponibile e che nessun dato e stato inviato. |
+
+### Chiave interna
+
+`secrets/core_internal_key` e generata da `up` (solo se assente) ed e usata da `webui` per autenticarsi al core. Il core accetta solo richieste con `Authorization: Bearer <chiave>`; l'identita dell'utente arriva dagli header `X-OpenWebUI-*` (ADR 009). Rigenerare la chiave richiede il riavvio di `webui` e `core`.
+
+### Errori frequenti
+
+| Messaggio / codice | Causa | Rimedio |
+|---|---|---|
+| `local_model_missing` | Il modello non e stato scaricato | `.\run.ps1 models-pull` |
+| `local_model_unavailable` | Ollama non raggiungibile | `docker compose ps`, riavviare `ollama` |
+| `local_model_timeout` | Latenza su CPU oltre `OLLAMA_READ_TIMEOUT_S` (300 s tra due chunk) | Richieste piu brevi; attendere il caricamento del modello |
+| `user_identity_missing` | Open WebUI non ha inviato l'identita | Verificare `ENABLE_FORWARD_USER_INFO_HEADERS=true` |
+| `auth_invalid` | Chiave interna errata | Rieseguire `.\run.ps1 up` e riavviare `webui` e `core` |
+
+### Test manuale nel browser
+
+1. `.\run.ps1 up`, poi `.\run.ps1 models-pull` se il modello non c'e.
+2. Aprire `http://127.0.0.1:3000` e creare il primo account (diventa admin).
+3. Pannello di amministrazione, Impostazioni, Connessioni: una sola connessione OpenAI verso `http://core:8000/v1`, con i tre modelli.
+4. Nuova chat con `studio-locale`: "Ciao, rispondi in una frase". La risposta arriva in streaming e il pulsante di stop interrompe la generazione.
+5. Scegliere `archivio-locale` e poi `studio-cloud-anonimizzato`: compare il messaggio "non ancora disponibile".
+6. `docker compose stop ollama`, inviare un messaggio con `studio-locale`: compare l'errore italiano "Il modello locale non e raggiungibile..."; poi `docker compose start ollama`. Provare anche a fermare ollama durante una risposta lunga (errore a meta stream).
+7. `.\run.ps1 logs`: nessun testo dei messaggi; `user_id` nei log del core uguale all'id dell'utente.
+8. Facoltativo (F-04): creare un secondo utente non admin e verificare che non veda la chat del primo.
+
+### Smoke di integrazione
+
+Con lo stack attivo e il modello scaricato:
+
+```powershell
+$env:LLW_RUNTIME_TESTS='1'; uv run --project services/core pytest tests/integration -m docker -v; Remove-Item Env:LLW_RUNTIME_TESTS
+```
+
+Il test fallisce (non viene saltato) se un container non e attivo o il modello manca. Verifica anche che il prompt non compaia in nessun log.
+
+### Latenza su CPU
+
+Misure sulla macchina di sviluppo con `qwen3:1.7b`, `think` disattivato, `max_tokens` 32: primo token circa 3,3 s al primo caricamento del modello, circa 0,2 s a modello caldo. Con modelli piu grandi o prompt lunghi i tempi crescono; i timeout sono `OLLAMA_CONNECT_TIMEOUT_S` (5 s) e `OLLAMA_READ_TIMEOUT_S` (300 s).
+
 ## Aggiornamento e rollback
 
 Da completare.

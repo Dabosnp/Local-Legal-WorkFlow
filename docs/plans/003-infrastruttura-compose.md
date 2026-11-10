@@ -622,7 +622,7 @@ Commit di correzione:
 - 06660e4 il test runtime INV-5 falliva in circa 1 esecuzione su 4 con la nuova verifica (`docker logs --since` troncato al secondo e clock host/VM diversi di frazioni di secondo): margine di 5 s su `since` (il marker è unico). Dopo la correzione 8 esecuzioni su 8 verdi.
 - 55dda3e `docs/licenses.md`: PSF, SQLite, PyTorch, busybox, modelli Docling e Open WebUI marcati "eccezione approvata dall'owner, 2026-11-09" (approvazione comunicata dal coordinatore); sezione Escalation svuotata.
 
-Verifiche del giro 2: `.un.ps1 test` verde; `test-security` con stack spento: 81 passati e 10 saltati; dopo `.un.ps1 up` (48 s, 5 healthy): 10 test runtime passati e `test_egress.ps1` conforme, inclusa la colonna "IP su llm" BLOCCATO per webui, anonymizer e ollama; ruff, format e mypy su `tests/security` verdi. Stack spento con `run.ps1 down` (senza `-v`).
+Verifiche del giro 2: `.\run.ps1 test` verde; `test-security` con stack spento: 81 passati e 10 saltati; dopo `.\run.ps1 up` (48 s, 5 healthy): 10 test runtime passati e `test_egress.ps1` conforme, inclusa la colonna "IP su llm" BLOCCATO per webui, anonymizer e ollama; ruff, format e mypy su `tests/security` verdi. Stack spento con `run.ps1 down` (senza `-v`).
 
 ## Esito review
 

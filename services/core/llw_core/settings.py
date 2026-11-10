@@ -25,6 +25,13 @@ class Settings(BaseSettings):
     ollama_url: str = "http://ollama:11434"
     litellm_url: str = "http://litellm:4000"
     ready_timeout_s: float = 2.0
+    # Required (TRD 5): without it the service does not start. Read from LOCAL_MODEL.
+    local_model: str = Field(min_length=1)
+    ollama_connect_timeout_s: float = 5.0
+    # Max wait between two chunks (the whole answer when not streaming). To be tuned on CPU.
+    ollama_read_timeout_s: float = 300.0
+    # Reasoning of qwen3 on CPU adds a lot of latency; message.thinking is never forwarded.
+    ollama_think: bool = False
 
     @field_validator("audit_db_key_file")
     @classmethod

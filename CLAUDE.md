@@ -74,4 +74,5 @@ Regole operative del progetto "AI privata per lo studio legale". Il cosa è in [
 - ADR aperte: 007, 008.
 - Licenze: [docs/licenses.md](docs/licenses.md).
 - Piano 003 (infrastruttura Compose, fase 2): CHIUSO (merge in main).
-- Servizi implementati: skeleton di core e anonymizer; stack Compose a 5 servizi e 4 reti.
+- Piano 004 (chat locale e identità, fase 3): CHIUSO (merge in main).
+- Servizi implementati: core con autenticazione con chiave interna, identità da header, /v1/models e /v1/chat/completions per studio-locale con prompt di sistema fisso (archivio e cloud come segnaposto); anonymizer skeleton; stack Compose a 5 servizi e 4 reti.
