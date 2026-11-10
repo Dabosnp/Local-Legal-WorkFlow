@@ -93,3 +93,7 @@ def test_validators_agree_with_the_gold_set() -> None:
             if ok == (e.variant == "checksum_invalid"):
                 pytest.fail(f"validatore in disaccordo con il gold: {doc.doc_id}")
     assert checked > 400
+
+
+def test_iban_validator_accepts_line_breaks_between_groups() -> None:
+    assert iban_is_valid("IT60 X054 2811\n1010 0000 0123 456")

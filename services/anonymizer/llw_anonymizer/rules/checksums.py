@@ -111,7 +111,7 @@ def piva_is_valid(s: str) -> bool:
 def iban_is_valid(s: str) -> bool:
     if len(s) > 60 or not s.isascii():
         return False
-    iban = s.replace(" ", "").upper()
+    iban = "".join(s.split()).upper()
     expected = IBAN_LENGTHS.get(iban[:2])
     if expected is None or len(iban) != expected:
         return False
