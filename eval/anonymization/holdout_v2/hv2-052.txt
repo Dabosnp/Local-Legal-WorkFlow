@@ -1,0 +1,11 @@
+ALLEGATO 4 – ELENCO FORNITORI CON CREDITI SCADUTI
+(procedura di composizione negoziata, esperto: dott. Ireneo Mastrapasqua)
+
+Fornitore                                   P.IVA          Sede                                              Credito
+Ferramenta Industriale Murgiana S.r.l.      47526930632    Via Appia Antica 14, 70022 Altamura (BA)          € 11.240,00
+Imballaggi Puglia Sud S.n.c.                52597250217    S.P. 236 km 4,200, 70023 Gioia del Colle (BA)  € 3.918,50
+Trasporti Laterza di Colonna Vito & C. S.a.s. 95013100961    Via Taranto 77, 74014 Laterza (TA)               € 7.602,00
+Energia Verde Apulia S.p.A.                 60718810820    P.zza Garibaldi 3, 70122 Bari               € 24.880,13
+Studio Commerciale Pastore Ruggieri         50419160481    Via Sparano da Bari 101, 70121 Bari               € 4.160,00
+
+Nota: la partita IVA della Energia Verde Apulia S.p.A. riportata in fattura non supera il controllo formale; chiedere conferma al referente Leonardo Abbaticchio (l.abbaticchio@energiaverdeapulia.example).
