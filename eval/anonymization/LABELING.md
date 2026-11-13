@@ -51,6 +51,8 @@ private, condomini con denominazione.
 - La forma giuridica sta nello span ("Ortofrutta Valdera S.r.l.", "Studio Associato Pezzali
   Cerutti", "Consorzio Irriguo Basso Lodigiano soc. coop.").
 - Articolo e parole di raccordo fuori dallo span ("la ", "della ", "presso la ").
+- Forme brevi, sigle e marchi usati per designare la societa' dopo la prima menzione ("la RCU",
+  "la Zefiro", "Hofmeister") sono SOCIETA, come le societa' estere (GmbH, Ltd, SAS, B.V., AG, Inc.).
 - Varianti: `uppercase` se tutto in maiuscolo; altrimenti `plain`.
 - Enti pubblici, uffici giudiziari, ordini professionali e autorita' sono decoy `institution`
   (vedi sotto). Un marchio citato come prodotto ("una lavatrice") non e' una societa'.
@@ -66,7 +68,10 @@ Toponimo con civico (o "snc", "s.n.", "km"), piu' CAP, citta' e provincia se con
 - Varianti: `uppercase` (tutto maiuscolo), `abbreviated` (toponimo abbreviato: V.le, P.zza, C.so,
   P.le, Str.), `rural` (frazione, localita', contrada, strada statale o provinciale con km, podere,
   cascina), `foreign` (indirizzo fuori dall'Italia), altrimenti `plain`. Si applica la prima in
-  quest'ordine.
+  quest'ordine. Sono `rural` anche zona industriale/artigianale/produttiva con lotto, masseria,
+  baglio, maso, borgo e "Regione ..." ligure; sono `abbreviated` anche L.go e Vic.
+- Un toponimo senza civico usato come riferimento ("all'altezza di via Emilia Ovest") non e'
+  INDIRIZZO; si etichetta come decoy `place` quando e' plausibile che venga mascherato.
 - Una citta' da sola ("nato a Cremona", "residente in Pavia", "Tribunale di Lecco") e' decoy
   `place`, non INDIRIZZO (limite noto: quasi-identificatore coperto solo dall'anteprima, D7).
 

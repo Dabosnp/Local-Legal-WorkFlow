@@ -1,0 +1,13 @@
+codice;ragione_sociale;indirizzo;paese;iban;referente
+F001;Hofmeister Antriebstechnik GmbH;Leopoldstraße 112, 80802 München;DE;DE19700500000002008451;Kofler Anneliese
+F002;Kessler Präzision AG;Industriestrasse 44, CH-8304 Wallisellen;CH;CH9300762011623852957;Kessler Urs
+F003;Lemaire Logistique SAS;12 rue des Tanneurs, 69002 Lyon;FR;FR8820041010050500013026806;Lemaire J.-B.
+F004;Industrias Cárnicas Fernández Ruiz SA;Calle Mayor 14, 3.º B, 28013 Madrid;ES;ES9121000418450200051332;Fernández Ruiz Miguel Ángel
+F005;Alpenmilch Vertriebs GmbH;Mariahilfer Straße 88/2/14, 1070 Wien;AT;AT611904300234573201;Huber-Steiner Gerlinde
+F006;Brasserie Vandenbroucke SRL;Rue de la Loi 155 bus 3, 1040 Etterbeek;BE;BE68539007547034;Vandenbroucke Lieve
+F007;Moselle Fiduciaire S.à r.l.;Grand-Rue 18, L-1660 Luxembourg;LU;LU280019400644750000;Weber Marc
+F008;Melita Shipping Agency Ltd;Triq il-Kbira 22, Mosta MST 1012, Malta;MT;MT68XMLT011000012345MTLCAST001S;Camilleri Joseph
+F009;Titano Servizi Fiduciari S.p.A.;Via III Settembre 14, 47891 Dogana, Repubblica di San Marino;SM;SM86U0322509800000000270100;Gasperoni Loris
+F010;Pinecrest Analytics Inc.;1840 Harbor View Drive, Suite 310, Tampa, FL 33602, USA;US;-;Whitfield Dana
+F011;Lusitânia Cortiças Lda;Rua das Flores 101, 4050-265 Porto;PT;PT50000201231234567890154;Sousa Pereira Inês
+F012;Gallagher Seafoods DAC;Unit 7, Ringaskiddy Business Park, Co. Cork, P43 XY12;IE;IE92XIEB93115212345678;Gallagher Ciarán

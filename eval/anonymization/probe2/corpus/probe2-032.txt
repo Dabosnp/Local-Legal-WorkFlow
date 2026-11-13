@@ -1,0 +1,13 @@
+INVOICE / FATTURA No. INV-26-1187
+Date: 12/11/2026
+
+Seller: NORDIC TIMBER AB, Hamngatan 14, 111 47 Stockholm, Sweden, VAT SE556677889901
+Buyer: Segheria Valle Brembana, Frazione Cornalba, Località Ponte Vecchio 8, 24017 Serina (BG), P.IVA 03421790167
+
+Item: spruce boards shipped from Sundsvall to Bergamo, code NT-SPR-45x150 | SEK 214.300
+Freight by Dansk Fragt ApS, Vesterbrogade 101, 1620 København V, account DK50 0040 0440 1162 43.
+Insurance: policy held by Nordic Timber with Aarhus Søforsikring A/S.
+
+Payment: SE45 5000 0000 0583 9825 7466
+Finnish branch: FI21 1234 5600 0007 85
+Contact: Lars-Erik Nyström, +46 8 555 123 40, lars-erik.nystrom@nordictimber.example
