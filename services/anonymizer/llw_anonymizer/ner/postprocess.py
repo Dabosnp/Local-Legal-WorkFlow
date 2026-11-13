@@ -1,0 +1,204 @@
+"""From token predictions to entity spans (pure, no torch).
+
+Steps: BIO aggregation; trimming of spaces and outer punctuation; extension to whole words
+(a word half labeled is a leak); union of adjacent pieces of the same type; addresses glued to
+their postcode, city and province, and a city alone dropped (D7); titles cut from persons (D7);
+public bodies dropped from companies (D7); a score threshold per type.
+"""
+
+from __future__ import annotations
+
+import re
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass
+
+from llw_anonymizer.entities import EntityType, Span
+from llw_anonymizer.ner.labels import LabelMap, split_label
+
+# Proposed in plan 006 (step 8); fixed on the dev corpus only at step 14.
+DEFAULT_THRESHOLDS: Mapping[EntityType, float] = {
+    EntityType.PERSONA: 0.5,
+    EntityType.SOCIETA: 0.5,
+    EntityType.INDIRIZZO: 0.5,
+}
+
+_TITLES = re.compile(
+    r"(?:(?:avv|avvocat[oa]|dott|dott\.ssa|dottor|dottoressa|dr|sig|sig\.ra|sig\.na|signor|signora"
+    r"|prof|prof\.ssa|professor|ing|geom|rag|arch|notaio|giudice|cons|isp|brig|mar|don|on|egr"
+    r"|gent\.mo|gent\.ma|spett|ill\.mo|cav|comm|p\.i|per\.ind|ass\.\s?capo|teste)\.?\s+)+",
+    re.IGNORECASE,
+)
+# Public bodies, courts, authorities and professional orders are not masked (D7).
+_INSTITUTION = re.compile(
+    r"(?:tribunale|corte|procura|prefettura|questura|comune|regione|provincia\s+di|ministero"
+    r"|agenzia\s+delle|inps|inail|asl|ausl|camera\s+di\s+commercio|consiglio\s+(?:dell'ordine|di\s+stato)"
+    r"|ordine\s+degli|garante|giudice\s+di\s+pace|cass\b|cass\.|cons\.\s?stato|tar\b|t\.a\.r\."
+    r"|ufficio|carabinieri|polizia|guardia\s+di\s+finanza|vigili\s+del\s+fuoco|repubblica"
+    r"|stato\s+italiano|conservatoria|catasto|archivio\s+notarile|cancelleria)",
+    re.IGNORECASE,
+)
+_OUTER = " \t\r\n,;:\"'«»“”‘’[]{}<>"
+_ADDRESS_GAP = re.compile(r"[\s,()\-–/]{0,4}")
+_LAST_TOKEN = re.compile(r"[^\s]+$")
+_MERGE_GAP = re.compile(r"[ \t]{0,2}|\n|[ \t]?-\n")
+
+
+@dataclass(frozen=True)
+class TokenPrediction:
+    """One token: character offsets in the text, model label and its probability."""
+
+    start: int
+    end: int
+    label: str
+    score: float
+
+
+@dataclass
+class _Piece:
+    name: str
+    start: int
+    end: int
+    scores: list[float]
+
+    @property
+    def score(self) -> float:
+        return sum(self.scores) / len(self.scores)
+
+
+def _aggregate(tokens: Sequence[TokenPrediction], labels: LabelMap) -> list[_Piece]:
+    pieces: list[_Piece] = []
+    current: _Piece | None = None
+    for token in tokens:
+        if token.end <= token.start:
+            continue
+        tag, name = split_label(token.label)
+        known = name in labels.types or name in labels.context
+        if tag == "O" or not known:
+            current = None
+            continue
+        if tag == "I" and current is not None and current.name == name:
+            current.end = token.end
+            current.scores.append(token.score)
+            continue
+        current = _Piece(name, token.start, token.end, [token.score])
+        pieces.append(current)
+    return pieces
+
+
+def _trim(text: str, start: int, end: int) -> tuple[int, int]:
+    while start < end and text[start] in _OUTER + ".-)":
+        start += 1
+    while end > start and text[end - 1] in _OUTER:
+        end -= 1
+    if end > start and text[end - 1] == ")" and "(" not in text[start:end]:
+        end -= 1
+    return start, end
+
+
+def _whole_words(text: str, start: int, end: int) -> tuple[int, int]:
+    while start > 0 and text[start - 1].isalnum() and start < end:
+        start -= 1
+    while end < len(text) and text[end].isalnum() and end > start:
+        end += 1
+    # The period of an abbreviation belongs to the entity ("S.r.l.", "Rossi M.", "& C.").
+    if end < len(text) and text[end] == ".":
+        last = _LAST_TOKEN.search(text, start, end)
+        if last is not None and ("." in last.group() or len(last.group()) <= 2):
+            end += 1
+    return start, end
+
+
+def _clean(text: str, pieces: list[_Piece]) -> list[_Piece]:
+    cleaned: list[_Piece] = []
+    for piece in pieces:
+        start, end = _trim(text, piece.start, piece.end)
+        if start >= end:
+            continue
+        start, end = _whole_words(text, start, end)
+        cleaned.append(_Piece(piece.name, start, end, piece.scores))
+    return cleaned
+
+
+def _join_same_type(
+    text: str, spans: list[tuple[EntityType, int, int, list[float]]]
+) -> list[tuple[EntityType, int, int, list[float]]]:
+    spans.sort(key=lambda s: (s[1], s[2]))
+    joined: list[tuple[EntityType, int, int, list[float]]] = []
+    for type_, start, end, scores in spans:
+        if joined:
+            last_type, last_start, last_end, last_scores = joined[-1]
+            gap = text[last_end:start] if start >= last_end else ""
+            if last_type == type_ and (start < last_end or _MERGE_GAP.fullmatch(gap)):
+                joined[-1] = (type_, last_start, max(end, last_end), last_scores + scores)
+                continue
+        joined.append((type_, start, end, scores))
+    return joined
+
+
+def _addresses(
+    text: str, pieces: list[_Piece], labels: LabelMap
+) -> list[tuple[EntityType, int, int, list[float]]]:
+    """Address pieces (street, number, postcode, city, province) glued into whole addresses."""
+    relevant = sorted(
+        (
+            p
+            for p in pieces
+            if labels.types.get(p.name) == EntityType.INDIRIZZO or p.name in labels.context
+        ),
+        key=lambda p: (p.start, p.end),
+    )
+    groups: list[list[_Piece]] = []
+    for piece in relevant:
+        if groups:
+            last = groups[-1][-1]
+            gap = text[last.end : piece.start] if piece.start >= last.end else ""
+            if piece.start < last.end or _ADDRESS_GAP.fullmatch(gap):
+                groups[-1].append(piece)
+                continue
+        groups.append([piece])
+    result: list[tuple[EntityType, int, int, list[float]]] = []
+    for group in groups:
+        core = [p for p in group if p.name not in labels.context]
+        if not core:
+            continue  # a city, postcode or province alone stays readable (D7)
+        start = min(p.start for p in group)
+        end = max(p.end for p in group)
+        if end < len(text) and text[end] == ")" and "(" in text[start:end]:
+            end += 1
+        result.append((EntityType.INDIRIZZO, start, end, [s for p in core for s in p.scores]))
+    return result
+
+
+def _cut_title(text: str, start: int, end: int) -> int:
+    match = _TITLES.match(text, start, end)
+    return match.end() if match is not None and match.end() < end else start
+
+
+def to_spans(
+    text: str,
+    tokens: Sequence[TokenPrediction],
+    labels: LabelMap,
+    thresholds: Mapping[EntityType, float] = DEFAULT_THRESHOLDS,
+) -> list[Span]:
+    pieces = _clean(text, _aggregate(tokens, labels))
+    candidates: list[tuple[EntityType, int, int, list[float]]] = [
+        (labels.types[p.name], p.start, p.end, p.scores)
+        for p in pieces
+        if p.name in labels.types and labels.types[p.name] != EntityType.INDIRIZZO
+    ]
+    candidates = _join_same_type(text, candidates)
+    candidates += _addresses(text, pieces, labels)
+    spans: list[Span] = []
+    for type_, start, end, scores in candidates:
+        score = sum(scores) / len(scores)
+        if score < thresholds.get(type_, 1.0):
+            continue
+        if type_ == EntityType.PERSONA:
+            start = _cut_title(text, start, end)
+        if type_ == EntityType.SOCIETA and _INSTITUTION.match(text, start, end):
+            continue
+        start, end = _trim(text, start, end)
+        if start < end and any(c.isalnum() for c in text[start:end]):
+            spans.append(Span(type_, start, end, round(score, 4)))
+    spans.sort(key=lambda s: (s.start, s.end))
+    return spans
