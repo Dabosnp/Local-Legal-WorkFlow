@@ -6,8 +6,8 @@ Guida operativa per l'installazione e la gestione del sistema. Le sezioni su agg
 
 - Windows 11 con Docker Desktop (backend WSL2) avviato; PowerShell 5.1 (quello di Windows) o `pwsh`.
 - `uv` (stessa versione della CI, 0.12.19) per i test.
-- Memoria: i limiti dei container sono pensati per circa 22 GB (solo CPU): core 1 GB, anonymizer 512 MB, litellm 1 GB, webui 2 GB, ollama 12 GB. Sono proposte da confermare.
-- Spazio su disco: circa 6,5 GB per l'immagine di Open WebUI, 1,8 GB per LiteLLM, 1 GB per Ollama e circa 1,4 + 1,2 GB per i due modelli.
+- Memoria: i limiti dei container sono pensati per circa 24,5 GB (solo CPU): core 1 GB, anonymizer 3 GB (modello NER, piano 006; misurati circa 0,55 GB a riposo e 0,63 GB dopo un'analisi di 2.000 parole), litellm 1 GB, webui 2 GB, ollama 12 GB. Sono proposte da confermare.
+- Spazio su disco: circa 6,5 GB per l'immagine di Open WebUI, 1,8 GB per LiteLLM, 1 GB per Ollama, circa 2,7 GB per l'immagine dell'anonymizer (PyTorch CPU e pesi del modello NER; `docker image inspect` riporta circa 4,2 GB perche' somma anche il contenuto compresso) e circa 1,4 + 1,2 GB per i due modelli di Ollama. L'anonymizer diventa healthy circa 20 s dopo l'avvio (caricamento del modello e verifica degli hash, `start_period` 120 s).
 
 ## Primo avvio
 

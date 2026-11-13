@@ -112,10 +112,17 @@ services:
     read_only: true
     tmpfs: [/tmp]
     networks: [internal]
+    environment:
+      # Plan 006 (ADR 010): NER model in the image, no download at runtime (INV-2).
+      ANON_NUM_THREADS: ${ANON_NUM_THREADS:-4}
+      ANON_ANALYZE_TIMEOUT_S: ${ANON_ANALYZE_TIMEOUT_S:-20}
+      ANON_MAX_CHARS: ${ANON_MAX_CHARS:-60000}
     healthcheck:
       <<: *pyhealth
       test: ["CMD", "python", "-c", "import urllib.request;urllib.request.urlopen('http://127.0.0.1:8000/health',timeout=3)"]
-    mem_limit: 512m
+      # /health is the readiness: 200 only once the model is loaded (D10, D12).
+      start_period: 120s
+    mem_limit: 3g
 
   ollama:
     <<: *hardening

@@ -645,6 +645,15 @@ Scelta: proseguire **e** correggere le regole. Il gate provvisorio resta finché
 - `tests_model/test_leaks.py`: tutto il corpus dev (153 documenti) attraverso la pipeline con il modello reale, logger root a DEBUG con controllo positivo, stdout/stderr catturati: nessun valore del gold (>= 4 caratteri) compare. `tests_model` 9 passati in 70 s.
 - Verifiche: test di sicurezza statici 117 passati; mypy del core su `tests/security` pulito; ruff, format, mypy dell'anonymizer puliti. I test runtime (`-m docker`) richiedono l'immagine nuova nello stack: eseguiti al passo 13, dopo la ricostruzione del solo servizio `anonymizer`.
 
+### Passo 13 (Compose e immagine)
+
+- `compose.yml`, solo il servizio `anonymizer`: `environment` con `ANON_NUM_THREADS`, `ANON_ANALYZE_TIMEOUT_S`, `ANON_MAX_CHARS` (default 4, 20, 60000 se vuoti), `healthcheck.start_period: 120s`, `mem_limit: 3g`. Reti, porte, `read_only`, `tmpfs`, `user` invariati. `.env.example`: le tre variabili, vuote, con commento (nessun segreto). `docs/operations.md`: memoria (totale circa 24,5 GB) e disco aggiornati.
+- `tests/security/test_anonymizer_image.py` (nuovo, `docker`): variabili offline e `ANON_MODEL_DIR`, `fetch_model.py --verify-only` -> 0, solo estensioni ammesse in `/app/model`, utente 10001 senza scrittura su `/app/model`, `/health` 200, `torch.version.cuda` None.
+- Ricostruito e ricreato **solo** il servizio `anonymizer` (`docker compose build anonymizer`, `docker compose up -d --no-deps anonymizer`); gli altri container e i volumi non sono stati toccati. Healthy 18 s dopo il riavvio; `model_loaded` 10,1 s (verifica degli hash compresa).
+- `docker stats`: 554 MiB a riposo, 632 MiB dopo due analisi di `bench-2000` (limite 3 GiB). Le due richieste HTTP dal container: 200, 108 entita', 5,15 s e 5,03 s (`model_ms` 4.994): il budget D12 si valuta al passo 15.
+- `.\run.ps1 test-security`: statici 117 passati (17 saltati senza stack), runtime 17 passati (compresi `test_anonymizer_image.py` e il probe dei log che ora trova `analyze_done`), `test_egress.ps1` verde (anonymizer: solo rete interna, egress BLOCCATO), porta di webui solo su 127.0.0.1:3000. `test_networks.py`, `test_secrets.py`, `test_egress.ps1` invariati.
+- Nota per la shell: con Git Bash `docker exec ... /app/...` richiede `MSYS_NO_PATHCONV=1` (conversione dei percorsi); i test Python non ne risentono.
+
 ## Esito review
 
 (compilato dal reviewer)
