@@ -6,10 +6,18 @@ No logging, no printing, no content in exception messages (INV-4, INV-5).
 import re
 from collections.abc import Sequence
 from dataclasses import dataclass, field
+from typing import Protocol
 
 from llw_anonymizer.entities import EntityType, Span
 from llw_anonymizer.models import MappingEntry
-from llw_anonymizer.names import address_key, company_key, person_key
+from llw_anonymizer.names import (
+    address_key,
+    company_key,
+    company_name,
+    is_reduced_person,
+    link_reduced,
+    person_key,
+)
 from llw_anonymizer.rules.dates import to_iso
 
 _TOKEN = re.compile(r"\[(" + "|".join(t.value for t in EntityType) + r")_([0-9]{1,9})\]")
@@ -80,8 +88,67 @@ def _existing_maxima(text: str) -> dict[str, int]:
     return maxima
 
 
-def pseudonymize(text: str, spans: Sequence[Span]) -> PseudonymizationResult:
-    """Replace each span with ``[TYPE_n]``; the spans refer to the original ``text``."""
+class Known(Protocol):
+    """An entity already pseudonymized in the conversation (``models.KnownEntity``)."""
+
+    @property
+    def type(self) -> EntityType: ...
+
+    @property
+    def value(self) -> str: ...
+
+    @property
+    def pseudonym(self) -> str: ...
+
+
+def _keys(
+    text: str, ordered: Sequence[Span], known: Sequence[Known]
+) -> list[tuple[EntityType, str]]:
+    """Canonical key of every span; reduced names and bare company names are linked (D8)."""
+    full_people = [
+        text[s.start : s.end]
+        for s in ordered
+        if s.type is EntityType.PERSONA and not is_reduced_person(text[s.start : s.end])
+    ] + [k.value for k in known if k.type is EntityType.PERSONA and not is_reduced_person(k.value)]
+    companies = [text[s.start : s.end] for s in ordered if s.type is EntityType.SOCIETA] + [
+        k.value for k in known if k.type is EntityType.SOCIETA
+    ]
+    # A reduced form that is itself a known entity keeps the known pseudonym.
+    known_reduced = {
+        person_key(k.value)
+        for k in known
+        if k.type is EntityType.PERSONA and is_reduced_person(k.value)
+    }
+    keys: list[tuple[EntityType, str]] = []
+    for span in ordered:
+        raw = text[span.start : span.end]
+        key = normalize(span.type, raw)
+        if span.type is EntityType.PERSONA and is_reduced_person(raw) and key not in known_reduced:
+            linked = link_reduced(raw, full_people)
+            key = linked if linked is not None else "reduced:" + key
+        elif span.type is EntityType.SOCIETA and company_name(raw) == key:
+            # A company named without its legal form: linked only if unique.
+            full = {
+                company_key(c)
+                for c in companies
+                if company_name(c) == key and company_key(c) != key
+            }
+            if len(full) == 1:
+                key = next(iter(full))
+        keys.append((span.type, key))
+    return keys
+
+
+def pseudonymize(
+    text: str, spans: Sequence[Span], known: Sequence[Known] = ()
+) -> PseudonymizationResult:
+    """Replace each span with ``[TYPE_n]``; the spans refer to the original ``text``.
+
+    ``known`` entities keep their pseudonym; new numbers start after the highest number found in
+    the text and among the known pseudonyms, so they never collide (F-14, D9). The mapping lists
+    every pseudonym used in the text once, with the first full form found (for a known entity,
+    its known value).
+    """
     ordered = sorted(spans, key=lambda s: (s.start, s.end))
     previous_end = 0
     for span in ordered:
@@ -91,18 +158,36 @@ def pseudonymize(text: str, spans: Sequence[Span]) -> PseudonymizationResult:
 
     counters = _existing_maxima(text)
     seen: dict[tuple[EntityType, str], str] = {}
+    known_values: dict[str, str] = {}
+    for entity in known:
+        match = _TOKEN.fullmatch(entity.pseudonym)
+        if match is None or match.group(1) != entity.type.value:
+            raise PseudonymizationError() from None
+        kind, number = match.group(1), int(match.group(2))
+        counters[kind] = max(counters.get(kind, 0), number)
+        seen.setdefault((entity.type, normalize(entity.type, entity.value)), entity.pseudonym)
+        known_values.setdefault(entity.pseudonym, entity.value)
+
     pseudonyms: list[str] = []
-    mapping: list[MappingEntry] = []
-    for span in ordered:
+    first_value: dict[str, str] = {}
+    full_value: dict[str, str] = {}
+    for span, key in zip(ordered, _keys(text, ordered, known), strict=True):
         raw = text[span.start : span.end]
-        key = (span.type, normalize(span.type, raw))
         token = seen.get(key)
         if token is None:
             counters[span.type.value] = counters.get(span.type.value, 0) + 1
             token = f"[{span.type.value}_{counters[span.type.value]}]"
             seen[key] = token
-            mapping.append(MappingEntry(pseudonym=token, type=span.type.value, value=raw))
         pseudonyms.append(token)
+        first_value.setdefault(token, raw)
+        if not (span.type is EntityType.PERSONA and is_reduced_person(raw)):
+            full_value.setdefault(token, raw)
+    mapping: list[MappingEntry] = []
+    for span, token in zip(ordered, pseudonyms, strict=True):
+        if any(m.pseudonym == token for m in mapping):
+            continue
+        value = known_values.get(token) or full_value.get(token) or first_value[token]
+        mapping.append(MappingEntry(pseudonym=token, type=span.type.value, value=value))
 
     pieces: list[str] = []
     cursor = len(text)

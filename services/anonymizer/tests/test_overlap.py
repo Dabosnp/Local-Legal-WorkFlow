@@ -92,3 +92,62 @@ def test_property_every_input_character_stays_covered() -> None:
             assert left.end <= right.start
         assert resolve(out) == out
         assert resolve(list(reversed(spans))) == out
+
+
+# -- plan 006, D6: model spans against rule spans ------------------------------------------------
+def _m(type_: EntityType, start: int, end: int, score: float = 0.9) -> Span:
+    return Span(type_, start, end, score, "model")
+
+
+def test_rule_span_stays_whole_inside_a_model_span() -> None:
+    text = "Sig. Mario RSSMRA85T10A562S Rossi"
+    cf = _s(EntityType.CF, 11, 27)
+    person = _m(EntityType.PERSONA, 5, 33)
+    out = resolve([person, cf], text)
+    assert out == [_m(EntityType.PERSONA, 5, 11), cf, _m(EntityType.PERSONA, 27, 33)]
+
+
+def test_model_parts_without_letters_or_digits_are_dropped() -> None:
+    text = "ab, RSSMRA85T10A562S, cd"
+    cf = _s(EntityType.CF, 4, 20)
+    out = resolve([_m(EntityType.PERSONA, 2, 22), cf], text)
+    assert out == [cf]
+
+
+def test_model_against_model_is_a_union() -> None:
+    out = resolve([_m(EntityType.PERSONA, 0, 10, 0.9), _m(EntityType.SOCIETA, 5, 20, 0.8)])
+    assert out == [_m(EntityType.SOCIETA, 0, 20, 0.8)]
+
+
+def test_property_model_and_rule_spans() -> None:
+    import random
+
+    rng = random.Random(20261113)
+    alphabet = "ab1 ,.-"
+    types = list(EntityType)
+    for _ in range(2000):
+        text = "".join(rng.choice(alphabet) for _ in range(60))
+        spans = []
+        for _ in range(rng.randint(1, 8)):
+            start = rng.randint(0, 50)
+            spans.append(
+                Span(
+                    rng.choice(types),
+                    start,
+                    min(60, start + rng.randint(1, 15)),
+                    rng.choice([0.6, 0.9, 1.0]),
+                    rng.choice(["rule", "model"]),
+                )
+            )
+        out = resolve(spans, text)
+        alnum_in = {i for s in spans for i in range(s.start, s.end) if text[i].isalnum()}
+        alnum_out = {i for s in out for i in range(s.start, s.end) if text[i].isalnum()}
+        assert alnum_in <= alnum_out
+        for left, right in zip(out, out[1:], strict=False):
+            assert left.end <= right.start
+        assert resolve(out, text) == out
+        assert resolve(list(reversed(spans)), text) == out
+        rule_in = [s for s in spans if s.source == "rule"]
+        rule_cover = {i for s in rule_in for i in range(s.start, s.end)}
+        rule_out = {i for s in out if s.source == "rule" for i in range(s.start, s.end)}
+        assert rule_cover == rule_out

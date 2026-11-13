@@ -103,7 +103,7 @@ def test_anonymizer_logs_contain_no_marker(capsys: pytest.CaptureFixture[str]) -
         valid = {
             "text": marker,
             "conversation_id": "c1",
-            "known_entities": [{"type": "PERSON", "value": marker, "pseudonym": "P1"}],
+            "known_entities": [{"type": "PERSONA", "value": marker, "pseudonym": "[PERSONA_1]"}],
         }
         invalid = {"text": marker, "conversation_id": 5}
         return [client.post("/analyze", json=valid), client.post("/analyze", json=invalid)]

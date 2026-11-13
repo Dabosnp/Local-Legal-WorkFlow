@@ -199,6 +199,6 @@ def to_spans(
             continue
         start, end = _trim(text, start, end)
         if start < end and any(c.isalnum() for c in text[start:end]):
-            spans.append(Span(type_, start, end, round(score, 4)))
+            spans.append(Span(type_, start, end, round(score, 4), "model"))
     spans.sort(key=lambda s: (s.start, s.end))
     return spans

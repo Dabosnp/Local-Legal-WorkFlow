@@ -1,7 +1,14 @@
 """Canonical keys of persons, companies and addresses (plan 006, D8)."""
 
 from llw_anonymizer.entities import EntityType
-from llw_anonymizer.names import address_key, company_key, company_name, person_key
+from llw_anonymizer.names import (
+    address_key,
+    company_key,
+    company_name,
+    is_reduced_person,
+    link_reduced,
+    person_key,
+)
 from llw_anonymizer.pseudonymize import normalize
 
 
@@ -44,3 +51,26 @@ def test_pseudonymizer_uses_the_keys() -> None:
     assert normalize(EntityType.INDIRIZZO, "V.le Europa 3") == normalize(
         EntityType.INDIRIZZO, "Viale Europa 3"
     )
+
+
+# -- linking of reduced forms (D8) ---------------------------------------------------------------
+def test_unique_reduced_forms_are_linked() -> None:
+    full = ["Mario Rossi", "Luca Bianchi"]
+    assert link_reduced("M. Rossi", full) == person_key("Mario Rossi")
+    assert link_reduced("Rossi M.", full) == person_key("Mario Rossi")
+    assert link_reduced("Rossi", full) == person_key("Mario Rossi")
+    assert link_reduced("Avv. Rossi", full) == person_key("Mario Rossi")
+
+
+def test_ambiguous_or_incompatible_reduced_forms_are_not_linked() -> None:
+    assert link_reduced("M. Rossi", ["Mario Rossi", "Marco Rossi"]) is None
+    assert link_reduced("Rossi", ["Mario Rossi", "Marco Rossi"]) is None
+    assert link_reduced("L. Rossi", ["Mario Rossi"]) is None
+    assert link_reduced("Verdi", ["Mario Rossi"]) is None
+    assert link_reduced("Rossi", ["Mario Rossi", "ROSSI MARIO"]) == person_key("Mario Rossi")
+
+
+def test_reduced_forms_are_recognized() -> None:
+    assert is_reduced_person("Rossi") and is_reduced_person("M. Rossi")
+    assert is_reduced_person("Rossi M.") and is_reduced_person("Dott. Rossi")
+    assert not is_reduced_person("Mario Rossi") and not is_reduced_person("De Luca Anna")

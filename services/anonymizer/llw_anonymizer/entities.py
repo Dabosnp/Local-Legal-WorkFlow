@@ -1,7 +1,8 @@
-"""Entity types and spans produced by the deterministic rules."""
+"""Entity types and spans produced by the deterministic rules and by the NER model."""
 
 from dataclasses import dataclass
 from enum import StrEnum
+from typing import Literal
 
 
 class EntityType(StrEnum):
@@ -31,3 +32,5 @@ class Span:
     start: int
     end: int
     score: float
+    # Who found it (plan 006, step 10): the rules (default) or the NER model.
+    source: Literal["rule", "model"] = "rule"

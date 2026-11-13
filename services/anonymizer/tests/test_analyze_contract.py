@@ -2,6 +2,7 @@ import uuid
 
 from fastapi.testclient import TestClient
 
+from llw_anonymizer.entities import EntityType
 from llw_anonymizer.main import create_app
 from llw_anonymizer.models import AnalyzeRequest, KnownEntity
 
@@ -42,7 +43,9 @@ def test_repr_does_not_contain_text() -> None:
     req = AnalyzeRequest(
         text=marker,
         conversation_id="c",
-        known_entities=[KnownEntity(type="PERSON", value=marker, pseudonym="P1")],
+        known_entities=[
+            KnownEntity(type=EntityType.PERSONA, value=marker, pseudonym="[PERSONA_1]")
+        ],
     )
     if marker in repr(req):
         raise AssertionError("text leaked in repr")

@@ -90,3 +90,35 @@ def test_normalization_rules() -> None:
     assert normalize(EntityType.DATA_NASCITA, "1° gennaio 1975") == "1975-01-01"
     assert normalize(EntityType.DATA_NASCITA, "01/01/1975") == "1975-01-01"
     assert normalize(EntityType.TARGA, "ab 123 cd") == "AB123CD"
+
+
+# -- plan 006, step 10: known entities and reduced forms -----------------------------------------
+def test_reduced_form_before_the_full_name_maps_to_the_full_value() -> None:
+    text = "M. Rossi e poi Mario Rossi"
+    spans = [Span(EntityType.PERSONA, 0, 8, 0.9), Span(EntityType.PERSONA, 15, 26, 0.9)]
+    result = pseudonymize(text, spans)
+    assert result.text == "[PERSONA_1] e poi [PERSONA_1]"
+    assert [(m.pseudonym, m.value) for m in result.mapping] == [("[PERSONA_1]", "Mario Rossi")]
+
+
+def test_known_entities_are_reused_with_their_known_value() -> None:
+    from llw_anonymizer.models import KnownEntity
+
+    known = [KnownEntity(type=EntityType.CF, value=CF, pseudonym="[CF_4]")]
+    text = f"di nuovo {CF.lower()}"
+    result = pseudonymize(text, detect(text), known)
+    assert result.text == "di nuovo [CF_4]"
+    assert [(m.pseudonym, m.value) for m in result.mapping] == [("[CF_4]", CF)]
+
+
+def test_company_without_legal_form_links_only_when_unique() -> None:
+    text = "Alfa S.r.l. e poi Alfa"
+    spans = [Span(EntityType.SOCIETA, 0, 11, 0.9), Span(EntityType.SOCIETA, 18, 22, 0.9)]
+    assert pseudonymize(text, spans).text == "[SOCIETA_1] e poi [SOCIETA_1]"
+    text = "Alfa S.r.l., Alfa S.p.A. e Alfa"
+    spans = [
+        Span(EntityType.SOCIETA, 0, 11, 0.9),
+        Span(EntityType.SOCIETA, 13, 24, 0.9),
+        Span(EntityType.SOCIETA, 27, 31, 0.9),
+    ]
+    assert pseudonymize(text, spans).text == "[SOCIETA_1], [SOCIETA_2] e [SOCIETA_3]"
