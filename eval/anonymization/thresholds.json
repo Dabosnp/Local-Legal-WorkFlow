@@ -22,6 +22,24 @@
    "recall_tolerance": 0.0,
    "type_tolerance": {}
   },
+  "probe": {
+   "gated_types": [
+    "CF",
+    "PIVA",
+    "IBAN",
+    "EMAIL",
+    "TELEFONO",
+    "DATA_NASCITA"
+   ],
+   "recall_floor": {
+    "CF": 0.99,
+    "PIVA": 0.99,
+    "IBAN": 0.99
+   },
+   "precision_floor": 0.85,
+   "recall_tolerance": 0.0,
+   "type_tolerance": {}
+  },
   "holdout": {
    "gated_types": [
     "CF",

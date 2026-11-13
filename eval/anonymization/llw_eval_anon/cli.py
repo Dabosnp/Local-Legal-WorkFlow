@@ -35,6 +35,10 @@ EVAL_TYPES: tuple[str, ...] = (
 )
 RULE_TYPES = EVAL_TYPES  # backwards-compatible alias
 
+# "probe" is part of the dev side (plan 006, D4): written independently, open to tuning.
+SETS: tuple[str, ...] = ("dev", "probe", "holdout")
+DEV_SIDE: tuple[str, ...] = ("dev", "probe")
+
 Predictor = Callable[[str], Sequence[Prediction]]
 StabilityCheck = Callable[[GoldSet], list[str]]
 
@@ -82,9 +86,9 @@ def _print_locations(report: Report, types: Collection[str], verbose: bool) -> N
 def _selected_sets(argv: Sequence[str]) -> tuple[str, ...]:
     if "--set" in argv:
         choice = argv[argv.index("--set") + 1]
-        if choice in ("dev", "holdout"):
+        if choice in SETS:
             return (choice,)
-    return ("dev", "holdout")
+    return SETS
 
 
 def run(
@@ -105,6 +109,7 @@ def run(
     baseline = load_baseline(baseline_path)
     paths = {
         "dev": eval_dir / "gold_entities.json",
+        "probe": eval_dir / "probe" / "probe_entities.json",
         "holdout": eval_dir / "holdout_entities.json",
     }
 
@@ -135,26 +140,29 @@ def run(
         print(f"== set {name} ==")
         _print_table(report, thresholds.gated_types)
         _print_variants(report)
-        if name == "dev":
-            # Locations of misses are shown only for the dev set (plan 006: holdout independence).
+        if name in DEV_SIDE:
+            # Locations of misses are shown only for the dev side (plan 006: holdout independence).
             _print_locations(report, thresholds.gated_types, verbose)
         sections[name] = section_from_report(report, corpus_digest(path))
     if json_path is not None:
         out = {}
         for name, rep in reports.items():
             data = rep.to_json()
-            if name != "dev":
+            if name not in DEV_SIDE:
                 for key in ("false_negatives", "false_positives", "leaks"):
                     data[key] = []
             out[name] = data
         json_path.write_text(json.dumps(out, indent=1) + "\n", encoding="utf-8")
 
-    if stability is not None and "dev" in gold_by_set:
-        unstable = stability(gold_by_set["dev"])
-        for doc_id in unstable:
-            print(f"Pseudonimi instabili nel documento: {doc_id}")
-        if unstable:
-            exit_code = 1
+    if stability is not None:
+        for name in DEV_SIDE:
+            if name not in gold_by_set:
+                continue
+            unstable = stability(gold_by_set[name])
+            for doc_id in unstable:
+                print(f"Pseudonimi instabili nel documento: {doc_id}")
+            if unstable:
+                exit_code = 1
 
     if update:
         if exit_code != 0:

@@ -3,6 +3,7 @@
 import re
 
 from llw_anonymizer.entities import EntityType, Span
+from llw_anonymizer.rules.tables import column_header
 
 _EMAIL = re.compile(
     r"(?<![A-Za-z0-9._%+-])[A-Za-z0-9._%+-]{1,64}@"
@@ -10,7 +11,8 @@ _EMAIL = re.compile(
     r"(?![A-Za-z0-9-])"
 )
 
-_SEP = r"[ ./-]?"
+# A line break (with an optional hyphen) may split a number: accepted only with a keyword.
+_SEP = r"(?:[ ./-]|-?\n)?"
 _PHONE = re.compile(
     r"(?<![A-Za-z0-9])(?<![0-9][.,/-])"
     r"(?P<prefix>(?:\(\+39\)|\+39|00\s?39)[ .-]?)?"
@@ -24,14 +26,34 @@ _FOREIGN = re.compile(
 )
 _TYPICAL_FIXED = re.compile(r"0[0-9]{1,3}[ ./-][0-9]{4,8}")
 _KEYWORD = re.compile(
-    r"(?<![A-Za-z])(?:tel(?:\.|efono|efonico)?|cell(?:\.|ulare)?|fax|mob(?:ile)?|recapito|utenza)"
+    r"(?<![A-Za-z])(?:tel(?:\.|efono|efonico|efonat[a-z]*)?|cell(?:\.|ulare)?|fax|mob(?:ile)?"
+    r"|recapito|utenza|abit\.|phone|office|portable|(?:al|dal)\s+numero|rispond[a-z]*\s+al)"
     r"(?![a-zà-ù])",
     re.IGNORECASE,
 )
+# "utenza elettrica", "utenza gas POD": a utility contract, not a telephone line (D13).
+_UTILITY = re.compile(r"elettric|gas|luce|pod|pdr|acqua|idric", re.IGNORECASE)
+_UTILITY_WINDOW = 20
 _KEYWORD_WINDOW = 25
+# Foreign numbers are long: the keyword may be a little farther ("tel. +49 ..., per il 3 +41").
+_FOREIGN_KEYWORD_WINDOW = 40
 _EXCLUDED_BEFORE = ("€", "prot.", "art.", "artt.", "euro")
 # "n." is a number label: it excludes the candidate only without a phone keyword (see below).
 _NUMBER_LABELS = ("n.", "n°", "nr.")
+# Labels of serial numbers, meters and records: they exclude a candidate unless a phone keyword
+# comes after them ("matricola 3471209855", "n. di protocollo della segnalazione e 02 1234 5678").
+_NON_PHONE_LABEL = re.compile(
+    r"(?<![A-Za-z])(?:matricol[a-z]*|matr\.|protocoll[a-z]*|serial[a-z]*|s/n|pod|pdr|contatore"
+    r"|imei|codice|cod\.)(?![a-z])",
+    re.IGNORECASE,
+)
+_NON_PHONE_WINDOW = 45
+# A date ("30/10/2026 17:50") or a number with a year ("0033/2026") is not a phone.
+_DATE_START = re.compile(r"[0-9]{1,2}[/.-][0-9]{1,2}[/.-][0-9]{2,4}")
+_NUMBER_YEAR = re.compile(r"[0-9]{1,6}/(?:19|20)[0-9]{2}")
+_PHONE_HEADER = re.compile(r"tel|cell|fax|phone|recapit", re.IGNORECASE)
+# A second number right after an accepted one shares its keyword ("tel. A, per il 3 B").
+_CHAIN_WINDOW = 30
 
 SCORE_EMAIL = 1.0
 SCORE_PHONE_KEYWORD = 1.0
@@ -49,8 +71,40 @@ def _excluded_by_context(text: str, start: int, has_keyword: bool) -> bool:
     return not has_keyword and before.endswith(_NUMBER_LABELS)
 
 
-def _keyword_before(text: str, start: int) -> bool:
-    return _KEYWORD.search(text, max(0, start - _KEYWORD_WINDOW), start) is not None
+def _keyword_end(text: str, start: int, window: int) -> int | None:
+    """End of the last phone keyword in the window before ``start`` (utilities do not count)."""
+    last: int | None = None
+    for match in _KEYWORD.finditer(text, max(0, start - window), start):
+        if match.group().lower() == "utenza" and _UTILITY.search(
+            text, match.end(), min(start, match.end() + _UTILITY_WINDOW)
+        ):
+            continue
+        last = match.end()
+    return last
+
+
+def _label_after_keyword(text: str, start: int, keyword_end: int | None) -> bool:
+    """A serial, meter or record label sits between the keyword (if any) and the number."""
+    last_label: int | None = None
+    for match in _NON_PHONE_LABEL.finditer(text, max(0, start - _NON_PHONE_WINDOW), start):
+        last_label = match.start()
+    if last_label is None:
+        return False
+    return keyword_end is None or last_label >= keyword_end
+
+
+def _chained(text: str, previous_end: int, start: int) -> bool:
+    if previous_end < 0 or start - previous_end > _CHAIN_WINDOW:
+        return False
+    if start <= previous_end:
+        return True  # overlaps an accepted number: same keyword
+    between = text[previous_end:start]
+    return "\n" not in between and ". " not in between
+
+
+def _header_says_phone(text: str, start: int) -> bool:
+    header = column_header(text, start)
+    return header is not None and _PHONE_HEADER.search(header) is not None
 
 
 def _is_typical(core: str) -> bool:
@@ -61,24 +115,36 @@ def _is_typical(core: str) -> bool:
 
 
 def find_phones(text: str) -> list[Span]:
+    candidates = [(m, False) for m in _PHONE.finditer(text)]
+    candidates += [(m, True) for m in _FOREIGN.finditer(text)]
+    candidates.sort(key=lambda c: (c[0].start(), c[0].end()))
     spans: list[Span] = []
-    for match in _PHONE.finditer(text):
+    previous_end = -1
+    for match, foreign in candidates:
         start = match.start()
-        has_keyword = _keyword_before(text, start)
+        value = match.group()
+        core = value if foreign else match.group("core")
+        window = _FOREIGN_KEYWORD_WINDOW if foreign else _KEYWORD_WINDOW
+        keyword_end = _keyword_end(text, start, window)
+        has_keyword = (
+            keyword_end is not None
+            or _chained(text, previous_end, start)
+            or _header_says_phone(text, start)
+        )
         if _excluded_by_context(text, start, has_keyword):
+            continue
+        if _label_after_keyword(text, start, keyword_end):
+            continue
+        if _DATE_START.match(core):
             continue
         if has_keyword:
             score = SCORE_PHONE_KEYWORD
-        elif match.group("prefix") or _is_typical(match.group("core")):
+        elif "\n" in value or foreign or _NUMBER_YEAR.fullmatch(value):
+            continue
+        elif (match.group("prefix") or _is_typical(core)) and "\n" not in value:
             score = SCORE_PHONE_TYPICAL
         else:
             continue
         spans.append(Span(EntityType.TELEFONO, start, match.end(), score))
-    for match in _FOREIGN.finditer(text):
-        start = match.start()
-        has_keyword = _keyword_before(text, start)
-        if _excluded_by_context(text, start, has_keyword):
-            continue
-        if has_keyword:
-            spans.append(Span(EntityType.TELEFONO, start, match.end(), SCORE_PHONE_KEYWORD))
+        previous_end = max(previous_end, match.end())
     return spans

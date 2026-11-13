@@ -11,7 +11,7 @@
    },
    "DATA_NASCITA": {
     "support": 112,
-    "recall": 0.9732142857142857,
+    "recall": 1.0,
     "precision": 1.0
    },
    "EMAIL": {
@@ -41,7 +41,7 @@
    },
    "RG": {
     "support": 111,
-    "recall": 0.9819819819819819,
+    "recall": 1.0,
     "precision": 1.0
    },
    "SOCIETA": {
@@ -51,13 +51,13 @@
    },
    "TARGA": {
     "support": 100,
-    "recall": 0.98,
+    "recall": 1.0,
     "precision": 1.0
    },
    "TELEFONO": {
     "support": 195,
     "recall": 1.0,
-    "precision": 0.9898477157360406
+    "precision": 1.0
    }
   },
   "docs_with_leak_evaluated_pct": 99.3464
@@ -72,7 +72,7 @@
    },
    "DATA_NASCITA": {
     "support": 36,
-    "recall": 0.8333333333333334,
+    "recall": 0.9444444444444444,
     "precision": 1.0
    },
    "EMAIL": {
@@ -82,7 +82,7 @@
    },
    "IBAN": {
     "support": 23,
-    "recall": 0.9130434782608695,
+    "recall": 0.9565217391304348,
     "precision": 1.0
    },
    "INDIRIZZO": {
@@ -97,7 +97,7 @@
    },
    "PIVA": {
     "support": 21,
-    "recall": 0.9523809523809523,
+    "recall": 1.0,
     "precision": 1.0
    },
    "RG": {
@@ -117,7 +117,68 @@
    },
    "TELEFONO": {
     "support": 31,
-    "recall": 0.7741935483870968,
+    "recall": 0.9032258064516129,
+    "precision": 1.0
+   }
+  },
+  "docs_with_leak_evaluated_pct": 100.0
+ },
+ "probe": {
+  "corpus_digest": "a7f4202b8e540427df73fe6f3b9c2cbf146abd148250b6a1cbb8d8cb5ca85acc",
+  "types": {
+   "CF": {
+    "support": 11,
+    "recall": 1.0,
+    "precision": 1.0
+   },
+   "DATA_NASCITA": {
+    "support": 43,
+    "recall": 1.0,
+    "precision": 1.0
+   },
+   "EMAIL": {
+    "support": 8,
+    "recall": 1.0,
+    "precision": 1.0
+   },
+   "IBAN": {
+    "support": 53,
+    "recall": 1.0,
+    "precision": 1.0
+   },
+   "INDIRIZZO": {
+    "support": 25,
+    "recall": 0.0,
+    "precision": null
+   },
+   "PERSONA": {
+    "support": 82,
+    "recall": 0.0,
+    "precision": null
+   },
+   "PIVA": {
+    "support": 51,
+    "recall": 1.0,
+    "precision": 1.0
+   },
+   "RG": {
+    "support": 1,
+    "recall": 1.0,
+    "precision": 0.5
+   },
+   "SOCIETA": {
+    "support": 56,
+    "recall": 0.0,
+    "precision": null
+   },
+   "TARGA": {
+    "support": 0,
+    "recall": null,
+    "precision": null
+   },
+   "TELEFONO": {
+    "support": 79,
+    "recall": 1.0,
     "precision": 1.0
    }
   },

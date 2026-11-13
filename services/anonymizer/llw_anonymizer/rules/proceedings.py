@@ -19,7 +19,8 @@ _CHAINED = re.compile(
 )
 _NUMBER_LABEL = r"(?:\s*(?:n\.?|nr\.?|n°|numero))?\s*"
 _BEFORE = re.compile(rf"(?<![A-Za-z]){_REGISTER}{_NUMBER_LABEL}$", re.IGNORECASE)
-_AFTER = re.compile(rf"\s*{_REGISTER}(?![A-Za-z])", re.IGNORECASE)
+# "1234/2025 R.G." and "numero 1234/2025 del ruolo generale" (plan 006, D13).
+_AFTER = re.compile(rf"\s*(?:del\s+)?{_REGISTER}(?![A-Za-z])", re.IGNORECASE)
 # Citations and legal references that must never be masked (D3).
 _EXCLUDED = re.compile(
     r"(?<![A-Za-z.])(?:Cass\.?|Cons\.?\s?Stato|Corte\s+cost\.?|C\.?\s?App\.?|L\.|D\.?\s?Lgs\.?"
@@ -27,7 +28,7 @@ _EXCLUDED = re.compile(
     re.IGNORECASE,
 )
 _BEFORE_WINDOW = 40
-_AFTER_WINDOW = 14
+_AFTER_WINDOW = 24
 
 SCORE = 0.9
 

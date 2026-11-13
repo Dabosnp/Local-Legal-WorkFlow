@@ -195,3 +195,24 @@ def test_holdout_json_has_no_locations(tmp_path: Path) -> None:
     assert "per_variant" in data["dev"]
     if MARKER in out.read_text(encoding="utf-8"):
         pytest.fail("valori del gold nell'output")
+
+
+REPO_EVAL = Path(__file__).resolve().parents[1]
+
+
+def test_probe_set_is_evaluated_with_dev_floors() -> None:
+    """Plan 006, D4: the probe set loads, is part of the dev side and has the dev floors."""
+    from llw_eval_anon.baseline import load_threshold_set
+    from llw_eval_anon.cli import DEV_SIDE, SETS
+    from llw_eval_anon.gold import load_gold
+
+    assert "probe" in SETS and "probe" in DEV_SIDE
+    probe = load_gold(REPO_EVAL / "probe" / "probe_entities.json")
+    assert probe.synthetic and len(probe.documents) >= 20
+    thresholds = load_threshold_set(REPO_EVAL / "thresholds.json").sets
+    dev, probe_t = thresholds["dev"], thresholds["probe"]
+    assert probe_t.recall_floor == dev.recall_floor
+    assert probe_t.precision_floor == dev.precision_floor
+    assert probe_t.recall_tolerance == dev.recall_tolerance
+    for type_ in ("CF", "PIVA", "IBAN", "TELEFONO", "DATA_NASCITA"):
+        assert type_ in probe_t.gated_types

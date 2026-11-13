@@ -4,6 +4,7 @@ import re
 from datetime import date
 
 from llw_anonymizer.entities import EntityType, Span
+from llw_anonymizer.rules.tables import column_header
 
 _MONTHS = {
     "gennaio": 1,
@@ -26,21 +27,37 @@ _NUMERIC = re.compile(
     r"(?<![0-9/.-])(?P<d>[0-9]{1,2})(?P<sep>[/.-])(?P<m>[0-9]{1,2})(?P=sep)"
     r"(?P<y>[0-9]{4}|[0-9]{2})(?![0-9])"
 )
+# "12 (dodici) maggio 1968": the day may be repeated in words between parentheses (deeds).
 _TEXTUAL = re.compile(
-    rf"(?<![0-9])(?P<d>[0-9]{{1,2}})\s?[°º]?\s+(?P<m>{_MONTH_NAMES})\.?\s+(?P<y>[0-9]{{4}})(?![0-9])",
+    rf"(?<![0-9])(?P<d>[0-9]{{1,2}})\s?[°º]?(?:\s+\([A-Za-zà-ù]{{3,20}}\))?\s+"
+    rf"(?P<m>{_MONTH_NAMES})\.?\s+(?P<y>[0-9]{{4}})(?![0-9])",
     re.IGNORECASE,
 )
 _CONTEXT = re.compile(
     r"(?<![A-Za-z])nat[oai](?![A-Za-z])|data\s+di\s+nascita|(?<![A-Za-z])d\.\s?n\."
-    r"|(?<![A-Za-z])n\.\s?(?:a\s+[A-Za-z]+(?:\s+[A-Za-z]+){0,3}\s+)?il\s*$",
+    r"|(?<![A-Za-z])n\.\s?(?:a\s+[A-Za-z]+(?:\s+[A-Za-z]+){0,3}\s+)?il\s*$"
+    r"|(?<![A-Za-z])born(?![A-Za-z])|(?<![A-Za-z])compleanno(?![A-Za-z])",
     re.IGNORECASE,
 )
 # A sentence boundary hides the context that comes before it: a newline, a semicolon, or a
 # period followed by a capital letter, unless the period ends an abbreviation (S. Giovanni).
-_BOUNDARY = re.compile(r"[.]\s+(?=[A-Z])|;|\n")
+# A hyphen before the newline is a word split across two lines (OCR), not a boundary.
+_BOUNDARY = re.compile(r"[.]\s+(?=[A-Z])|;|(?<!-)\n")
 _ABBREVIATIONS_BEFORE_PERIOD = frozenset(
     {"prov", "sig", "ra", "ssa", "dott", "avv", "ing", "geom", "loc", "fraz", "ss", "cav", "prof"}
+    # Three-letter abbreviations of place names (plan 006, D13): Monte, Santa, Santo, Borgo.
+    | {"mte", "sta", "sto", "bgo"}
 )
+# "(n. 12/03/1975)", "Rossi, n. 2.4.1972": "n." right before a date means "nato/a", unless a
+# document word says that it is a number label ("fattura n.", "prot. n.").
+_BORN_ABBREVIATION = re.compile(r"(?<![A-Za-z.])n\.\s?$")
+_DOCUMENT_NUMBER = re.compile(
+    r"(?<![A-Za-z])(?:fattur\w*|prot\w*|pratic\w*|verbal\w*|sentenz\w*|decret\w*|ordinanz\w*"
+    r"|art|atto|contratto|repertorio|raccolta|doc\w*|ricevut\w*|ordine)\.?\s+n\.\s?$",
+    re.IGNORECASE,
+)
+# Header cell of a table column with birth dates ("Data di nascita", "data_nascita", "Nato il").
+_BIRTH_HEADER = re.compile(r"nat[oai]|nascita|d\.\s?n\.|born|birth", re.IGNORECASE)
 _LAST_WORD = re.compile(r"[A-Za-z]+$")
 _WINDOW = 60
 
@@ -73,7 +90,12 @@ def _has_birth_context(text: str, start: int) -> bool:
         if boundary.group()[0] == "." and _is_abbreviation_period(window, boundary.start()):
             continue
         cut = boundary.end()
-    return _CONTEXT.search(window, cut) is not None
+    if _CONTEXT.search(window, cut) is not None:
+        return True
+    if _BORN_ABBREVIATION.search(window) and not _DOCUMENT_NUMBER.search(window):
+        return True
+    header = column_header(text, start)
+    return header is not None and _BIRTH_HEADER.search(header) is not None
 
 
 def _month_number(name: str) -> int:

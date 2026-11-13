@@ -8,6 +8,9 @@ from llw_anonymizer.rules.checksums import IBAN_LENGTHS, iban_is_valid
 _START = re.compile(r"(?<![A-Za-z0-9])[A-Za-z]{2}[0-9]{2}")
 _STRICT_IT = re.compile(r"IT[0-9]{2}[A-Z][0-9]{10}[0-9A-Z]{12}")
 
+_KEYWORD = re.compile(r"iban|conto|c/c|bonifico|coordinate", re.IGNORECASE)
+_KEYWORD_WINDOW = 40
+
 SCORE_VALID = 1.0
 SCORE_BAD_CHECKSUM = 0.6  # D1 = A, only for the strict Italian structure
 
@@ -22,10 +25,16 @@ def _scan(text: str, start: int, expected: int) -> int | None:
         if ch.isascii() and ch.isalnum():
             collected += 1
             i += 1
-        elif ch in (" ", "\n") and collected % 4 == 0 and collected > 0:
+        elif ch == " " and collected % 4 == 0 and collected > 0:
             i += 1
-        elif ch == "\r" and text[i + 1 : i + 2] == "\n" and collected % 4 == 0 and collected > 0:
+        # A line break may split the code anywhere (OCR, narrow columns), with an optional
+        # hyphen; spaces stay allowed only between groups of four (D13).
+        elif collected > 0 and ch == "\n":
+            i += 1
+        elif collected > 0 and text[i : i + 2] in ("\r\n", "-\n"):
             i += 2
+        elif collected > 0 and text[i : i + 3] == "-\r\n":
+            i += 3
         else:
             return None
     if collected != expected:
@@ -45,8 +54,12 @@ def find(text: str) -> list[Span]:
         if end is None:
             continue
         candidate = "".join(text[match.start() : end].split())
+        candidate = candidate.replace("-", "")
         if iban_is_valid(candidate):
             spans.append(Span(EntityType.IBAN, match.start(), end, SCORE_VALID))
         elif _STRICT_IT.fullmatch(candidate.upper()):
+            spans.append(Span(EntityType.IBAN, match.start(), end, SCORE_BAD_CHECKSUM))
+        elif _KEYWORD.search(text, max(0, match.start() - _KEYWORD_WINDOW), match.start()):
+            # Foreign IBAN with a wrong check (D1 = A): masked only next to a bank keyword.
             spans.append(Span(EntityType.IBAN, match.start(), end, SCORE_BAD_CHECKSUM))
     return spans
