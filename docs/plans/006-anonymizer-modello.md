@@ -553,6 +553,15 @@ Scelta: proseguire **e** correggere le regole. Il gate provvisorio resta finché
 - **Passo 14**: il minimo 0,99 torna attivo su PIVA e IBAN anche sull'holdout. Se l'holdout resta sotto, i floor **non** si abbassano: l'implementer si ferma e porta all'owner le metriche aggregate.
 - Regola di indipendenza invariata: mai aprire `eval/anonymization/holdout/` né leggerne i valori; dall'holdout solo metriche aggregate.
 
+### Passo 4 (corpus dev esteso)
+
+- Nuovo tipo di documento `varianti` (30 documenti, `build_variante` in `templates.py`): persone in forma completa (titoli maschili, femminili e composti "Avv. Prof.", ordine invertito, cognome maiuscolo) e ridotta ("M. Rossi", "Rossi M.", cognome da solo, titolo + cognome); cognomi con particelle e apostrofi, cognomi e nomi accentati; ditte individuali, studi legali e associati, "& C. S.n.c.", S.r.l.s., soc. coop., S.c.a.r.l., S.s.; indirizzi abbreviati (V.le, P.zza, C.so, P.le, Str.), rurali (Loc., Fraz., Contrada, C.da) e con "snc"; decoy `institution` e `place`. I nuovi vocaboli stanno in tuple separate di `vocab.py`, cosi i 123 documenti esistenti non cambiano (solo `edge-cases` riceve la sezione 10).
+- Etichette secondo `LABELING.md`: "M. Rossi" e il cognome da solo sono `plain`, "Rossi M." e' `inverted`, titolo + cognome e' `title`; le quote del 10% su forme abbreviate e cognome da solo sono verificate dalla forma del valore (`test_generator.py`). Misure: PERSONA 827 (prima 435), SOCIETA 235, INDIRIZZO 248; decoy `institution` e `place` >= 40 ciascuno.
+- `edge_cases.py`: frasi dei seguiti del piano 005 ("numero X del ruolo generale", "n. X del ruolo generale", targhe con trattini e un codice prodotto con trattini come decoy, "Mte." e "Sta." nel luogo di nascita, "12 (dodici) maggio 1968", "utenza elettrica POD n." e "utenza gas PDR n." come decoy, un telefono con "tel." subito dopo).
+- `test_holdout.py`: il controllo "nessun nome del generatore nell'holdout" comprende anche le nuove tuple (rafforzamento). Una prima scelta di cognomi con particella e accentati falliva quel controllo: sostituita con cognomi diversi senza guardare quale collidesse (nessun valore dell'holdout letto).
+- Baseline dev riscritta (corpus cambiato). Cali sui tipi delle regole dovuti **solo** alle nuove frasi della sezione 10 di `edge-cases` (i documenti esistenti non cambiano): DATA_NASCITA 109/112 (0,9732), RG 109/111 (0,9820), TARGA 98/100 (0,98); TELEFONO 2 FP sui decoy "utenza ... n." (precision 0,9898). CF, PIVA, IBAN, EMAIL 1,000. Da recuperare al passo 5.
+- Verifiche: `generate.py --check` ok (154 file); `pytest eval/anonymization/tests` 62 passati; ruff, format e mypy puliti su `eval/anonymization` e `benchmarks`; `.\run.ps1 eval-anon` exit 0.
+
 ## Esito review
 
 (compilato dal reviewer)

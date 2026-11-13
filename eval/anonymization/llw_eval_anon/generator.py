@@ -16,7 +16,7 @@ from llw_eval_anon.templates import BUILDERS, Writer
 SEED = 20261110
 GENERATOR_NAME = "llw_eval_anon.generator"
 DOCS_PER_KIND = 30
-KINDS = ("atti", "contratti", "email", "verbali")
+KINDS = ("atti", "contratti", "email", "verbali", "varianti")
 GOLD_NAME = "gold_entities.json"
 
 

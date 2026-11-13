@@ -139,7 +139,14 @@ def test_no_generator_names(holdout: GoldSet) -> None:
     # Whole vocab entries as word sequences: a particle alone ("De") is not a generator name.
     patterns = [
         re.compile(r"(?<!\w)" + re.escape(name) + r"(?!\w)", re.IGNORECASE)
-        for name in (*vocab.MALE_NAMES, *vocab.FEMALE_NAMES, *vocab.SURNAMES)
+        for name in (
+            *vocab.MALE_NAMES,
+            *vocab.FEMALE_NAMES,
+            *vocab.SURNAMES,
+            *vocab.PARTICLE_SURNAMES,
+            *vocab.ACCENTED_SURNAMES,
+            *vocab.ACCENTED_FIRST_NAMES,
+        )
     ]
     for doc in holdout.documents:
         for entity in doc.entities:

@@ -729,6 +729,171 @@ def build_bench(w: Writer, idx: int) -> None:
     w.t("\n")
 
 
+# -- plan 006, step 4: name variants, firms, abbreviated addresses, institutions and places ----
+@dataclass
+class _Named:
+    first: str
+    last: str
+    female: bool
+
+
+def _variant_people(r: random.Random, count: int) -> list[_Named]:
+    surnames = list(vocab.SURNAMES + vocab.PARTICLE_SURNAMES + vocab.ACCENTED_SURNAMES)
+    chosen = r.sample(surnames, count)
+    people: list[_Named] = []
+    for last in chosen:
+        female = r.random() < 0.45
+        if not female and r.random() < 0.15:
+            first = r.choice(vocab.ACCENTED_FIRST_NAMES)
+        else:
+            first = r.choice(vocab.FEMALE_NAMES if female else vocab.MALE_NAMES)
+        people.append(_Named(first, last, female))
+    return people
+
+
+def _full(w: Writer, p: _Named) -> None:
+    """A full form: with a title, plain, inverted or uppercase."""
+    roll = w.r.random()
+    if roll < 0.45:
+        titles = vocab.FEMALE_TITLES if p.female else vocab.MALE_TITLES
+        w.t(w.r.choice(titles) + " ")
+        w.ent("PERSONA", f"{p.first} {p.last}", "title")
+    elif roll < 0.7:
+        w.ent("PERSONA", f"{p.first} {p.last}")
+    elif roll < 0.85:
+        w.ent("PERSONA", f"{p.last} {p.first}", "inverted")
+    else:
+        w.ent("PERSONA", f"{p.last.upper()} {p.first}", "inverted")
+
+
+def _short(w: Writer, p: _Named) -> None:
+    """A reduced form: initial and surname (either order) or the surname alone."""
+    roll = w.r.random()
+    if roll < 0.3:
+        w.ent("PERSONA", f"{p.first[0]}. {p.last}")
+    elif roll < 0.5:
+        w.ent("PERSONA", f"{p.last} {p.first[0]}.", "inverted")
+    elif roll < 0.8:
+        w.t("la " if p.female else "il ")
+        w.ent("PERSONA", p.last)
+    else:
+        titles = ("Dott.ssa", "Avv.", "Sig.ra") if p.female else ("Dott.", "Avv.", "Sig.")
+        w.t(w.r.choice(titles) + " ")
+        w.ent("PERSONA", p.last, "title")
+
+
+def _firm(w: Writer, owner: _Named, partner: _Named) -> None:
+    r = w.r
+    roll = r.random()
+    if roll < 0.25:
+        w.ent("SOCIETA", f"Ditta individuale {owner.last} {owner.first}")
+    elif roll < 0.45:
+        w.ent("SOCIETA", f"Studio Legale {owner.last} & {partner.last}")
+    elif roll < 0.6:
+        w.ent("SOCIETA", f"Studio Associato {owner.last} {partner.last}")
+    elif roll < 0.75:
+        w.ent("SOCIETA", f"{owner.last} {owner.first} & C. S.n.c.")
+    else:
+        w.ent(
+            "SOCIETA",
+            f"{r.choice(vocab.COMPANY_PREFIXES)} {r.choice(vocab.COMPANY_SECTORS)} "
+            f"{r.choice(vocab.COOP_FORMS)}",
+        )
+
+
+def _variant_address(w: Writer, city: tuple[str, str, str, str]) -> None:
+    r = w.r
+    roll = r.random()
+    number = str(r.randint(1, 180)) + r.choice(["", "", "/A", "b"])
+    if roll < 0.4:
+        toponym = r.choice(vocab.ABBREVIATED_TOPONYMS)
+        value = f"{toponym} {r.choice(vocab.STREET_NAMES)} {number}, {city[2]} {city[0]}"
+        w.ent("INDIRIZZO", value, "abbreviated")
+    elif roll < 0.7:
+        toponym = r.choice(vocab.RURAL_TOPONYMS)
+        civic = r.choice(["snc", number, "n. " + number])
+        value = f"{toponym} {r.choice(vocab.RURAL_PLACES)} {civic}, {city[2]} {city[0]} ({city[3]})"
+        w.ent("INDIRIZZO", value, "rural")
+    else:
+        civic = r.choice(["snc", "n. " + number, number])
+        w.ent("INDIRIZZO", f"Via {r.choice(vocab.STREET_NAMES)} {civic}, {city[0]}")
+
+
+def _institution(w: Writer, city: tuple[str, str, str, str]) -> None:
+    if w.r.random() < 0.6:
+        w.decoy("institution", f"{w.r.choice(vocab.INSTITUTIONS_WITH_CITY)} {city[0]}")
+    else:
+        w.decoy("institution", w.r.choice(vocab.INSTITUTIONS))
+
+
+def build_variante(w: Writer, idx: int) -> None:
+    """Persons named in many forms, firms, abbreviated or rural addresses, institutions, places."""
+    r = w.r
+    a, b, c, d, e = _variant_people(r, 5)
+    city, other = r.sample(list(vocab.CITIES), 2)
+    w.t(r.choice(["VERBALE DI UDIENZA", "RELAZIONE DI CONSULENZA", "NOTA INTERNA"]) + "\n")
+    w.t("Ufficio: ")
+    _institution(w, city)
+    w.t("\n\nSono presenti ")
+    _full(w, a)
+    w.t(", residente in ")
+    w.decoy("place", city[0])
+    w.t(", e ")
+    _full(w, b)
+    w.t(", nato a " if not b.female else ", nata a ")
+    w.decoy("place", other[0])
+    w.t(". Assiste ")
+    _full(w, c)
+    w.t(" per conto di ")
+    _firm(w, d, e)
+    w.t(", con sede in ")
+    _variant_address(w, city)
+    w.t(".\n\n")
+    w.filler()
+    w.t("Su domanda del giudice, ")
+    _short(w, a)
+    w.t(" dichiara di conoscere ")
+    _short(w, b)
+    w.t(" da molti anni. ")
+    _short(w, c)
+    w.t(" precisa che la pratica e seguita anche presso: ")
+    w.decoy("institution", r.choice(vocab.INSTITUTIONS))
+    w.t(". ")
+    w.decoy_sentence()
+    w.t("\n\n")
+    _full(w, d)
+    w.t(", domiciliata in " if d.female else ", domiciliato in ")
+    _variant_address(w, other)
+    w.t(", conferma. Interviene poi ")
+    _short(w, d)
+    w.t(" che chiede un rinvio; ")
+    _short(w, a)
+    w.t(" si oppone. ")
+    w.filler()
+    w.t("La sede secondaria si trova a ")
+    w.decoy("place", other[0])
+    w.t(" e la documentazione e depositata presso: ")
+    _institution(w, other)
+    w.t(".\n\n")
+    w.t("Si da atto che ")
+    _short(w, b)
+    w.t(" e ")
+    _short(w, c)
+    w.t(" hanno sottoscritto il verbale. ")
+    if idx % 2 == 0:
+        w.t("Copia viene trasmessa a ")
+        _full(w, e)
+        w.t(" (")
+        _short(w, e)
+        w.t(" per brevita) presso ")
+        _variant_address(w, city)
+        w.t(". ")
+    w.filler()
+    w.t("\n\nFirmato: ")
+    _short(w, a)
+    w.t("\n")
+
+
 Builder = Callable[[Writer, int], None]
 BUILDERS: dict[str, Builder] = {
     "atti": build_atto,
@@ -736,4 +901,5 @@ BUILDERS: dict[str, Builder] = {
     "email": build_email,
     "verbali": build_verbale,
     "bench": build_bench,
+    "varianti": build_variante,
 }
