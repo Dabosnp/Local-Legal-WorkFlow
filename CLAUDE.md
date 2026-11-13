@@ -65,6 +65,7 @@ Regole operative del progetto "AI privata per lo studio legale". Il cosa è in [
 - [docs/WORKFLOW.md](docs/WORKFLOW.md): processo di lavoro.
 - [docs/adr/](docs/adr/): decisioni architetturali.
 - [docs/plans/](docs/plans/): piani di lavoro.
+- [docs/DEBT.md](docs/DEBT.md): debito e domande aperte, funzionali (per le interview con i clienti) e tecniche. Ogni nuova questione aperta va aggiunta qui.
 
 ## Stato
 
