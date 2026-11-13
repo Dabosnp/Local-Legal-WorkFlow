@@ -2,7 +2,7 @@
  "schema_version": 2,
  "plan": "006",
  "dev": {
-  "corpus_digest": "168c8e35a137f3969ab4a37875de37e240c1836f477d19abd6b81004c5e0c15a",
+  "corpus_digest": "c56142b340a31fd7b6e866203140ae87ef27ed4f45dfa7ef6b7b95f5a0e57320",
   "types": {
    "CF": {
     "support": 214,
@@ -25,14 +25,14 @@
     "precision": 1.0
    },
    "INDIRIZZO": {
-    "support": 248,
-    "recall": 0.0,
-    "precision": null
+    "support": 249,
+    "recall": 1.0,
+    "precision": 1.0
    },
    "PERSONA": {
-    "support": 827,
-    "recall": 0.0,
-    "precision": null
+    "support": 798,
+    "recall": 0.4598997493734336,
+    "precision": 1.0
    },
    "PIVA": {
     "support": 173,
@@ -45,9 +45,9 @@
     "precision": 1.0
    },
    "SOCIETA": {
-    "support": 235,
-    "recall": 0.0,
-    "precision": null
+    "support": 266,
+    "recall": 1.0,
+    "precision": 1.0
    },
    "TARGA": {
     "support": 100,
@@ -60,7 +60,7 @@
     "precision": 1.0
    }
   },
-  "docs_with_leak_evaluated_pct": 99.3464
+  "docs_with_leak_evaluated_pct": 83.0065
  },
  "holdout": {
   "corpus_digest": "3d2a21dd65bd78fe19ba96cfd4fa09c5e8c558d4a091c4906f4b099deeb84f9a",
@@ -87,13 +87,13 @@
    },
    "INDIRIZZO": {
     "support": 87,
-    "recall": 0.0,
-    "precision": null
+    "recall": 0.7241379310344828,
+    "precision": 1.0
    },
    "PERSONA": {
     "support": 234,
-    "recall": 0.0,
-    "precision": null
+    "recall": 0.3076923076923077,
+    "precision": 0.9746835443037974
    },
    "PIVA": {
     "support": 21,
@@ -107,8 +107,8 @@
    },
    "SOCIETA": {
     "support": 86,
-    "recall": 0.0,
-    "precision": null
+    "recall": 0.5465116279069767,
+    "precision": 0.9682539682539683
    },
    "TARGA": {
     "support": 21,
@@ -121,7 +121,7 @@
     "precision": 1.0
    }
   },
-  "docs_with_leak_evaluated_pct": 100.0
+  "docs_with_leak_evaluated_pct": 97.8723
  },
  "probe": {
   "corpus_digest": "a7f4202b8e540427df73fe6f3b9c2cbf146abd148250b6a1cbb8d8cb5ca85acc",
@@ -148,13 +148,13 @@
    },
    "INDIRIZZO": {
     "support": 25,
-    "recall": 0.0,
-    "precision": null
+    "recall": 0.76,
+    "precision": 1.0
    },
    "PERSONA": {
     "support": 82,
-    "recall": 0.0,
-    "precision": null
+    "recall": 0.1951219512195122,
+    "precision": 1.0
    },
    "PIVA": {
     "support": 51,
@@ -168,8 +168,8 @@
    },
    "SOCIETA": {
     "support": 56,
-    "recall": 0.0,
-    "precision": null
+    "recall": 0.6785714285714286,
+    "precision": 1.0
    },
    "TARGA": {
     "support": 0,
@@ -182,6 +182,6 @@
     "precision": 1.0
    }
   },
-  "docs_with_leak_evaluated_pct": 100.0
+  "docs_with_leak_evaluated_pct": 88.8889
  }
 }

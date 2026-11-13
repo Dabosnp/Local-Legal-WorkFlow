@@ -9,6 +9,7 @@ from dataclasses import dataclass, field
 
 from llw_anonymizer.entities import EntityType, Span
 from llw_anonymizer.models import MappingEntry
+from llw_anonymizer.names import address_key, company_key, person_key
 from llw_anonymizer.rules.dates import to_iso
 
 _TOKEN = re.compile(r"\[(" + "|".join(t.value for t in EntityType) + r")_([0-9]{1,9})\]")
@@ -62,6 +63,12 @@ def normalize(type_: EntityType, value: str) -> str:
         return _normalize_case_number(value)
     if type_ is EntityType.DATA_NASCITA:
         return to_iso(value) or " ".join(value.casefold().split())
+    if type_ is EntityType.PERSONA:
+        return person_key(value)
+    if type_ is EntityType.SOCIETA:
+        return company_key(value)
+    if type_ is EntityType.INDIRIZZO:
+        return address_key(value)
     return " ".join(value.casefold().split())
 
 

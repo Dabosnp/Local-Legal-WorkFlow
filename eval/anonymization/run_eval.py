@@ -84,16 +84,33 @@ def _gold_key(type_: str, value: str) -> str:
         name = _LEGAL_FORMS.sub(lambda m: re.sub(r"\W", "", m.group(0)).lower() + " ", value)
         return " ".join(re.sub(r"[^\w\s]", " ", name.casefold()).split())
     if type_ == "INDIRIZZO":
-        return " ".join(value.casefold().split())
-    if type_ == "PERSONA":
-        words = re.sub(r"[^\w\s]", " ", _TITLES.sub(" ", value).casefold()).split()
-        return " ".join(sorted(words))
-    if type_ == "SOCIETA":
-        name = _LEGAL_FORMS.sub(lambda m: re.sub(r"\W", "", m.group(0)).lower() + " ", value)
-        return " ".join(re.sub(r"[^\w\s]", " ", name.casefold()).split())
-    if type_ == "INDIRIZZO":
-        return " ".join(value.casefold().split())
+        # Abbreviated toponyms are the same street ("C.da" = "Contrada", D8).
+        text = value.casefold()
+        for short, full in _TOPONYMS.items():
+            text = re.sub(r"(?<!\w)" + re.escape(short) + r"(?!\w)", full, text)
+        return " ".join(re.sub(r"[^\w\s/]", " ", text).split())
     return value.lower()
+
+
+_TOPONYMS = {
+    "v.le": "viale",
+    "p.zza": "piazza",
+    "p.za": "piazza",
+    "p.le": "piazzale",
+    "c.so": "corso",
+    "str.": "strada",
+    "loc.": "localita",
+    "località": "localita",
+    "fraz.": "frazione",
+    "c.da": "contrada",
+}
+_INITIAL_TOKEN = re.compile(r"^[^\W\d_]\.?$")
+
+
+def _reduced_person(value: str) -> bool:
+    """Surname alone or with an initial: excluded from the stability check (plan 006, step 3)."""
+    words = _TITLES.sub(" ", value).split()
+    return len(words) <= 1 or any(_INITIAL_TOKEN.match(w) for w in words)
 
 
 def stability(gold: GoldSet) -> list[str]:
@@ -106,6 +123,8 @@ def stability(gold: GoldSet) -> list[str]:
         for entity in doc.entities:
             if entity.type not in _STABILITY_TYPES:
                 continue
+            if entity.type == "PERSONA" and _reduced_person(entity.value):
+                continue  # depends on linking (D8), measured by the anonymizer unit tests
             token = next(
                 (
                     t

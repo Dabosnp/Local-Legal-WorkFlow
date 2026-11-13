@@ -22,6 +22,14 @@ CASES = {
     "iban_like": "IT60 " * (SIZE // 5),
     "plate_like": "AB 123 " * (SIZE // 7),
     "keywords": "tel. nato " * (SIZE // 10),
+    # Plan 006, step 9: support rules for persons, companies and addresses.
+    "titles": "Avv. " * (SIZE // 5),
+    "title_and_capitals": "Avv. Mario " * (SIZE // 11),
+    "via_repeated": "via " * (SIZE // 4),
+    "via_capitals": "Via Roma " * (SIZE // 9),
+    "legal_forms": "S.r.l. " * (SIZE // 7),
+    "capitals_and_forms": "Alfa Beta & C. " * (SIZE // 15),
+    "capital_words": "Alfa " * (SIZE // 5),
 }
 
 

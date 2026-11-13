@@ -1,5 +1,8 @@
 """Hand-written regression sentences from the independent review of plan 005 (round 1).
 
+Plan 006 (step 9) labels the person, the company and the address of these lines, which plan
+005 left unlabeled because its rules did not cover those types (the text is unchanged).
+
 One sentence per line. Markers: ``[[TYPE|variant|value]]`` is a gold entity, ``[[!kind|value]]``
 a decoy that must stay readable. Offsets are computed while the text is assembled.
 All codes are synthetic (valid check digits, fictitious bank codes).
@@ -37,14 +40,15 @@ def _lines() -> list[str]:
     c = "[[{}|{}|{}]]".format
     d = "[[!{}|{}]]".format
     return [
-        f"Il sig. Andrea Bianco (C.F. {c('CF', 'plain', CF1)}) conviene in giudizio la convenuta.",
+        f"Il sig. {c('PERSONA', 'title', 'Andrea Bianco')} (C.F. {c('CF', 'plain', CF1)}) "
+        "conviene in giudizio la convenuta.",
         f"codice fiscale: {c('CF', 'lowercase', CF1.lower())}, residente in Milano",
         f"La ricorrente, c.f.{c('CF', 'plain', CF2)}, chiede",
         f"CF omocodico {c('CF', 'omocodia', CF3)} e altro omocodico {c('CF', 'omocodia', CF4)}.",
         f"C.F. {c('CF', 'checksum_invalid', CF5)} (errore materiale nel carattere di controllo)",
         f"C.F. {c('CF', 'checksum_invalid', CF6)} come indicato nell atto",
         f"La societa, P.IVA {c('PIVA', 'plain', P1)}, con sede in Roma",
-        f"Alfa S.r.l. ({c('PIVA', 'plain', P2)}) ha emesso fattura",
+        f"{c('SOCIETA', 'plain', 'Alfa S.r.l.')} ({c('PIVA', 'plain', P2)}) ha emesso fattura",
         f"partita IVA n. {c('PIVA', 'checksum_invalid', P_BAD)} (come da visura)",
         f"C.F. e P.IVA {c('PIVA', 'plain', P3)}",
         f"bonifico su IBAN {c('IBAN', 'spaced', G1)} intestato al conduttore",
@@ -110,7 +114,7 @@ def _lines() -> list[str]:
         "Cass. Sez. Un. 12 marzo 2020, n. 6789, sul nato vivo",
         f"il fascicolo telematico {d('invoice_number', '0612345678')} e il deposito telematico "
         "n. 06 1234567",
-        "residente in via Roma 123, scala B, interno 12, CAP 00100",
+        f"residente in {c('INDIRIZZO', 'plain', 'via Roma 123, scala B, interno 12')}, CAP 00100",
         f"il veicolo e passato {d('prose', 'da 100 km')}/h a 130 km/h",
         f"vedi pagine {d('prose', 'da 120 al')} 135",
         # Round 2 (phones): a number label next to a phone keyword must not hide the number.

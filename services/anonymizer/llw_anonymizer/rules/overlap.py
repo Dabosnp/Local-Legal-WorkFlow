@@ -13,6 +13,9 @@ PRIORITY: tuple[EntityType, ...] = (
     EntityType.RG,
     EntityType.TARGA,
     EntityType.DATA_NASCITA,
+    EntityType.PERSONA,
+    EntityType.SOCIETA,
+    EntityType.INDIRIZZO,
 )
 
 

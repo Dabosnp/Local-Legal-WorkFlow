@@ -142,6 +142,20 @@ class Writer:
         else:
             self.ent("PERSONA", f"{p.first} {p.last}".upper(), "uppercase")
 
+    def law_firm(self, p: Person) -> None:
+        """ "Studio Legale <name>": a SOCIETA for LABELING.md (D7), whole name in the span.
+
+        Same random draws and text as ``person`` (plan 005 corpus unchanged), new label only.
+        """
+        roll = self.r.random()
+        if roll < 0.6:
+            name = f"{p.first} {p.last}"
+        elif roll < 0.8:
+            name = f"{p.last} {p.first}"
+        else:
+            name = f"{p.first} {p.last}".upper()
+        self.ent("SOCIETA", f"Studio Legale {name}")
+
     def cf(self, p: Person, again: bool = False) -> None:
         if again and self.r.random() < 0.5:
             variant = "checksum_invalid" if p.cf_variant == "checksum_invalid" else "lowercase"
@@ -613,8 +627,8 @@ def build_email(w: Writer, idx: int) -> None:
     w.filler()
     w.t("\n\nCordiali saluti\n")
     w.person(sender, title="avv.")
-    w.t("\nStudio Legale ")
-    w.person(sender)
+    w.t("\n")
+    w.law_firm(sender)
     w.t("\nTel. ")
     w.phone()
     w.t(" - Cell. ")

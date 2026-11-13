@@ -52,7 +52,8 @@ def test_amounts_protocols_and_dates_are_not_phones() -> None:
     assert _found("nato il 03.04.1990") == [("DATA_NASCITA", "03.04.1990", 1.0)]
     assert _found("scadenza 30.06.2026") == []
     assert _found("udienza del 05/06/2024") == []
-    assert _found("via Roma 12, 00100 Roma") == []
+    # An address, never a phone (since plan 006 the address support rule finds it).
+    assert _found("via Roma 12, 00100 Roma") == [("INDIRIZZO", "via Roma 12, 00100 Roma", 0.9)]
 
 
 def test_valid_piva_wins_over_phone() -> None:
