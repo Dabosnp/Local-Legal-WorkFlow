@@ -637,6 +637,14 @@ Scelta: proseguire **e** correggere le regole. Il gate provvisorio resta finché
 - `tests/security/test_logs_no_pii.py` asserisce ancora la 501 e `analyze_rejected` (2 test rossi): il passo 12 del piano li sostituisce; qui non vengono toccati.
 - Verifiche: `pytest` anonymizer 247 passati; `test_fail_closed.py` 13 passati; mypy del core su `tests/security` pulito; ruff, format, mypy anonymizer (56 file) puliti; `.\run.ps1 test` verde.
 
+### Passo 12 (INV-4 e INV-5 con il modello)
+
+- Ripresa dopo un'interruzione (errore di autenticazione dell'API): verificato che la riscrittura di `test_analyze_contract.py` (casi 501 -> backend finto/nessun backend) e' gia' nel commit del passo 11 (`c9930ef`); nessun commit di seguito necessario.
+- `test_mapping_leak.py`: `repr`/`str`/`format` senza valori anche per `KnownEntity`, `Span` con `source="model"`, `AnalysisResult` e il suo mapping; `AnalysisError` (backend che solleva un'eccezione con un valore nel messaggio) e `NerError` (caricamento da cartella mancante, importato con `importlib` come fa `main.py`, perche' l'ambiente del core non ha torch e mypy non deve seguirlo) con `str()` vuoto, `__cause__` nullo e `__suppress_context__` vero; controllo AST esteso a `ner/*.py`, `names.py`, `pipeline.py`, `weights.py` (oltre a `rules/*.py` e `pseudonymize.py`, 22 moduli).
+- `test_logs_no_pii.py`: i casi `analyze_rejected` (501) diventano `analyze_done` (backend finto, 200) e `analyze_failed` (backend in errore, 500); `_drive` puo' usare il lifespan (il modello finto si carica li'); `_check` controlla anche i corpi 413/503/504; nel 200 i valori compaiono solo in `proposed_mapping`, mai nel `pseudonymized_text` ne' in `entities`. Nota tecnica: `create_app` reimposta gli handler del logger root, quindi l'handler di cattura si aggancia dopo ogni `create_app`. Test runtime: si cerca `analyze_done` al posto di `analyze_rejected`; il commento sulla 501 di wget e' aggiornato.
+- `tests_model/test_leaks.py`: tutto il corpus dev (153 documenti) attraverso la pipeline con il modello reale, logger root a DEBUG con controllo positivo, stdout/stderr catturati: nessun valore del gold (>= 4 caratteri) compare. `tests_model` 9 passati in 70 s.
+- Verifiche: test di sicurezza statici 117 passati; mypy del core su `tests/security` pulito; ruff, format, mypy dell'anonymizer puliti. I test runtime (`-m docker`) richiedono l'immagine nuova nello stack: eseguiti al passo 13, dopo la ricostruzione del solo servizio `anonymizer`.
+
 ## Esito review
 
 (compilato dal reviewer)
