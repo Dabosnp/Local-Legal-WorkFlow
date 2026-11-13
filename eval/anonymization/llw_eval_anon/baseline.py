@@ -93,7 +93,7 @@ def load_baseline(path: Path) -> dict[str, dict[str, Any]] | None:
     data: dict[str, Any] = json.loads(path.read_text(encoding="utf-8"))
     if int(data.get("schema_version", 1)) == 1:
         return {"dev": {k: v for k, v in data.items() if k not in ("schema_version", "plan")}}
-    return {k: v for k, v in data.items() if k in ("dev", "probe", "holdout")}
+    return {k: v for k, v in data.items() if k in ("dev", "probe", "probe2", "holdout")}
 
 
 @dataclass

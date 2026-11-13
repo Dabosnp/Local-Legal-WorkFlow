@@ -36,8 +36,8 @@ EVAL_TYPES: tuple[str, ...] = (
 RULE_TYPES = EVAL_TYPES  # backwards-compatible alias
 
 # "probe" is part of the dev side (plan 006, D4): written independently, open to tuning.
-SETS: tuple[str, ...] = ("dev", "probe", "holdout")
-DEV_SIDE: tuple[str, ...] = ("dev", "probe")
+SETS: tuple[str, ...] = ("dev", "probe", "probe2", "holdout")
+DEV_SIDE: tuple[str, ...] = ("dev", "probe", "probe2")
 
 Predictor = Callable[[str], Sequence[Prediction]]
 StabilityCheck = Callable[[GoldSet], list[str]]
@@ -110,6 +110,8 @@ def run(
     paths = {
         "dev": eval_dir / "gold_entities.json",
         "probe": eval_dir / "probe" / "probe_entities.json",
+        # Second probe set (owner decision of 2026-11-14): dev side, aimed at the weak variants.
+        "probe2": eval_dir / "probe2" / "probe2_entities.json",
         "holdout": eval_dir / "holdout_entities.json",
     }
 

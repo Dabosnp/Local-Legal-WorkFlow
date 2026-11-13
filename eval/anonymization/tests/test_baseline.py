@@ -216,3 +216,16 @@ def test_probe_set_is_evaluated_with_dev_floors() -> None:
     assert probe_t.recall_tolerance == dev.recall_tolerance
     for type_ in ("CF", "PIVA", "IBAN", "TELEFONO", "DATA_NASCITA"):
         assert type_ in probe_t.gated_types
+
+
+def test_probe2_set_is_evaluated_with_dev_floors() -> None:
+    """Owner decision of 2026-11-14: the second probe set is dev side with the dev floors."""
+    from llw_eval_anon.baseline import load_threshold_set
+    from llw_eval_anon.cli import DEV_SIDE, SETS
+    from llw_eval_anon.gold import load_gold
+
+    assert "probe2" in SETS and "probe2" in DEV_SIDE
+    probe2 = load_gold(REPO_EVAL / "probe2" / "probe2_entities.json")
+    assert probe2.synthetic and len(probe2.documents) >= 30
+    thresholds = load_threshold_set(REPO_EVAL / "thresholds.json").sets
+    assert thresholds["probe2"] == thresholds["dev"]
