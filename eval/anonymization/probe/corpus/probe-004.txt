@@ -1,0 +1,26 @@
+TIPOGRAFIA ARTIGIANA BELLUNESE S.R.L.
+Via Feltre 77, 32100 Belluno
+Tel. 0437.940312 | Fax 0437.940399
+C.F. e P. IVA 81690240502 - Reg. Imprese BL 74431
+VAT IT81690240502
+
+FATTURA N. 2026/0412 del 30/09/2026
+
+Cliente: Studio Associato Pezzali Cerutti
+P.zza Duomo 3, 20122 Milano
+P.IVA78000080875  Cod. destinatario M5UXCR1
+
+| Cod. art.   | Descrizione                 | Q.tà | Prezzo     | Importo     |
+|-------------|-----------------------------|------|------------|-------------|
+| 04512378906 | Carta intestata 100g        | 5000 | 0,042      | 210,00      |
+| 04512378914 | Buste f.to 11x23            | 2000 | 0,061      | 122,00      |
+
+Imponibile € 332,00 - IVA 22% € 73,04 - Totale € 405,04
+
+MODALITÀ DI PAGAMENTO
+| Banca                      | IBAN                              | BIC         |
+|----------------------------|-----------------------------------|-------------|
+| Banca Fittizia Dolomiti    | IT02 N990 0133 4709 9887 7665 544 | FTZDIT2BXXX |
+| Cassa Rurale di Prova      | IT11V9900204000000001234500       | CRPVIT21    |
+
+Scadenza: 31/10/2026 - CIG Z4A3B2C1D0

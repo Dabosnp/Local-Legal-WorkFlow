@@ -77,12 +77,17 @@ Toponimo con civico (o "snc", "s.n.", "km"), piu' CAP, citta' e provincia se con
   numerico di una societa' e' `PIVA` (D5).
 - `PIVA`: 11 cifre; `plain` (checksum valido) o `checksum_invalid` (solo con parola chiave vicina,
   D1). Prefisso "IT" fuori dallo span.
+  - `spaced`: cifre divise da spazi in gruppi ("012 3456 7897"); `split_line`: spezzata da un a
+    capo, con l'eventuale trattino. Ordine: `checksum_invalid`, `split_line`, `spaced`, `plain`.
 - `IBAN`: `plain`, `spaced`, `lowercase`, `foreign`, `split_line`, `checksum_invalid` (D1).
-  ABI fittizi 99001–99005.
+  ABI fittizi 99001–99005. Ordine: `checksum_invalid`, `foreign`, `split_line`, `lowercase`,
+  `spaced`, `plain`. Il BIC/SWIFT e i codici ABI e CAB da soli sono decoy `bank_code`.
 - `EMAIL`: `plain` o `pec`; solo domini riservati (example.com/.net/.org, .example, .test,
   .invalid). Il prefisso "mailto:" e il punto finale fuori dallo span.
 - `TELEFONO`: `plain`, `intl_prefix` (prefisso +39/0039 nello span), `foreign` (altro prefisso
   internazionale, con parola chiave).
+  - `split_line`: numero spezzato da un a capo. Ordine: `split_line`, `foreign`, `intl_prefix`,
+    `plain`. "(+39)" tra parentesi sta nello span.
 - `RG`: solo numero e anno, la sigla resta fuori (D3). `dotted` ("R.G. n. 1234/2025",
   "R.G.N.R."), `undotted` ("RG 1234/2025", "NRG"), `trailing` (sigla dopo il numero). Numeri di
   sentenza, cronologico e repertorio sono decoy `sentence_number` (D3).
@@ -106,6 +111,7 @@ Toponimo con civico (o "snc", "s.n.", "km"), piu' CAP, citta' e provincia se con
 | `sentence_number` | numeri di sentenza, cronologico, repertorio, raccolta |
 | `institution` | enti pubblici, uffici giudiziari, ordini, autorita' (D7) |
 | `place` | citta', comuni, province e stati da soli (D7) |
+| `bank_code` | BIC/SWIFT, codici ABI e CAB da soli |
 
 Un decoy si etichetta quando e' plausibile che un sistema lo mascheri; non serve etichettare ogni
 parola comune.

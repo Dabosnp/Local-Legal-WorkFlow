@@ -1,0 +1,17 @@
+VISURA ORDINARIA - ELENCO SOCI E TITOLARI DI CARICHE
+Denominazione: LOGISTICA PADANA SERVIZI S.R.L.
+Codice fiscale e n. iscr. al Registro Imprese: 70690040996
+Partita IVA: 70690040996
+Numero REA: MN - 229871
+Data atto di costituzione: 11/04/2008
+Indirizzo PEC: logisticapadana@pec.example.net
+
+Cognome Nome            | Nato a        | Data nascita | Carica          | Dal
+------------------------|---------------|--------------|-----------------|-----------
+FERRARINI CLAUDIO       | Mantova       | 22/08/1961   | Amm. unico      | 11/04/2008
+FERRARINI ELISA         | Suzzara       | 03/03/1992   | Consigliere     | 15/06/2019
+OLIVETTI BRUNO ADELMO   | Ostiglia      | 7/1/1950     | Sindaco         | 15/06/2019
+
+Socio: FERRARINI HOLDING S.R.L., C.F. 69506840375, quota € 45.000,00
+Socio: FERRARINI ELISA, quota € 5.000,00
+Data estrazione: 13/11/2026
