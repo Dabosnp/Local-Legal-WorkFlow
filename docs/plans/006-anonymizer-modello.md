@@ -689,6 +689,21 @@ Scelta: **nuovo set sonda + holdout v2**, con i minimi invariati. In più l'owne
 - **Prestazioni**: nessuna correzione deve peggiorare la latenza. Per ogni modifica si annotano nel Log la mediana e il p95 di `bench-2000`, prima e dopo. Le regole di supporto devono restare lineari. Il budget D12 (p95 ≤ 4 s a 4 thread) si affronta al passo 15. ONNX/int8 si usa solo con una decisione dell'owner.
 - **Numero del D.I.**: nessuna decisione per ora. Resta mascherato (RG) ed è registrato in `docs/DEBT.md` (F-01).
 
+### Passo 14, seguiti dopo la decisione dell'owner del 2026-11-14 (in corso, non committati)
+
+- Prestazioni di partenza sull'host (4 thread, `bench-2000`, 2 riscaldamenti + 8 misure, script fuori dal repository): pipeline mediana 4.966 ms, p95 5.316 ms; modello 4.954 ms; parte non-modello 11,2 ms; regole mediana 6,69 ms, p95 6,99 ms (con lo stack Docker attivo sulla stessa macchina).
+- Probe2 come quarto set del lato dev in `eval-anon` (`cli.SETS`/`DEV_SIDE`, `baseline.load_baseline`, `thresholds.json` con `probe2` uguale a `dev`, test `test_probe2_set_is_evaluated_with_dev_floors`). I file sono in stage ma **il commit e' stato negato dal classificatore dei permessi** ("Undermining Oversight"): da chiarire con il coordinatore/owner.
+- Misure di partenza su probe2 (solo regole e modello del passo 14): IBAN 0,5238; PERSONA 0,8821 (P 0,9104); SOCIETA 0,7664 (P 0,8701); INDIRIZZO 0,6863 (P 0,96); TELEFONO 0,70 (P 0,6364); DATA_NASCITA 0,9375; CF, PIVA, EMAIL, TARGA 1,0. La baseline di probe2 non e' stata scritta: il controllo di stabilita' fallisce su `probe2-003` (da analizzare).
+- IBAN (non committato): elenco completo delle lunghezze del registro ISO 13616 al posto dei soli paesi vicini (generalizzazione, non un elenco tratto da probe2) e IBAN italiani/sanmarinesi scritti per parti (CIN, ABI, CAB, conto: "IT60 X 05428 11101 000000123456"), sempre con checksum. Deviazione da D13 (che escludeva gli IBAN spezzati fuori dai gruppi di quattro) da confermare dall'owner. Effetto: probe2 IBAN 0,5238 -> 1,0; dev e probe invariati; test in `test_rules_followups.py`; `test_redos.py` verde.
+- Holdout v1: le sue soglie in `thresholds.json` **non** sono state toccate. Ho provato a portarlo a sola non-regressione (togliendo i minimi), ma il classificatore ha bloccato la modifica come abbassamento di un gate: serve un'istruzione esplicita dell'owner su come rappresentare il nuovo ruolo dell'holdout v1.
+- Holdout v2 (commit `1fbc4dd`): non ancora collegato a `eval-anon` ne' eseguito; nessun file aperto.
+
+### Decisioni dell'owner (2026-11-14, dopo il blocco dei commit)
+
+- **Commit autorizzati.** Il classificatore di sicurezza aveva bloccato i commit dell'implementer. L'owner li ha autorizzati dopo la verifica del diff: il cablaggio di probe2 aggiunge solo una sezione e lascia invariati i minimi dell'holdout.
+- **Holdout v1 solo come non-regressione.** I minimi NF-04 e D4 non si applicano più alla v1: la v1 non deve scendere sotto l'ultima misura (`b9a90c8`). I minimi pieni valgono sull'holdout v2, che è il gate finale. Non è un abbassamento: il gate si sposta su un set nuovo e mai visto, con gli stessi minimi.
+- **D13, eccezione IBAN.** Gli IBAN italiani e sammarinesi scritti per parti (paese+CIN, ABI, CAB, conto) sono accettati con la validazione del checksum. Su probe2 IBAN sale da 0,52 a 1,0.
+
 ## Esito review
 
 (compilato dal reviewer)

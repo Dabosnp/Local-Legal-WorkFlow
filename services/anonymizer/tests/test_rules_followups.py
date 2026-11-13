@@ -207,3 +207,21 @@ def test_foreign_iban_with_wrong_check_only_next_to_a_bank_keyword() -> None:
     bad = "DE89370400440532013001"
     assert _found(f"il conto estero di appoggio era {bad} (errato)") == [("IBAN", bad)]
     assert _found(bad) == []
+
+
+# -- owner decision 2026-11-14 (probe set 2): IBAN ------------------------------------------------
+def test_italian_iban_written_by_its_parts() -> None:
+    parts = "IT60 X 05428 11101 000000123456"
+    assert _found(f"IBAN {parts}.") == [("IBAN", parts)]
+    assert _found(f"iban {parts.lower()}") == [("IBAN", parts.lower())]
+    # Spaces in other places are still not accepted (D13).
+    assert _found("IT60 X0 5428 11101 000000123456") == []
+
+
+def test_iban_of_every_registry_country() -> None:
+    from llw_eval_anon import synth_codes
+
+    for country, bban in (("LU", "0019400644750000"), ("PT", "000201231234567890154")):
+        value = country + synth_codes.iban_check_digits(country, bban) + bban
+        assert _found(f"conto {value} fine") == [("IBAN", value)]
+    assert _found("LU280019400644750001") == []  # wrong check digits, no keyword
