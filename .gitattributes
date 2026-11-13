@@ -4,3 +4,5 @@ eval/anonymization/*.json text eol=lf
 # Held-out set of plan 006: same LF rule, offsets and digest depend on it.
 eval/anonymization/holdout/** text eol=lf
 eval/anonymization/holdout_entities.json text eol=lf
+# Probe set of plan 006 (D4): same LF rule.
+eval/anonymization/probe/** text eol=lf
