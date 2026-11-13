@@ -544,6 +544,15 @@ INV-1 (200 solo con pipeline completa), INV-2 (nessun download a runtime), INV-4
 
 Richiesta dall'owner. Passi 4-17 non iniziati. Stack non toccato.
 
+### Decisione dell'owner su D4 (2026-11-13)
+
+Scelta: proseguire **e** correggere le regole. Il gate provvisorio resta finché lavorano i passi 4–17 (PIVA e IBAN sull'holdout solo come non-regressione; minimo 0,99 sul dev e su CF dell'holdout). In parallelo:
+
+- **Set sonda (probe)** in `eval/anonymization/probe/` (`corpus/*.txt` + `probe_entities.json`, stesso schema e stesse convenzioni di `LABELING.md`). Lo scrive un agente indipendente che non vede il codice delle regole né l'holdout. Contiene IBAN, PIVA, telefoni e date di nascita numeriche in formati vari, più decoy. Il set sonda **fa parte del dev**: l'implementer lo può aprire e usare per correggere le regole.
+- **Passo 5 esteso**: oltre ai seguiti del piano 005, l'implementer corregge le regole di IBAN, PIVA, TELEFONO e DATA_NASCITA (numerica) a partire dagli errori sul set sonda. `eval-anon` valuta il set sonda (aggregato con il dev o in una tabella a parte) e applica i floor del dev.
+- **Passo 14**: il minimo 0,99 torna attivo su PIVA e IBAN anche sull'holdout. Se l'holdout resta sotto, i floor **non** si abbassano: l'implementer si ferma e porta all'owner le metriche aggregate.
+- Regola di indipendenza invariata: mai aprire `eval/anonymization/holdout/` né leggerne i valori; dall'holdout solo metriche aggregate.
+
 ## Esito review
 
 (compilato dal reviewer)
