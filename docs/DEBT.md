@@ -41,7 +41,7 @@ Stato: `aperta`, `in corso`, `decisa` (con data e scelta). Le voci decise restan
 - Origine: set sonda del piano 006.
 
 **F-06. Ditta individuale col nome del titolare** — aperta
-- Oggi: "Paoloni Fabio" come ditta riceve un pseudonimo da società, non da persona.
+- Oggi: "Paoloni Fabio" come ditta riceve un pseudonimo da società, non da persona. Nel piano 006 si sono aggiunte regole per le ditte del tipo "<attività> di <cognome> <nome>" e per le banche.
 - Domanda: nella bozza anonimizzata conta che si capisca che è una persona fisica?
 - Origine: set sonda del piano 006.
 
@@ -108,10 +108,10 @@ Stato: `aperta`, `in corso`, `decisa` (con data e scelta). Le voci decise restan
 
 ### B1. Anonymizer
 
-**T-01. IBAN sull'holdout sotto 0,99** — in corso
-- Oggi: 0,957, cioè 22 IBAN riconosciuti su 23.
-- Da fare: verifica al passo 14 del piano 006. Se resta sotto, decide l'owner. Il minimo non si abbassa.
-- Origine: piano 006 D4.
+**T-01. Holdout sotto i minimi con il modello attivo** — in corso
+- Oggi, sull'holdout v1: IBAN 0,957, PERSONA 0,949, SOCIETA 0,767, INDIRIZZO 0,885. Un documento su due ha almeno una fuga, contro il 2% del dev.
+- Da fare: nuovo set sonda sulle varianti deboli e verifica finale su un holdout v2 indipendente. I minimi non si abbassano (decisione dell'owner, 2026-11-14).
+- Origine: piano 006 D4, passo 14.
 
 **T-02. Telefoni e date di nascita sull'holdout** — aperta
 - Oggi: telefoni 0,90, date di nascita 0,94. Non c'è un target del PRD.
@@ -127,6 +127,21 @@ Stato: `aperta`, `in corso`, `decisa` (con data e scelta). Le voci decise restan
 - Oggi: gli offset non sono convertiti per i client UTF-16 e per i byte.
 - Da fare: gestirli nella fase 5 (anteprima).
 - Origine: piano 005.
+
+**T-06. Propagazione del cognome da solo ("il Rossi")** — da confermare in review
+- Oggi: se una persona è stata trovata per intero, anche le sue occorrenze col solo nome o cognome con l'iniziale maiuscola sono mascherate. È un'estensione di D8, a favore della privacy.
+- Da fare: confermarla in review. Va valutato il rischio di falsi positivi sui cognomi che sono anche parole comuni ("Ferro", "Bianco").
+- Origine: piano 006 passo 14.
+
+**T-07. Controllo anti-fuga a parole intere** — aperta
+- Oggi: il controllo cerca i valori come parole intere, non come sottostringhe.
+- Da fare: valutare se basta.
+- Origine: piano 006 passo 11.
+
+**T-08. Regole di supporto scritte sul dev** — aperta
+- Oggi: SOCIETA e INDIRIZZO sono a 1,0 sul dev, ma è una sovrastima: l'holdout lo conferma.
+- Da fare: il set sonda 2 e l'holdout v2 dovrebbero ridurre la distanza.
+- Origine: piano 006 passo 9.
 
 **T-05. Contesto "nato/nata" fuori dal senso di nascita** — aperta
 - Oggi: "nata la questione…; 10/10/2010" produce una data di nascita falsa positiva.

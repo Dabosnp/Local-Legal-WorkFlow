@@ -679,6 +679,16 @@ Scelta: proseguire **e** correggere le regole. Il gate provvisorio resta finché
 - Baseline: sezioni `dev` (corpus cambiato per le etichette delle banche) e `probe` aggiornate con `--set dev|probe --update-baseline`; la sezione `holdout` e' rimasta quella delle sole regole (nessun aggiornamento con un gate rosso).
 - Verifiche: `.\run.ps1 test` verde (anonymizer 258); test di sicurezza statici 117 passati; mypy del core su `tests/security` pulito; eval tests 63; `tests_model` 9 passati; ruff, format, mypy puliti. Lo stack in esecuzione usa ancora l'immagine del passo 13 (non ricostruita dopo le modifiche di questo passo).
 
+### Decisione dell'owner sull'holdout (2026-11-14)
+
+Scelta: **nuovo set sonda + holdout v2**, con i minimi invariati. In più l'owner chiede di **tenere d'occhio le prestazioni**.
+
+- **Set sonda 2**, in `eval/anonymization/probe2/` (schema del set sonda). Lo scrive un agente indipendente, mirandolo alle varianti deboli segnalate dalle sole metriche aggregate: PERSONA invertita e semplice, SOCIETA senza forma giuridica, INDIRIZZO rurale ed estero, IBAN esteri. Fa parte del dev, quindi l'implementer lo può aprire.
+- **Holdout v2**, in `eval/anonymization/holdout_v2/` e `holdout_v2_entities.json`. Lo scrive un altro agente indipendente, con le regole del passo 2 e stili nuovi, senza sapere quali varianti sono deboli. L'implementer non lo apre mai. Il gate finale del passo 14 si applica all'holdout v2, con gli stessi minimi (NF-04 e D4).
+- **Holdout v1**: resta in `eval-anon` come set di non-regressione, solo con le metriche aggregate. Non è più il gate finale, perché è già stato usato per misurare dopo il tuning.
+- **Prestazioni**: nessuna correzione deve peggiorare la latenza. Per ogni modifica si annotano nel Log la mediana e il p95 di `bench-2000`, prima e dopo. Le regole di supporto devono restare lineari. Il budget D12 (p95 ≤ 4 s a 4 thread) si affronta al passo 15. ONNX/int8 si usa solo con una decisione dell'owner.
+- **Numero del D.I.**: nessuna decisione per ora. Resta mascherato (RG) ed è registrato in `docs/DEBT.md` (F-01).
+
 ## Esito review
 
 (compilato dal reviewer)
