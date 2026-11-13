@@ -54,5 +54,6 @@ class AnalyzeResponse(BaseModel):
 
 
 class ErrorResponse(BaseModel):
+    """Fixed error body of /analyze: a code, never a value (plan 006, D11)."""
+
     error: str
-    stub: bool

@@ -20,6 +20,9 @@ ALLOWED_FIELDS = (
     "outcome",
     "check",
     "error_type",
+    # Plan 006: entity counts per type and model time of /analyze (numbers only).
+    "counts",
+    "model_ms",
 )
 
 
