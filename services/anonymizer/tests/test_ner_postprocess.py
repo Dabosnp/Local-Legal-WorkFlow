@@ -173,3 +173,23 @@ def test_empty_and_special_tokens() -> None:
     text = "Mario"
     tokens = [TokenPrediction(0, 0, "B-FULLNAME", 1.0), TokenPrediction(0, 5, "B-FULLNAME", 1.0)]
     assert _found(text, tokens) == [("PERSONA", "Mario")]
+
+
+def test_house_number_alone_is_not_an_address() -> None:
+    text = "fattura n. 331/A del 2026"
+    assert _found(text, _tokens(text, [(" 331/A", "B-BUILDINGNUM")])) == []
+
+
+def test_company_piece_inside_a_public_body_is_dropped() -> None:
+    text = "presso: Agenzia delle Entrate. Fine"
+    assert _found(text, _tokens(text, [(" Entrate", "B-ORG")])) == []
+    text = "Cass. civ., sez. II"
+    assert _found(text, _tokens(text, [(" civ", "B-ORG")])) == []
+
+
+def test_lowercase_abbreviation_period_is_kept() -> None:
+    text = "Vivai Tagliamento soc. agr. vende"
+    tokens = _tokens(
+        text, [("Vivai", "B-ORG"), (" Tagliamento", "I-ORG"), (" soc", "I-ORG"), (". agr", "I-ORG")]
+    )
+    assert _found(text, tokens) == [("SOCIETA", "Vivai Tagliamento soc. agr.")]

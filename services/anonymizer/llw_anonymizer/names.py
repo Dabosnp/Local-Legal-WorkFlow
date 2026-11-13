@@ -41,6 +41,9 @@ _ADDRESS_ABBREVIATIONS = (
     (re.compile(r"\bc\.\s?da\b\.?", re.IGNORECASE), "contrada"),
     (re.compile(r"\b(?:n|nr|civ)\b\.?\s?(?=[0-9])|\bn°\s?", re.IGNORECASE), ""),
 )
+_PARTICLES = frozenset(
+    {"De", "Di", "Del", "Della", "Dello", "Dal", "Dalla", "Lo", "La", "Van", "Von", "DE", "DI"}
+)
 _INITIAL = re.compile(r"^[^\W\d_]\.?$")
 
 
@@ -89,6 +92,8 @@ def address_key(value: str) -> str:
 def is_reduced_person(value: str) -> bool:
     """A surname alone or with an initial ("Rossi", "M. Rossi", "Rossi M.")."""
     tokens = [t for t in re.split(r"\s+", _TITLES.sub(" ", value).strip()) if t]
+    # A capitalized particle is part of the surname: "Di Bartolo" is a surname alone.
+    tokens = [t for t in tokens if t not in _PARTICLES] or tokens
     if len(tokens) == 1:
         return True
     return any(_INITIAL.match(t) for t in tokens)

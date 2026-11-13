@@ -11,16 +11,26 @@
     "TELEFONO",
     "RG",
     "TARGA",
-    "DATA_NASCITA"
+    "DATA_NASCITA",
+    "PERSONA",
+    "SOCIETA",
+    "INDIRIZZO"
    ],
    "recall_floor": {
     "CF": 0.99,
     "PIVA": 0.99,
-    "IBAN": 0.99
+    "IBAN": 0.99,
+    "PERSONA": 0.97,
+    "SOCIETA": 0.95,
+    "INDIRIZZO": 0.95
    },
    "precision_floor": 0.85,
    "recall_tolerance": 0.0,
-   "type_tolerance": {}
+   "type_tolerance": {
+    "PERSONA": 0.01,
+    "SOCIETA": 0.01,
+    "INDIRIZZO": 0.01
+   }
   },
   "probe": {
    "gated_types": [
@@ -29,16 +39,26 @@
     "IBAN",
     "EMAIL",
     "TELEFONO",
-    "DATA_NASCITA"
+    "DATA_NASCITA",
+    "PERSONA",
+    "SOCIETA",
+    "INDIRIZZO"
    ],
    "recall_floor": {
     "CF": 0.99,
     "PIVA": 0.99,
-    "IBAN": 0.99
+    "IBAN": 0.99,
+    "PERSONA": 0.97,
+    "SOCIETA": 0.95,
+    "INDIRIZZO": 0.95
    },
    "precision_floor": 0.85,
    "recall_tolerance": 0.0,
-   "type_tolerance": {}
+   "type_tolerance": {
+    "PERSONA": 0.01,
+    "SOCIETA": 0.01,
+    "INDIRIZZO": 0.01
+   }
   },
   "holdout": {
    "gated_types": [
@@ -49,14 +69,26 @@
     "TELEFONO",
     "RG",
     "TARGA",
-    "DATA_NASCITA"
+    "DATA_NASCITA",
+    "PERSONA",
+    "SOCIETA",
+    "INDIRIZZO"
    ],
    "recall_floor": {
-    "CF": 0.99
+    "CF": 0.99,
+    "PIVA": 0.99,
+    "IBAN": 0.99,
+    "PERSONA": 0.97,
+    "SOCIETA": 0.9,
+    "INDIRIZZO": 0.9
    },
    "precision_floor": 0.85,
    "recall_tolerance": 0.0,
-   "type_tolerance": {}
+   "type_tolerance": {
+    "PERSONA": 0.01,
+    "SOCIETA": 0.01,
+    "INDIRIZZO": 0.01
+   }
   }
  }
 }

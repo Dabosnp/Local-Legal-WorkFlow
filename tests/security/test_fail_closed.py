@@ -150,7 +150,9 @@ def test_rules_raising_is_500(monkeypatch: pytest.MonkeyPatch) -> None:
 def test_leak_check_violated_is_500(monkeypatch: pytest.MonkeyPatch) -> None:
     from llw_anonymizer import pipeline
 
+    # Both propagations off: the second occurrence stays in clear and the check must catch it.
     monkeypatch.setattr(pipeline, "_propagate", lambda text, spans: [])
+    monkeypatch.setattr(pipeline, "_name_parts", lambda text, spans, known: [])
     status, body, raw = _post(_app(_FirstOnly()), f"{NAME} e ancora {NAME}")
     assert (status, body) == (500, {"error": "analysis_failed"})
     _no_values(raw)

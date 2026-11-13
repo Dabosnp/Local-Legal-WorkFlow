@@ -12,7 +12,8 @@ _TITLE = (
     r"(?i:avv|avvocat[oa]|dott\.ssa|dott|dottor|dottoressa|dr|sig\.ra|sig\.na|sig|signor|signora"
     r"|prof\.ssa|prof|ing|geom|rag|arch|notaio|giudice|cons|isp|brig|mar|egr|gent\.m[oa])"
 )
-_PARTICLE = r"(?:[Dd]e|[Dd]i|[Dd]el|[Dd]ella|[Dd]ello|[Dd]al|[Dd]alla|[Ll]o|[Ll]a|[Vv]an|[Vv]on)"
+# Capitalized only: lowercase "di", "del" are prepositions ("del Foro di Parma").
+_PARTICLE = r"(?:De|Di|Del|Della|Dello|Dal|Dalla|Lo|La|Van|Von)"
 _WORD = (
     r"(?:(?:[Dd]ell|[Dd]all|[Dd]|[Ll])['’])?"
     r"(?:[A-ZÀ-Ý][a-zà-ÿ'’]+|[A-ZÀ-Ý]{2,}|[A-ZÀ-Ý]['’][A-ZÀ-Ýa-zà-ÿ]+|[A-Z]\.)"

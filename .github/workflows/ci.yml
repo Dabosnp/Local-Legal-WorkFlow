@@ -66,5 +66,14 @@ jobs:
         run: uv run --project services/anonymizer python eval/anonymization/generate.py --check
       - name: Eval tests
         run: uv run --project services/anonymizer pytest eval/anonymization/tests
+      # NER weights (plan 006, D14): cached by the hash of the lock, verified by fetch_model.py.
+      - uses: actions/cache@v4
+        with:
+          path: .cache/llw-models
+          key: llw-models-${{ hashFiles('services/anonymizer/model.lock.json') }}
+      - name: Model weights
+        run: uv run --directory services/anonymizer python scripts/fetch_model.py --dest ../../.cache/llw-models/current
+      - name: Tests with the real weights
+        run: uv run --directory services/anonymizer pytest tests_model
       - name: Eval gate
         run: uv run --project services/anonymizer python eval/anonymization/run_eval.py

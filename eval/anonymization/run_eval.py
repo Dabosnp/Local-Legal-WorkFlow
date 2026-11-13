@@ -1,17 +1,26 @@
-"""Run the anonymizer rules on the synthetic gold set (in-process, no network)."""
+"""Run the anonymizer pipeline (rules + NER model) on the synthetic sets (in-process, offline).
 
+The weights are read from ``ANON_MODEL_DIR`` (default ``.cache/llw-models/current``) and checked
+against ``model.lock.json``; if they are missing or altered the run stops with exit 1 and the
+instruction to run ``fetch_model.py`` (plan 006, step 14).
+"""
+
+import importlib
+import os
 import re
 import sys
 from collections.abc import Sequence
+from functools import cache
 from pathlib import Path
+from typing import Any
 
 HERE = Path(__file__).resolve().parent
 for _path in (HERE, HERE.parents[1] / "services" / "anonymizer"):
     if str(_path) not in sys.path:
         sys.path.insert(0, str(_path))
 
-from llw_anonymizer.pseudonymize import pseudonymize  # noqa: E402
-from llw_anonymizer.rules import detect  # noqa: E402
+from llw_anonymizer.ner import NerBackend, NerError  # noqa: E402
+from llw_anonymizer.pipeline import AnalysisResult, analyze  # noqa: E402
 from llw_eval_anon.cli import run  # noqa: E402
 from llw_eval_anon.gold import GoldSet  # noqa: E402
 from llw_eval_anon.metrics import Prediction  # noqa: E402
@@ -40,8 +49,41 @@ _LEGAL_FORMS = re.compile(
 _MONTHS = "gen feb mar apr mag giu lug ago set ott nov dic".split()
 
 
+DEFAULT_MODEL_DIR = HERE.parents[1] / ".cache" / "llw-models" / "current"
+FETCH_HINT = (
+    "ERRORE: pesi del modello assenti o alterati. Eseguire: uv run --directory "
+    "services/anonymizer python scripts/fetch_model.py --dest ../../.cache/llw-models/current"
+)
+
+
+class WeightsMissing(Exception):
+    pass
+
+
+@cache
+def _backend() -> NerBackend:
+    module: Any = importlib.import_module("llw_anonymizer.ner.hf_backend")
+    model_dir = Path(os.environ.get("ANON_MODEL_DIR") or DEFAULT_MODEL_DIR)
+    threads = int(os.environ.get("ANON_NUM_THREADS") or "4")
+    try:
+        backend: NerBackend = module.load(model_dir, threads)
+    except NerError:
+        raise WeightsMissing() from None
+    return backend
+
+
+_RESULTS: dict[str, AnalysisResult] = {}
+
+
+def _analysis(text: str) -> AnalysisResult:
+    """One pipeline run per text: predict and stability share it."""
+    if text not in _RESULTS:
+        _RESULTS[text] = analyze(text, [], _backend())
+    return _RESULTS[text]
+
+
 def predict(text: str) -> Sequence[Prediction]:
-    return [Prediction(str(s.type), s.start, s.end) for s in detect(text)]
+    return [Prediction(str(s.type), s.start, s.end) for s in _analysis(text).spans]
 
 
 def _date_key(value: str) -> str:
@@ -110,14 +152,21 @@ _INITIAL_TOKEN = re.compile(r"^[^\W\d_]\.?$")
 def _reduced_person(value: str) -> bool:
     """Surname alone or with an initial: excluded from the stability check (plan 006, step 3)."""
     words = _TITLES.sub(" ", value).split()
+    # A particle belongs to the surname: "Lo Iacono" and "Di Bartolo" are a surname alone.
+    words = [w for w in words if w.casefold() not in _PARTICLES] or words
     return len(words) <= 1 or any(_INITIAL_TOKEN.match(w) for w in words)
+
+
+_PARTICLES = frozenset(
+    {"de", "di", "del", "della", "dello", "dal", "dalla", "lo", "la", "van", "von"}
+)
 
 
 def stability(gold: GoldSet) -> list[str]:
     """Documents where equal values do not share a pseudonym, or different values do."""
     unstable: list[str] = []
     for doc in gold.documents:
-        result = pseudonymize(doc.text, detect(doc.text))
+        result = _analysis(doc.text)
         tokens_by_key: dict[tuple[str, str], set[str]] = {}
         keys_by_token: dict[str, set[tuple[str, str]]] = {}
         for entity in doc.entities:
@@ -147,5 +196,14 @@ def stability(gold: GoldSet) -> list[str]:
     return unstable
 
 
+def main(argv: list[str]) -> int:
+    try:
+        _backend()
+    except WeightsMissing:
+        print(FETCH_HINT)
+        return 1
+    return run(argv, predict, HERE, stability=stability)
+
+
 if __name__ == "__main__":
-    sys.exit(run(sys.argv[1:], predict, HERE, stability=stability))
+    sys.exit(main(sys.argv[1:]))

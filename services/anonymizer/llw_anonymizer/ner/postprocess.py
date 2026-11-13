@@ -37,8 +37,17 @@ _INSTITUTION = re.compile(
     r"|stato\s+italiano|conservatoria|catasto|archivio\s+notarile|cancelleria)",
     re.IGNORECASE,
 )
+# The same bodies as whole phrases in the text ("Agenzia delle Entrate", "Giudice di Pace di
+# Milano"): a company span inside one of them is a piece of a public body, not a company.
+_INSTITUTION_PHRASE = re.compile(
+    rf"(?<![A-Za-zÀ-ÿ])(?i:{_INSTITUTION.pattern})(?:[ ](?:[A-ZÀ-Ý][\w'’]*|d[aei]|del|dell['’]"
+    r"|della|delle|dei|degli|presso|il|la)){0,6}"
+)
+# Citation and register abbreviations that are never a company on their own.
+_NOT_COMPANY = re.compile(r"(?:civ|pen|sez|cass|rgnr|r\.?g\.?[enl]?|nrg|lav|amm)\.?", re.IGNORECASE)
 _OUTER = " \t\r\n,;:\"'«»“”‘’[]{}<>"
 _ADDRESS_GAP = re.compile(r"[\s,()\-–/]{0,4}")
+_LETTERS = re.compile(r"[^\W\d_]{2,}")
 _LAST_TOKEN = re.compile(r"[^\s]+$")
 _MERGE_GAP = re.compile(r"[ \t]{0,2}|\n|[ \t]?-\n")
 
@@ -103,7 +112,9 @@ def _whole_words(text: str, start: int, end: int) -> tuple[int, int]:
     # The period of an abbreviation belongs to the entity ("S.r.l.", "Rossi M.", "& C.").
     if end < len(text) and text[end] == ".":
         last = _LAST_TOKEN.search(text, start, end)
-        if last is not None and ("." in last.group() or len(last.group()) <= 2):
+        token = last.group() if last is not None else ""
+        # Short lowercase abbreviations too ("soc. agr.", "soc. coop.").
+        if "." in token or len(token) <= 2 or (token.islower() and len(token) <= 4):
             end += 1
     return start, end
 
@@ -161,6 +172,8 @@ def _addresses(
         core = [p for p in group if p.name not in labels.context]
         if not core:
             continue  # a city, postcode or province alone stays readable (D7)
+        if not any(_LETTERS.search(text, p.start, p.end) for p in core):
+            continue  # a house number alone ("1990", "331/A") is not an address
         start = min(p.start for p in group)
         end = max(p.end for p in group)
         if end < len(text) and text[end] == ")" and "(" in text[start:end]:
@@ -188,6 +201,7 @@ def to_spans(
     ]
     candidates = _join_same_type(text, candidates)
     candidates += _addresses(text, pieces, labels)
+    institutions = [(m.start(), m.end()) for m in _INSTITUTION_PHRASE.finditer(text)]
     spans: list[Span] = []
     for type_, start, end, scores in candidates:
         score = sum(scores) / len(scores)
@@ -195,9 +209,13 @@ def to_spans(
             continue
         if type_ == EntityType.PERSONA:
             start = _cut_title(text, start, end)
-        if type_ == EntityType.SOCIETA and _INSTITUTION.match(text, start, end):
-            continue
         start, end = _trim(text, start, end)
+        if type_ == EntityType.SOCIETA and (
+            _INSTITUTION.match(text, start, end)
+            or _NOT_COMPANY.fullmatch(text, start, end)
+            or any(a <= start and end <= b for a, b in institutions)
+        ):
+            continue
         if start < end and any(c.isalnum() for c in text[start:end]):
             spans.append(Span(type_, start, end, round(score, 4), "model"))
     spans.sort(key=lambda s: (s.start, s.end))

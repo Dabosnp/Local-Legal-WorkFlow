@@ -569,7 +569,8 @@ def build_contratto(w: Writer, idx: int) -> None:
     w.t(" (")
     w.piva_label(company)
     w.t(") presso ")
-    w.t(r.choice(vocab.BANK_NAMES))
+    # A bank is a private body: SOCIETA for LABELING.md (D7); same text and draws as plan 005.
+    w.ent("SOCIETA", r.choice(vocab.BANK_NAMES))
     w.t(". ")
     w.filler()
     w.decoy_sentence()

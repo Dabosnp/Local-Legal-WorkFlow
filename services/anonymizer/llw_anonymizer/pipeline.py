@@ -18,12 +18,27 @@ from dataclasses import dataclass, field
 from llw_anonymizer import rules
 from llw_anonymizer.entities import EntityType, Span
 from llw_anonymizer.models import MappingEntry
+from llw_anonymizer.names import is_reduced_person, person_tokens
 from llw_anonymizer.ner import NerBackend
 from llw_anonymizer.pseudonymize import Known, pseudonymize
 from llw_anonymizer.rules import overlap
 
 PROPAGATED_TYPES = (EntityType.PERSONA, EntityType.SOCIETA, EntityType.INDIRIZZO)
 MIN_PROPAGATED_CHARS = 4
+
+# An initial ("G. ") or a capitalized particle ("Di ", "Dall'") right before a person.
+_BEFORE_PERSON = re.compile(
+    r"(?:(?<![\w.])[A-ZÀ-Ý]\.[ ]|(?<![\w'’])(?:De|Di|Del|Della|Dello|Dal|Dalla|Lo|La|Van|Von)[ ]"
+    r"|(?<![\w'’])(?:Dell|Dall|D|L)['’])$"
+)
+# An initial right after a person ("Rossi M.").
+_AFTER_PERSON = re.compile(r"[ ][A-ZÀ-Ý]\.(?!\w)")
+_COMPANY_WORDS = re.compile(
+    r"(?i:s\.?\s?r\.?\s?l|s\.?\s?p\.?\s?a|s\.?\s?n\.?\s?c|s\.?\s?a\.?\s?s|\bsoc\b|coop|studio"
+    r"|ditta|banca|banco|cassa|istituto|&\s?c\b|group|holding|consorzio|associa|fondazione)"
+)
+_BLANK_GAP = re.compile(r"[ \t]{0,2}")
+_WORD = re.compile(r"[^\W\d_]+")
 
 
 class AnalysisError(Exception):
@@ -36,6 +51,8 @@ class AnalysisResult:
     pseudonymized_text: str = field(repr=False)
     mapping: tuple[MappingEntry, ...] = field(repr=False)
     model_ms: float = 0.0
+    # Pseudonym of each span, same order as ``spans`` (used by eval-anon's stability check).
+    pseudonyms: tuple[str, ...] = field(default=(), repr=False)
 
     def __repr__(self) -> str:
         return f"AnalysisResult(spans={len(self.spans)}, mapping={len(self.mapping)})"
@@ -52,6 +69,10 @@ def _literal(value: str) -> re.Pattern[str] | None:
         return None
     body = r"\s+".join(re.escape(w) for w in words)
     return re.compile(rf"(?<!\w){body}(?!\w)", re.IGNORECASE)
+
+
+def _capitalized(word: str) -> bool:
+    return word[:1].isupper() and (word[1:].islower() or word.isupper() or not word[1:].isalpha())
 
 
 def _known_spans(text: str, known: Sequence[Known]) -> list[Span]:
@@ -86,6 +107,8 @@ def _propagate(text: str, spans: list[Span]) -> list[Span]:
         for match in pattern.finditer(text):
             if all(covered[match.start() : match.end()]):
                 continue
+            if " " not in value and not _capitalized(match.group()):
+                continue  # a single word only as a name ("Ferro", not "in ferro", R8)
             extra.append(Span(origin.type, match.start(), match.end(), origin.score, origin.source))
     return extra
 
@@ -99,6 +122,101 @@ def _checked(text: str, spans: Sequence[Span]) -> list[Span]:
     return result
 
 
+def _retype_reduced_people(text: str, spans: list[Span], known: Sequence[Known]) -> list[Span]:
+    """A model "company" that is only a surname (with an initial) of a person of the text is a
+    person: "la Coppola", "Bianchi D." (the model often types a lone surname as ORG)."""
+    surnames: set[str] = set()
+    for span in spans:
+        if span.type is EntityType.PERSONA and not is_reduced_person(text[span.start : span.end]):
+            surnames.update(person_tokens(text[span.start : span.end]))
+    for entity in known:
+        if entity.type is EntityType.PERSONA:
+            surnames.update(person_tokens(entity.value))
+    result: list[Span] = []
+    for span in spans:
+        value = text[span.start : span.end]
+        if (
+            span.source == "model"
+            and span.type is EntityType.SOCIETA
+            and is_reduced_person(value)
+            and not _COMPANY_WORDS.search(value)
+        ):
+            words = [w for w in person_tokens(value) if len(w) > 1]
+            if words and all(w in surnames for w in words):
+                span = Span(EntityType.PERSONA, span.start, span.end, span.score, span.source)
+        result.append(span)
+    return result
+
+
+def _name_parts(text: str, spans: list[Span], known: Sequence[Known]) -> list[Span]:
+    """Each name of a person found in full (at least 4 letters, capitalized or upper case in
+    the text) marks its other occurrences: "il Rossi", "Rossi M." (D8, extended in step 14)."""
+    origin: dict[str, Span] = {}
+    for span in spans:
+        value = text[span.start : span.end]
+        if span.type is EntityType.PERSONA and not is_reduced_person(value):
+            for word in _WORD.findall(value):
+                origin.setdefault(word.casefold(), span)
+    for entity in known:
+        if entity.type is EntityType.PERSONA and not is_reduced_person(entity.value):
+            for word in _WORD.findall(entity.value):
+                origin.setdefault(word.casefold(), Span(EntityType.PERSONA, 0, 1, 1.0, "rule"))
+    extra: list[Span] = []
+    for word in sorted(origin):
+        if len(word) < MIN_PROPAGATED_CHARS or not word.isalpha():
+            continue
+        source = origin[word]
+        for match in re.finditer(rf"(?<![\w'’]){re.escape(word)}(?![\w'’])", text, re.IGNORECASE):
+            if not _capitalized(match.group()):
+                continue
+            extra.append(
+                Span(EntityType.PERSONA, match.start(), match.end(), source.score, source.source)
+            )
+    return extra
+
+
+def _extend_people(text: str, spans: list[Span]) -> list[Span]:
+    """Initials and particles next to a person are part of it ("G. Dall'Ongaro", "Rossi M.",
+    "Di Bartolo")."""
+    result: list[Span] = []
+    for span in spans:
+        if span.type is EntityType.PERSONA:
+            start, end = span.start, span.end
+            while True:
+                before = _BEFORE_PERSON.search(text, max(0, start - 8), start)
+                if before is None:
+                    break
+                start = before.start()
+            after = _AFTER_PERSON.match(text, end)
+            if after is not None:
+                end = after.end()
+            span = Span(span.type, start, end, span.score, span.source)
+        result.append(span)
+    return result
+
+
+def _join_adjacent(text: str, spans: list[Span]) -> list[Span]:
+    """Neighbouring spans of the same model type separated only by blanks are one entity
+    (a rule "Alessia" and a model "Gentile" are "Alessia Gentile")."""
+    joined: list[Span] = []
+    for span in sorted(spans, key=lambda s: (s.start, s.end)):
+        if joined:
+            last = joined[-1]
+            gap = text[last.end : span.start]
+            if (
+                last.type is span.type
+                and span.type in PROPAGATED_TYPES
+                and _BLANK_GAP.fullmatch(gap)
+            ):
+                main = last if last.end - last.start >= span.end - span.start else span
+                joined[-1] = Span(
+                    span.type, last.start, span.end, max(last.score, span.score), main.source
+                )
+                continue
+        joined.append(span)
+    return joined
+
+
 def analyze(text: str, known: Sequence[Known], backend: NerBackend) -> AnalysisResult:
     try:
         rule_spans = rules.detect(text)
@@ -106,13 +224,19 @@ def analyze(text: str, known: Sequence[Known], backend: NerBackend) -> AnalysisR
         model_spans = _checked(text, backend.predict(text))
         model_ms = (time.perf_counter() - started) * 1000
         spans = overlap.resolve([*rule_spans, *model_spans, *_known_spans(text, known)], text)
+        spans = _retype_reduced_people(text, spans, known)
+        spans = overlap.resolve([*spans, *_name_parts(text, spans, known)], text)
+        spans = overlap.resolve(_extend_people(text, spans), text)
+        spans = _join_adjacent(text, spans)
         spans = overlap.resolve([*spans, *_propagate(text, spans)], text)
+        spans = _join_adjacent(text, spans)
         result = pseudonymize(text, spans, known)
         return AnalysisResult(
             spans=result.spans,
             pseudonymized_text=result.text,
             mapping=result.mapping,
             model_ms=round(model_ms, 2),
+            pseudonyms=result.pseudonyms,
         )
     except Exception:
         raise AnalysisError() from None

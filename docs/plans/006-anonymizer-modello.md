@@ -654,6 +654,31 @@ Scelta: proseguire **e** correggere le regole. Il gate provvisorio resta finché
 - `.\run.ps1 test-security`: statici 117 passati (17 saltati senza stack), runtime 17 passati (compresi `test_anonymizer_image.py` e il probe dei log che ora trova `analyze_done`), `test_egress.ps1` verde (anonymizer: solo rete interna, egress BLOCCATO), porta di webui solo su 127.0.0.1:3000. `test_networks.py`, `test_secrets.py`, `test_egress.ps1` invariati.
 - Nota per la shell: con Git Bash `docker exec ... /app/...` richiede `MSYS_NO_PATHCONV=1` (conversione dei percorsi); i test Python non ne risentono.
 
+### Passo 14 (gate con il modello) — **FERMATO: set tenuto da parte sotto i minimi**
+
+- `run_eval.py`: `predict` e `stability` usano `pipeline.analyze` con il backend reale (`ANON_MODEL_DIR`, default `.cache/llw-models/current`, caricato con `importlib`); un'analisi per testo condivisa tra metriche e stabilita'; pesi mancanti o alterati -> exit 1 con l'istruzione di eseguire `fetch_model.py`. `AnalysisResult.pseudonyms` aggiunto (pseudonimo di ogni span, per la stabilita').
+- `Invoke-EvalAnon` (`run.ps1`, ASCII): `fetch_model.py --dest ../../.cache/llw-models/current` -> test dell'eval -> `tests_model` -> `run_eval.py`. CI job `eval-anon`: `actions/cache@v4` (D14) su `.cache/llw-models` con chiave l'hash di `model.lock.json`, poi `fetch_model.py`, `pytest tests_model`, il resto invariato; permessi invariati.
+- `thresholds.json`: dev e holdout con PERSONA, SOCIETA, INDIRIZZO in gate; minimi dev PERSONA 0,97, SOCIETA e INDIRIZZO 0,95; holdout PERSONA 0,97, SOCIETA e INDIRIZZO 0,90; CF, PIVA, IBAN 0,99 su entrambi (D4: 0,99 riattivato su PIVA e IBAN dell'holdout); precision 0,85; tolleranza 0 per le regole, 0,01 per i tipi del modello. Probe: stessi minimi, precision e tolleranze del dev (D4), gate su CF, PIVA, IBAN, EMAIL, TELEFONO, DATA_NASCITA, PERSONA, SOCIETA, INDIRIZZO (RG e TARGA no: support 1 e 0).
+- Lavoro di tuning **solo su dev e probe** (harness con le predizioni dei token in cache, mai l'holdout). Miglioramenti generali, motivati dagli errori del dev/probe:
+  - pipeline: pezzi adiacenti dello stesso tipo uniti (una regola "Alessia" e il modello "Gentile" -> una persona); "societa'" del modello che sono solo un cognome di una persona del testo ritipizzate PERSONA; iniziali e particelle maiuscole accanto a una persona incluse ("G. Dall'Ongaro", "Rossi M.", "Di Bartolo"); **estensione di D8**: ogni nome (>= 4 lettere) di una persona trovata per intero marca le altre occorrenze **maiuscole** dello stesso nome ("il Rossi"), mai le minuscole ("in ferro"); la propagazione dei valori di una sola parola richiede l'iniziale maiuscola (R8). Da confermare in review: e' piu' larga della propagazione dei soli valori prevista da D8, in favore della privacy;
+  - post-processing: punto delle abbreviazioni minuscole ("soc. agr."); pezzi di societa' dentro un ente pubblico ("Agenzia delle Entrate") e sigle di citazioni ("civ", "RGNR") scartati; numero civico da solo non e' un indirizzo;
+  - regole: banche ("Banca ...", "Cassa di Risparmio ...", "Cassa Rurale ...", "Istituto di Credito ...") come SOCIETA (D7); ditte "<attivita'> <luogo> di <cognome> <nome>" senza parole di enti pubblici; particelle dei nomi solo maiuscole ("del Foro di Parma" non e' parte di un nome); `is_reduced_person` ignora le particelle maiuscole;
+  - correzione di etichette del dev (testo invariato): le banche di `contratti` del piano 005 erano senza etichetta, ora SOCIETA (D7); `run_eval._reduced_person` tratta le particelle come parte del cognome (come `LABELING.md`).
+- Due test adeguati, stesso scopo: i test dell'anti-fuga (`test_analyze_endpoint.py`, `tests/security/test_fail_closed.py`) disattivano ora sia `_propagate` sia `_name_parts`, altrimenti la nuova propagazione maschera la seconda occorrenza e il caso di fuga non si produce piu'.
+- Soglie del modello (curva sul solo dev, stesso valore per i tre tipi): 0,3-0,5 PERSONA R 0,9862 / P 0,9975; SOCIETA R 1,0 / P 0,9673-0,9737; INDIRIZZO R 1,0 / P 0,9960; 0,6 PERSONA R 0,9850; 0,7 R 0,9787 (INDIRIZZO P 1,0); 0,8 R 0,9674; 0,9 R 0,9524. Scelta 0,5 per tutti (massimo di recall con la precision migliore del plateau): `DEFAULT_THRESHOLDS` invariato.
+- **Esito (una sola esecuzione sull'holdout, a tuning chiuso):**
+
+  | set | PERSONA R / P | SOCIETA R / P | INDIRIZZO R / P | CF | PIVA | IBAN | TELEFONO | DATA_NASCITA | RG | TARGA | EMAIL |
+  |---|---|---|---|---|---|---|---|---|---|---|---|
+  | dev (153 doc) | 0,9862 / 0,9975 | 1,0000 / 0,9737 | 1,0000 / 0,9960 | 1,0 | 1,0 | 1,0 | 1,0 | 1,0 | 1,0 | 1,0 | 1,0 |
+  | probe (27 doc) | 0,9878 / 0,9762 | 0,9821 / 0,9483 | 1,0000 / 1,0000 | 1,0 | 1,0 | 1,0 | 1,0 | 1,0 | 1,0 (P 0,5) | - | 1,0 |
+  | holdout (47 doc) | **0,9487** / 0,9372 | **0,7674** / 0,8854 | **0,8851** / 1,0000 | 1,0 | 1,0 | **0,9565** | 0,9032 | 0,9444 | 0,9524 | 0,9524 | 1,0 |
+
+  Holdout per variante (solo aggregati): PERSONA plain 0,9310 (116), inverted 0,8696 (23), title 1,0 (79), uppercase 0,9375 (16); SOCIETA plain 0,7625 (80), uppercase 0,8333 (6); INDIRIZZO plain 0,9792 (48), rural 0,7083 (24), foreign 0,0 (2), abbreviated 1,0 (9), uppercase 1,0 (4); IBAN foreign 0,6667 (3), gli altri 1,0. Documenti con almeno una fuga: dev 1,96%, probe 7,41%, holdout 48,94%.
+- `eval-anon` -> **exit 1** sull'holdout: IBAN 0,9565 < 0,99; PERSONA 0,9487 < 0,97; SOCIETA 0,7674 < 0,90; INDIRIZZO 0,8851 < 0,90. Dev e probe superano tutti i minimi. Come da regole del piano e da D4, **i minimi non sono stati abbassati** e i passi 15-17 non sono stati eseguiti: serve la decisione dell'owner (vedi "Voci aperte").
+- Baseline: sezioni `dev` (corpus cambiato per le etichette delle banche) e `probe` aggiornate con `--set dev|probe --update-baseline`; la sezione `holdout` e' rimasta quella delle sole regole (nessun aggiornamento con un gate rosso).
+- Verifiche: `.\run.ps1 test` verde (anonymizer 258); test di sicurezza statici 117 passati; mypy del core su `tests/security` pulito; eval tests 63; `tests_model` 9 passati; ruff, format, mypy puliti. Lo stack in esecuzione usa ancora l'immagine del passo 13 (non ricostruita dopo le modifiche di questo passo).
+
 ## Esito review
 
 (compilato dal reviewer)
@@ -661,3 +686,12 @@ Scelta: proseguire **e** correggere le regole. Il gate provvisorio resta finché
 ## Voci aperte / seguiti
 
 (compilato alla chiusura)
+
+Voci aperte dall'implementer (2026-11-13, da spostare in `docs/DEBT.md`):
+
+- **Decisione dell'owner (bloccante, passo 14):** holdout sotto i minimi: IBAN 0,9565 (22/23; floor 0,99), PERSONA 0,9487 (floor 0,97), SOCIETA 0,7674 (floor 0,90), INDIRIZZO 0,8851 (floor 0,90). Opzioni possibili (non scelte dall'implementer): nuovo giro con un set sonda indipendente sulle varianti deboli (persone in ordine invertito, societa' senza forma giuridica, indirizzi rurali ed esteri, IBAN esteri), poi un holdout nuovo; oppure rivedere i minimi di SOCIETA e INDIRIZZO (proposte del planner, non in NF-04); oppure accettare il rischio con l'anteprima obbligatoria (F-11). I passi 15-17 restano da eseguire dopo la decisione.
+- Domanda per l'owner (passo 5): in `probe-007` il numero di un decreto ingiuntivo ("DECRETO INGIUNTIVO N. 2210/2026") e' un decoy `sentence_number`, mentre il piano 005 (D3) e il dev lo trattano come RG. La regola non e' cambiata (falso positivo prudente).
+- Da confermare in review (passo 14): la propagazione dei singoli nomi di una persona trovata per intero (estensione di D8) e le regole per banche e ditte "<attivita'> di <cognome> <nome>" (estensione di D17).
+- Limite accettato (passo 9): le regole di supporto sono state scritte sullo stesso lavoro del dev: SOCIETA e INDIRIZZO a 1,0 sul dev sovrastimano; l'holdout lo conferma.
+- Limite tecnico (passo 11): il controllo anti-fuga cerca i valori come parole intere, non come sottostringhe.
+- Limite (passo 13): budget NF-05/D12 non ancora valutato: nel container `bench-2000` circa 5,0 s a 4 thread (budget p95 <= 4 s); da affrontare al passo 15 (thread, finestre; ONNX/int8 solo con decisione D2).

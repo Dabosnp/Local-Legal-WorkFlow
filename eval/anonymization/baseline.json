@@ -2,7 +2,7 @@
  "schema_version": 2,
  "plan": "006",
  "dev": {
-  "corpus_digest": "c56142b340a31fd7b6e866203140ae87ef27ed4f45dfa7ef6b7b95f5a0e57320",
+  "corpus_digest": "013bfd223968350108de90682645e7e764480a166cf9292cf4e12d930933e72f",
   "types": {
    "CF": {
     "support": 214,
@@ -27,12 +27,12 @@
    "INDIRIZZO": {
     "support": 249,
     "recall": 1.0,
-    "precision": 1.0
+    "precision": 0.996
    },
    "PERSONA": {
     "support": 798,
-    "recall": 0.4598997493734336,
-    "precision": 1.0
+    "recall": 0.9862155388471178,
+    "precision": 0.9974715549936789
    },
    "PIVA": {
     "support": 173,
@@ -45,9 +45,9 @@
     "precision": 1.0
    },
    "SOCIETA": {
-    "support": 266,
+    "support": 296,
     "recall": 1.0,
-    "precision": 1.0
+    "precision": 0.9736842105263158
    },
    "TARGA": {
     "support": 100,
@@ -60,7 +60,7 @@
     "precision": 1.0
    }
   },
-  "docs_with_leak_evaluated_pct": 83.0065
+  "docs_with_leak_evaluated_pct": 1.9608
  },
  "holdout": {
   "corpus_digest": "3d2a21dd65bd78fe19ba96cfd4fa09c5e8c558d4a091c4906f4b099deeb84f9a",
@@ -148,13 +148,13 @@
    },
    "INDIRIZZO": {
     "support": 25,
-    "recall": 0.76,
+    "recall": 1.0,
     "precision": 1.0
    },
    "PERSONA": {
     "support": 82,
-    "recall": 0.1951219512195122,
-    "precision": 1.0
+    "recall": 0.9878048780487805,
+    "precision": 0.9761904761904762
    },
    "PIVA": {
     "support": 51,
@@ -168,8 +168,8 @@
    },
    "SOCIETA": {
     "support": 56,
-    "recall": 0.6785714285714286,
-    "precision": 1.0
+    "recall": 0.9821428571428571,
+    "precision": 0.9482758620689655
    },
    "TARGA": {
     "support": 0,
@@ -182,6 +182,6 @@
     "precision": 1.0
    }
   },
-  "docs_with_leak_evaluated_pct": 88.8889
+  "docs_with_leak_evaluated_pct": 7.4074
  }
 }

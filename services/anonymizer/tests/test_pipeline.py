@@ -142,3 +142,54 @@ def test_repr_has_no_values() -> None:
     for rendered in (repr(result), str(result), f"{result}"):
         if "Mario" in rendered or "Rossi" in rendered:
             pytest.fail("valore nel repr del risultato")
+
+
+# -- step 14: reduced forms, name parts, adjacent pieces ------------------------------------------
+def test_surname_typed_as_company_becomes_a_person() -> None:
+    text = "Mario Coppola ha firmato. Poi la Coppola ha parlato."
+
+    class CompanyCoppola:
+        def predict(self, text: str) -> list[Span]:
+            last = text.rindex("Coppola")
+            return [
+                Span(EntityType.PERSONA, 0, 13, 0.9, "model"),
+                Span(EntityType.SOCIETA, last, last + 7, 0.9, "model"),
+            ]
+
+    result = analyze(text, [], CompanyCoppola())
+    assert result.pseudonymized_text == "[PERSONA_1] ha firmato. Poi la [PERSONA_1] ha parlato."
+
+
+def test_company_shaped_value_is_not_retyped() -> None:
+    from llw_anonymizer.pipeline import _retype_reduced_people
+
+    text = "Mario Rossi e Rossi S.r.l."
+    spans = [
+        Span(EntityType.PERSONA, 0, 11, 0.9, "model"),
+        Span(EntityType.SOCIETA, 14, 26, 0.9, "model"),
+    ]
+    assert _retype_reduced_people(text, spans, [])[1].type is EntityType.SOCIETA
+    lone = [
+        Span(EntityType.PERSONA, 0, 11, 0.9, "model"),
+        Span(EntityType.SOCIETA, 14, 19, 0.9, "model"),
+    ]
+    assert _retype_reduced_people(text, lone, [])[1].type is EntityType.PERSONA
+
+
+def test_initials_and_particles_join_the_person() -> None:
+    text = "Ieri Giulia Di Bartolo. Oggi G. Di Bartolo e Bartolo G. firmano."
+    result = analyze(text, [], FakeBackend({"Giulia Di Bartolo": EntityType.PERSONA}))
+    assert result.pseudonymized_text == "Ieri [PERSONA_1]. Oggi [PERSONA_1] e [PERSONA_1] firmano."
+
+
+def test_name_parts_need_a_capital_letter() -> None:
+    text = "Luca Ferro paga. Il cancello in ferro e di Ferro."
+    result = analyze(text, [], FakeBackend({"Luca Ferro": EntityType.PERSONA}))
+    assert result.pseudonymized_text == "[PERSONA_1] paga. Il cancello in ferro e di [PERSONA_1]."
+
+
+def test_adjacent_rule_and_model_pieces_are_one_person() -> None:
+    text = "Il sig. Alessia Gentile ha firmato."
+    result = analyze(text, [], FakeBackend({"Gentile": EntityType.PERSONA}))
+    assert result.pseudonymized_text == "Il sig. [PERSONA_1] ha firmato."
+    assert [m.value for m in result.mapping] == ["Alessia Gentile"]

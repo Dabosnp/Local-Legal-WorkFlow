@@ -112,3 +112,26 @@ def test_detect_returns_the_new_types_after_the_rule_types() -> None:
         ("SOCIETA", "Alfa S.r.l."),
         ("INDIRIZZO", "Via Roma 1, Bari"),
     ]
+
+
+def test_banks_are_companies() -> None:
+    assert _only(companies.find, "presso Banca Esempio.") == ["Banca Esempio"]
+    assert _only(companies.find, "presso Cassa di Risparmio Fittizia") == [
+        "Cassa di Risparmio Fittizia"
+    ]
+    assert _only(companies.find, "la Cassa Rurale di Prova") == ["Cassa Rurale di Prova"]
+    assert _only(companies.find, "Istituto di Credito Generico") == ["Istituto di Credito Generico"]
+    assert _only(companies.find, "una banca tedesca") == []
+
+
+def test_lowercase_prepositions_are_not_particles() -> None:
+    assert _only(names.find, "l'Avv. Nives Ortalli del Foro di Parma") == ["Nives Ortalli"]
+    assert _only(names.find, "la Dott.ssa Anna Di Stefano") == ["Anna Di Stefano"]
+
+
+def test_sole_proprietorship_with_the_owner_name() -> None:
+    assert _only(companies.find, "Fornitore: Grafiche Benacensi di Tonoli Rino, partita IVA") == [
+        "Grafiche Benacensi di Tonoli Rino"
+    ]
+    assert _only(companies.find, "il Tribunale Ordinario di Milano Sezione") == []
+    assert _only(companies.find, "la Camera Arbitrale di Roma Capitale") == []

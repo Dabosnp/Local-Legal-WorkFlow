@@ -109,7 +109,9 @@ def test_concurrent_requests_queue_on_one_slot() -> None:
 def test_leak_check_blocks_an_inconsistent_result(monkeypatch: pytest.MonkeyPatch) -> None:
     from llw_anonymizer import pipeline
 
+    # Both propagations off: the second occurrence stays in clear and the check must catch it.
     monkeypatch.setattr(pipeline, "_propagate", lambda text, spans: [])
+    monkeypatch.setattr(pipeline, "_name_parts", lambda text, spans, known: [])
 
     class FirstOnly:
         def predict(self, text: str) -> list[object]:
