@@ -5,6 +5,8 @@ Runs in the core environment and reads the files as text/TOML: torch is never im
 
 from __future__ import annotations
 
+import json
+import re
 import tomllib
 from pathlib import Path
 from typing import Any
@@ -70,3 +72,26 @@ def test_torch_and_transformers_are_pinned_exactly() -> None:
     indexes = {i["name"]: i for i in project["tool"]["uv"]["index"]}
     assert indexes["pytorch-cpu"]["url"] == CPU_INDEX
     assert indexes["pytorch-cpu"]["explicit"] is True
+
+
+ALLOWED_WEIGHT_SUFFIXES = (".safetensors", ".json", ".txt", ".model")
+
+
+def test_model_lock_pins_revision_and_hashes() -> None:
+    lock = json.loads((ANON / "model.lock.json").read_text(encoding="utf-8"))
+    assert re.fullmatch(r"[0-9a-f]{40}", lock["revision"]), "revisione non fissata"
+    assert lock["files"], "nessun file nel lock dei pesi"
+    for item in lock["files"]:
+        assert re.fullmatch(r"[0-9a-f]{64}", item["sha256"]), "sha256 non valido"
+        assert item["path"].endswith(ALLOWED_WEIGHT_SUFFIXES), "estensione non ammessa"
+        assert ".." not in item["path"] and not item["path"].startswith("/")
+        assert int(item["size"]) > 0
+
+
+def test_dockerfile_fetches_weights_from_the_lock_at_build_time() -> None:
+    dockerfile = (ANON / "Dockerfile").read_text(encoding="utf-8")
+    assert "model.lock.json" in dockerfile
+    assert "fetch_model.py --dest /model" in dockerfile
+    assert "latest" not in dockerfile.lower()
+    for variable in ("HF_HUB_OFFLINE=1", "TRANSFORMERS_OFFLINE=1", "HF_HUB_DISABLE_TELEMETRY=1"):
+        assert variable in dockerfile, variable

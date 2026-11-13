@@ -7,12 +7,31 @@ WORKDIR /app
 COPY pyproject.toml uv.lock ./
 RUN uv sync --locked --no-dev
 
+# NER weights (plan 006, ADR 010): downloaded only at build time, from model.lock.json, with
+# the revision and the SHA-256 of every file checked. Same pinned base image (INV-6).
+FROM python:3.12.16-slim-bookworm@sha256:935c3c5b12357a7e10caa9c1e6ca5692344d97cf229832ef584be2cec9fc03df AS weights
+WORKDIR /build
+COPY model.lock.json ./
+COPY scripts/fetch_model.py ./scripts/
+COPY llw_anonymizer/__init__.py llw_anonymizer/weights.py ./llw_anonymizer/
+RUN python scripts/fetch_model.py --dest /model
+
 FROM python:3.12.16-slim-bookworm@sha256:935c3c5b12357a7e10caa9c1e6ca5692344d97cf229832ef584be2cec9fc03df
 ENV PYTHONUNBUFFERED=1 \
-    PYTHONDONTWRITEBYTECODE=1
+    PYTHONDONTWRITEBYTECODE=1 \
+    HF_HUB_OFFLINE=1 \
+    TRANSFORMERS_OFFLINE=1 \
+    HF_HUB_DISABLE_TELEMETRY=1 \
+    HF_HOME=/tmp/hf \
+    TOKENIZERS_PARALLELISM=false \
+    ANON_MODEL_DIR=/app/model
 WORKDIR /app
 RUN useradd -u 10001 -r app
 COPY --from=builder /app/.venv /app/.venv
+# Owned by root (files 0644, directory 0755): read-only for the service user 10001.
+COPY --from=weights /model/ /app/model/
+COPY model.lock.json ./
+COPY scripts/fetch_model.py ./scripts/
 COPY llw_anonymizer/ ./llw_anonymizer/
 USER 10001:10001
 EXPOSE 8000
