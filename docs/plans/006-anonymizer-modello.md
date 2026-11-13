@@ -577,6 +577,13 @@ Scelta: proseguire **e** correggere le regole. Il gate provvisorio resta finché
 - `test_redos.py` invariato e verde; i nuovi contesti hanno un test di velocita a parte (`test_rules_followups.py`, input patologici di 100.000 caratteri < 2 s). Benchmark regole: mediana 3,47 ms, p95 3,61 ms (prima 2,71/2,91).
 - Verifiche: `pytest` anonymizer 126 passati; `pytest eval/anonymization/tests` 63 passati; ruff, format, mypy puliti; `run_eval.py` exit 0 (baseline aggiornata con la sezione `probe`; la sezione dev ha lo stesso digest e nessun calo).
 
+### Passo 6 (PyTorch solo CPU e transformers)
+
+- `pyproject.toml`: `torch==2.15.0`, `transformers==5.22.2`; indice esplicito `pytorch-cpu` e `tool.uv.sources`. `uv lock` risolve 58 pacchetti; nessun `nvidia-*`, `triton` o `cuda*`; `torch` ha due voci nel lock dallo stesso indice CPU (`2.15.0` per macOS, `2.15.0+cpu` per Linux e Windows). Nessun override mypy necessario in questo passo (transformers non e' ancora importato).
+- Deviazioni dall'inventario del Passo 1: `typer` 0.29.1 (era 0.29.0, MIT) e `markdown-it-py` 4.3.0 (gia' presente); nuovo `httpx2-jsfetch` 1.0 (BSD-3-Clause, solo `sys_platform == emscripten`, mai installato): aggiunto a `docs/licenses.md`. Nessuna licenza fuori elenco.
+- `tests/security/test_dependency_pins.py` (nuovo, statico): torch solo dall'indice CPU; le wheel sono servite da `download-r2.pytorch.org/whl/cpu/` (CDN dello stesso indice), accettato insieme a `download.pytorch.org/whl/cpu/`, e nessuna wheel `+cu`; nessun pacchetto GPU; ogni artefatto con hash sha256; torch e transformers fissati con `==`.
+- Verifiche: `uv lock --check` ok; `uv sync --locked` ok; `torch.version.cuda is None` (exit 0, `2.15.0+cpu`); `test_dependency_pins.py` 4 passati; `.\run.ps1 test` verde (core 114, anonymizer 126).
+
 ## Esito review
 
 (compilato dal reviewer)
