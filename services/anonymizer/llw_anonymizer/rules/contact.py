@@ -27,7 +27,10 @@ _FOREIGN = re.compile(
 _TYPICAL_FIXED = re.compile(r"0[0-9]{1,3}[ ./-][0-9]{4,8}")
 _KEYWORD = re.compile(
     r"(?<![A-Za-z])(?:tel(?:\.|efono|efonico|efonat[a-z]*)?|cell(?:\.|ulare)?|fax|mob(?:ile)?"
-    r"|recapito|utenza|abit\.|phone|office|portable|(?:al|dal)\s+numero|rispond[a-z]*\s+al)"
+    r"|recapito|utenza|abit\.|phone|office|portable|(?:al|dal)\s+numero|rispond[a-z]*\s+al"
+    # Other languages ("Contact:", "Kontakt:", "tél.") and a preposition right before the number
+    # (the search window ends at the number: "al +43 512 ...", "au +33 4 ...").
+    r"|contact(?:o|to)?|kontakt|handy|t[eé]l[eé]phone|t[eé]l\.|(?:al|au|dal)(?=\s*$))"
     r"(?![a-zà-ù])",
     re.IGNORECASE,
 )

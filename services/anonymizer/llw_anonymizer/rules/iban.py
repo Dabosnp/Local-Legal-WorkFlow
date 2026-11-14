@@ -31,8 +31,10 @@ def _scan(text: str, start: int, expected: int, components: bool = False) -> int
         if ch.isascii() and ch.isalnum():
             collected += 1
             i += 1
-        elif ch == " " and collected > 0 and (
-            collected % 4 == 0 or (components and collected in _IT_PARTS)
+        elif (
+            ch == " "
+            and collected > 0
+            and (collected % 4 == 0 or (components and collected in _IT_PARTS))
         ):
             i += 1
         # A line break may split the code anywhere (OCR, narrow columns), with an optional

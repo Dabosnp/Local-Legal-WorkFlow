@@ -162,6 +162,21 @@ _PARTICLES = frozenset(
 )
 
 
+def _same_company(keys: set[tuple[str, str]]) -> bool:
+    """A company named in full and by its bare name legitimately share a pseudonym (D8).
+
+    Only the bare form (no legal form) of the longest name qualifies: "Rossi srl" and "Rossi".
+    """
+    if any(type_ != "SOCIETA" for type_, _ in keys):
+        return False
+    names = sorted((name for _, name in keys), key=len, reverse=True)
+    full, bare = names[0].split(), names[1:]
+    return all(b.split() == full[: len(b.split())] and not _LEGAL_KEY.search(b) for b in bare)
+
+
+_LEGAL_KEY = re.compile(r"(srls?|spa|sas|snc)")
+
+
 def stability(gold: GoldSet) -> list[str]:
     """Documents where equal values do not share a pseudonym, or different values do."""
     unstable: list[str] = []
@@ -190,7 +205,7 @@ def stability(gold: GoldSet) -> list[str]:
             tokens_by_key.setdefault(key, set()).add(token)
             keys_by_token.setdefault(token, set()).add(key)
         if any(len(v) > 1 for v in tokens_by_key.values()) or any(
-            len(v) > 1 for v in keys_by_token.values()
+            len(v) > 1 and not _same_company(v) for v in keys_by_token.values()
         ):
             unstable.append(doc.doc_id)
     return unstable

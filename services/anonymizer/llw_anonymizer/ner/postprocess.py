@@ -49,6 +49,9 @@ _OUTER = " \t\r\n,;:\"'«»“”‘’[]{}<>"
 _ADDRESS_GAP = re.compile(r"[\s,()\-–/]{0,4}")
 _LETTERS = re.compile(r"[^\W\d_]{2,}")
 _LAST_TOKEN = re.compile(r"[^\s]+$")
+_HYPHEN_BREAK = re.compile(r"-\n[a-zà-ÿ]+")
+_HYPHEN_BREAK_BEFORE = re.compile(r"[A-Za-zÀ-ÿ]+-\n$")
+_DOTLESS_FORMS = frozenset({"srl", "srls", "spa", "snc", "sas", "sapa", "gmbh", "ag", "sa", "bv"})
 _MERGE_GAP = re.compile(r"[ \t]{0,2}|\n|[ \t]?-\n")
 
 
@@ -109,12 +112,23 @@ def _whole_words(text: str, start: int, end: int) -> tuple[int, int]:
         start -= 1
     while end < len(text) and text[end].isalnum() and end > start:
         end += 1
+    # A word hyphenated at a line break is one word (LABELING.md).
+    cont = _HYPHEN_BREAK.match(text, end)
+    if cont is not None and end > start:
+        end = cont.end()
+    back = _HYPHEN_BREAK_BEFORE.search(text, max(0, start - 40), start)
+    if back is not None and start < end:
+        start = back.start()
     # The period of an abbreviation belongs to the entity ("S.r.l.", "Rossi M.", "& C.").
     if end < len(text) and text[end] == ".":
         last = _LAST_TOKEN.search(text, start, end)
         token = last.group() if last is not None else ""
-        # Short lowercase abbreviations too ("soc. agr.", "soc. coop.").
-        if "." in token or len(token) <= 2 or (token.islower() and len(token) <= 4):
+        # Short lowercase abbreviations too ("soc. agr.", "soc. coop."); never a second period
+        # after one already inside the span ("s.d.f." + sentence period) and never after a
+        # legal form written without dots ("srl.": the period closes the sentence).
+        if token.endswith(".") or token.casefold() in _DOTLESS_FORMS:
+            pass
+        elif "." in token or len(token) <= 2 or (token.islower() and len(token) <= 4):
             end += 1
     return start, end
 
