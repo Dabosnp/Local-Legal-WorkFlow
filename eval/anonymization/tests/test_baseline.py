@@ -229,3 +229,31 @@ def test_probe2_set_is_evaluated_with_dev_floors() -> None:
     assert probe2.synthetic and len(probe2.documents) >= 30
     thresholds = load_threshold_set(REPO_EVAL / "thresholds.json").sets
     assert thresholds["probe2"] == thresholds["dev"]
+
+
+# Last measured recall of holdout v1 (commit b9a90c8, plan 006 log), per type.
+_HOLDOUT_V1_LAST_MEASURED = {
+    "CF": 1.0,
+    "PIVA": 1.0,
+    "IBAN": 0.9565,
+    "EMAIL": 1.0,
+    "TELEFONO": 0.9032,
+    "RG": 0.9524,
+    "TARGA": 0.9524,
+    "DATA_NASCITA": 0.9444,
+    "PERSONA": 0.9487,
+    "SOCIETA": 0.7674,
+    "INDIRIZZO": 0.8851,
+}
+
+
+def test_holdout_v1_is_a_non_regression_set() -> None:
+    """Owner decision of 2026-11-14: v1 must not drop below the last measurement (b9a90c8)."""
+    from llw_eval_anon.baseline import load_threshold_set
+
+    holdout = load_threshold_set(REPO_EVAL / "thresholds.json").sets["holdout"]
+    for type_, measured in _HOLDOUT_V1_LAST_MEASURED.items():
+        assert type_ in holdout.gated_types
+        floor = holdout.recall_floor[type_]
+        # The floor is the measurement rounded down to 3 decimals: less than one document.
+        assert measured - 0.001 <= floor <= measured, type_

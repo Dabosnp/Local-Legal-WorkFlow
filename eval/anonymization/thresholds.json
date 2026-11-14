@@ -105,12 +105,17 @@
     "INDIRIZZO"
    ],
    "recall_floor": {
-    "CF": 0.99,
-    "PIVA": 0.99,
-    "IBAN": 0.99,
-    "PERSONA": 0.97,
-    "SOCIETA": 0.9,
-    "INDIRIZZO": 0.9
+    "CF": 1.0,
+    "PIVA": 1.0,
+    "IBAN": 0.956,
+    "EMAIL": 1.0,
+    "TELEFONO": 0.903,
+    "RG": 0.952,
+    "TARGA": 0.952,
+    "DATA_NASCITA": 0.944,
+    "PERSONA": 0.948,
+    "SOCIETA": 0.767,
+    "INDIRIZZO": 0.885
    },
    "precision_floor": 0.85,
    "recall_tolerance": 0.0,
@@ -118,7 +123,8 @@
     "PERSONA": 0.01,
     "SOCIETA": 0.01,
     "INDIRIZZO": 0.01
-   }
+   },
+   "role": "non_regression"
   }
  }
 }
