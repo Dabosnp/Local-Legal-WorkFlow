@@ -31,8 +31,8 @@
    },
    "PERSONA": {
     "support": 798,
-    "recall": 0.9862155388471178,
-    "precision": 0.9974715549936789
+    "recall": 0.9874686716791979,
+    "precision": 0.9974747474747475
    },
    "PIVA": {
     "support": 173,
@@ -47,7 +47,7 @@
    "SOCIETA": {
     "support": 296,
     "recall": 1.0,
-    "precision": 0.9736842105263158
+    "precision": 0.976897689768977
    },
    "TARGA": {
     "support": 100,
@@ -183,5 +183,66 @@
    }
   },
   "docs_with_leak_evaluated_pct": 7.4074
+ },
+ "probe2": {
+  "corpus_digest": "3945aad0b2b6b3c61d70aecaaef85e657b44b009d01b1cebae670a3ba6eae6f1",
+  "types": {
+   "CF": {
+    "support": 8,
+    "recall": 1.0,
+    "precision": 1.0
+   },
+   "DATA_NASCITA": {
+    "support": 16,
+    "recall": 1.0,
+    "precision": 1.0
+   },
+   "EMAIL": {
+    "support": 15,
+    "recall": 1.0,
+    "precision": 1.0
+   },
+   "IBAN": {
+    "support": 42,
+    "recall": 1.0,
+    "precision": 1.0
+   },
+   "INDIRIZZO": {
+    "support": 102,
+    "recall": 0.9901960784313726,
+    "precision": 0.9711538461538461
+   },
+   "PERSONA": {
+    "support": 212,
+    "recall": 0.9386792452830188,
+    "precision": 0.9571428571428572
+   },
+   "PIVA": {
+    "support": 13,
+    "recall": 1.0,
+    "precision": 1.0
+   },
+   "RG": {
+    "support": 3,
+    "recall": 1.0,
+    "precision": 0.5
+   },
+   "SOCIETA": {
+    "support": 137,
+    "recall": 0.9343065693430657,
+    "precision": 0.9848484848484849
+   },
+   "TARGA": {
+    "support": 2,
+    "recall": 1.0,
+    "precision": 1.0
+   },
+   "TELEFONO": {
+    "support": 10,
+    "recall": 1.0,
+    "precision": 1.0
+   }
+  },
+  "docs_with_leak_evaluated_pct": 37.5
  }
 }
