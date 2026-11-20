@@ -35,6 +35,10 @@ _STOP = frozenset(
     }
 )  # fmt: skip
 
+_PARTICLES_ONLY = frozenset(
+    {"de", "di", "del", "della", "dello", "dal", "dalla", "lo", "la", "van", "von"}
+)
+
 SCORE = 0.8
 
 
@@ -48,6 +52,7 @@ def find(text: str) -> list[Span]:
             if unit.split()[-1].strip(".").casefold() in _STOP:
                 break
             end = start + word.end()
-        if end > start:
+        # A bare particle is not a name ("GIUDICE DI PACE": "DI" before a stop word).
+        if end > start and text[start:end].casefold() not in _PARTICLES_ONLY:
             spans.append(Span(EntityType.PERSONA, start, end, SCORE))
     return spans

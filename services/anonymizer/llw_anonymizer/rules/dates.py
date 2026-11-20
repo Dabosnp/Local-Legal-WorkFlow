@@ -20,7 +20,22 @@ _MONTHS = {
     "novembre": 11,
     "dicembre": 12,
 }
-_MONTH_NAMES = "|".join(_MONTHS) + "|gen|feb|mar|apr|mag|giu|lug|ago|set|ott|nov|dic"
+# Months in the other languages of the studio's documents (English, French, German): "22 March
+# 1966", "22 mars 1966", "22. März 1966". Same numbers as the Italian names.
+_FOREIGN_MONTHS = {
+    "january": 1, "february": 2, "march": 3, "april": 4, "may": 5, "june": 6, "july": 7,
+    "august": 8, "september": 9, "october": 10, "november": 11, "december": 12,
+    "janvier": 1, "février": 2, "fevrier": 2, "mars": 3, "avril": 4, "mai": 5, "juin": 6,
+    "juillet": 7, "août": 8, "aout": 8, "septembre": 9, "octobre": 10, "novembre": 11,
+    "décembre": 12, "decembre": 12,
+    "januar": 1, "februar": 2, "märz": 3, "marz": 3, "juni": 6, "juli": 7, "oktober": 10,
+    "dezember": 12,
+}  # fmt: skip
+_ALL_MONTHS = {**_MONTHS, **_FOREIGN_MONTHS}
+_MONTH_NAMES = (
+    "|".join(sorted(_ALL_MONTHS, key=len, reverse=True))
+    + "|gen|feb|mar|apr|mag|giu|lug|ago|set|ott|nov|dic"
+)
 _ABBREVIATIONS = {name[:3]: number for name, number in _MONTHS.items()}
 
 _NUMERIC = re.compile(
@@ -29,14 +44,16 @@ _NUMERIC = re.compile(
 )
 # "12 (dodici) maggio 1968": the day may be repeated in words between parentheses (deeds).
 _TEXTUAL = re.compile(
-    rf"(?<![0-9])(?P<d>[0-9]{{1,2}})\s?[°º]?(?:\s+\([A-Za-zà-ù]{{3,20}}\))?\s+"
+    rf"(?<![0-9])(?P<d>[0-9]{{1,2}})\s?[°º.]?(?:\s+\([A-Za-zà-ù]{{3,20}}\))?\s+"
     rf"(?P<m>{_MONTH_NAMES})\.?\s+(?P<y>[0-9]{{4}})(?![0-9])",
     re.IGNORECASE,
 )
 _CONTEXT = re.compile(
     r"(?<![A-Za-z])nat[oai](?![A-Za-z])|data\s+di\s+nascita|(?<![A-Za-z])d\.\s?n\."
     r"|(?<![A-Za-z])n\.\s?(?:a\s+[A-Za-z]+(?:\s+[A-Za-z]+){0,3}\s+)?il\s*$"
-    r"|(?<![A-Za-z])born(?![A-Za-z])|(?<![A-Za-z])compleanno(?![A-Za-z])",
+    r"|(?<![A-Za-z])born(?![A-Za-z])|(?<![A-Za-z])compleanno(?![A-Za-z])"
+    r"|(?<![A-Za-z])geboren(?![A-Za-z])|(?<![A-Za-z])geb\.|(?<![A-Za-z])né[e]?(?![A-Za-z])"
+    r"|(?<![A-Za-z])nacid[oa](?![A-Za-z])",
     re.IGNORECASE,
 )
 # A sentence boundary hides the context that comes before it: a newline, a semicolon, or a
@@ -100,7 +117,7 @@ def _has_birth_context(text: str, start: int) -> bool:
 
 def _month_number(name: str) -> int:
     lowered = name.lower()
-    return _MONTHS.get(lowered) or _ABBREVIATIONS[lowered[:3]]
+    return _ALL_MONTHS.get(lowered) or _ABBREVIATIONS[lowered[:3]]
 
 
 def to_iso(value: str) -> str | None:

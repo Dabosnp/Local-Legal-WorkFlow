@@ -165,3 +165,134 @@ def test_unrelated_company_and_person_stay_apart() -> None:
         _model_span(text, "Rossi Mario", EntityType.PERSONA),
     ]
     assert _merge_company_pieces(text, spans) == spans
+
+
+# -- second group of follow-ups ------------------------------------------------------------------
+def test_surname_with_initials_typed_as_company_is_a_person() -> None:
+    assert _post("il preposto Vezzoli F. era", "Vezzoli F.", "ORG") == [("PERSONA", "Vezzoli F.")]
+    assert _post("l'assicurato Moroni A.C. ha", "Moroni A.C.", "ORG") == [
+        ("PERSONA", "Moroni A.C.")
+    ]
+    assert _post("la Rossi & C. paga", "Rossi & C.", "ORG") == [("SOCIETA", "Rossi & C.")]
+
+
+def test_double_period_after_initials_closes_the_sentence() -> None:
+    assert _post("assicurato Moroni A.C..", "Moroni A.C..", "FULLNAME") == [
+        ("PERSONA", "Moroni A.C.")
+    ]
+
+
+def test_trade_names_ending_in_eria_or_ificio() -> None:
+    assert _firms("pagamento a Gioielleria Ferro & Figli di Vicenza") == [
+        "Gioielleria Ferro & Figli di Vicenza"
+    ] or _firms("pagamento a Gioielleria Ferro & Figli di Vicenza") == ["Gioielleria Ferro & Figli"]
+    assert _firms("la Segheria Valle Brembana consegna") == ["Segheria Valle Brembana"]
+    assert _firms("il Panificio Alfa Beta chiude") == ["Panificio Alfa Beta"]
+    assert _firms("la Cancelleria Fallimentare del Tribunale") == []
+    assert _firms("una gioielleria in centro") == []
+
+
+def test_keywords_in_other_languages_and_connectors() -> None:
+    assert _firms("la Kanzlei Mitterhofer Pichler ha") == ["Kanzlei Mitterhofer Pichler"]
+    assert _firms("presso la Caisse Mutuelle des Garrigues pour") == [
+        "Caisse Mutuelle des Garrigues"
+    ]
+    assert _firms("au nom de la société Domaine des Trois Chênes SCEA, dont") == [
+        "Domaine des Trois Chênes SCEA"
+    ]
+
+
+def test_company_name_split_at_a_line_break() -> None:
+    assert _firms("era della Agri-\ncola Delta Po soc. coop. e") == [
+        "Agri-\ncola Delta Po soc. coop."
+    ]
+
+
+def test_police_units_are_not_companies() -> None:
+    assert _firms("sentito dalla Squadra Mobile di Reggio Calabria") == []
+
+
+def test_birth_dates_with_foreign_month_names_and_contexts() -> None:
+    from llw_anonymizer.rules import detect
+
+    def dates(text: str) -> list[str]:
+        return [text[s.start : s.end] for s in detect(text) if s.type.value == "DATA_NASCITA"]
+
+    assert dates("born in Sanremo on 22 March 1966, tax") == ["22 March 1966"]
+    assert dates("nato a Parigi il 22 mars 1966") == ["22 mars 1966"]
+    assert dates("geboren am 22. März 1966 in Bozen") == ["22. März 1966"]
+    assert dates("ne ha parlato il 22 March 1966") == []
+    assert dates("la riunione del 22 March 1966") == []
+
+
+def test_particle_after_a_title_is_not_a_name() -> None:
+    from llw_anonymizer.rules import names
+
+    text = "GIUDICE DI PACE DI LECCE"
+    assert names.find(text) == []
+    text = "Avv. Di Bartolo firma"
+    assert [text[s.start : s.end] for s in names.find(text)] == ["Di Bartolo"]
+
+
+def test_two_word_company_sharing_a_surname_with_a_person_is_the_same_person() -> None:
+    from llw_anonymizer.pipeline import _retype_reduced_people
+
+    text = "Pedrali F. e Pedrali Faustino. La Alfa Beta."
+    spans = [
+        Span(EntityType.PERSONA, 0, 10, 0.9, "model"),
+        Span(EntityType.SOCIETA, 13, 28, 0.9, "model"),
+        Span(EntityType.SOCIETA, 33, 42, 0.9, "model"),
+    ]
+    out = _retype_reduced_people(text, spans, [])
+    assert [s.type for s in out] == [EntityType.PERSONA, EntityType.PERSONA, EntityType.SOCIETA]
+
+
+INFORMAL = (
+    "ciao ivana, ho sentito gianpaolo rossi e dice che le chiavi le ha ancora il marino, "
+    "quello della ditta di sotto. non so se ci sono ancora i soldi per pagare la cena di sabato.\n"
+    "il vino lo porta ugo, ovviamente, poi vediamo che cosa serve ancora per la serata di domani\n"
+    "ugo\n--\nugo.riva@example.net"
+)
+
+
+def test_lower_case_names_are_marked_in_informal_text() -> None:
+    from llw_anonymizer.pipeline import _is_informal, _name_parts
+
+    assert _is_informal(INFORMAL)
+    start = INFORMAL.index("gianpaolo")
+    spans = [Span(EntityType.PERSONA, start, start + 15, 0.9, "model")]
+    marked = {INFORMAL[s.start : s.end] for s in _name_parts(INFORMAL, spans, [])}
+    assert "rossi" in marked  # a name of the person found in full, in lower case
+    assert "ugo" in marked  # a part of the address "ugo.riva@"
+    assert "marino" not in marked
+
+
+def test_lower_case_names_are_not_marked_in_normal_text() -> None:
+    from llw_anonymizer.pipeline import _is_informal, _name_parts
+
+    text = "Il sig. Mario Ferro ha comprato un cancello in ferro. Il Ferro ha pagato. " * 6
+    assert not _is_informal(text)
+    spans = [Span(EntityType.PERSONA, 8, 19, 0.9, "model")]
+    found = {text[s.start : s.end] for s in _name_parts(text, spans, [])}
+    assert "ferro" not in found
+    assert "Ferro" in found
+
+
+def test_owner_after_a_company_rule_span_joins_it() -> None:
+    text = "la Lucana Ferramenta di Lo Bue Settimo vende"
+    rule = Span(EntityType.SOCIETA, 3, 30, 0.9, "rule")
+    person = Span(EntityType.PERSONA, 30, 38, 0.9, "model")
+    out = _merge_company_pieces(text, [rule, person])
+    assert [text[s.start : s.end] for s in out] == ["Lucana Ferramenta di Lo Bue Settimo"]
+
+
+def test_pipeline_helpers_stay_linear_on_pathological_text() -> None:
+    import time
+
+    from llw_anonymizer.pipeline import _is_informal, _name_parts
+
+    for text in ("a.b@" * 25_000, "ab " * 33_000, "Ab-\n" * 25_000, "x" * 100_000):
+        started = time.perf_counter()
+        _is_informal(text)
+        _name_parts(text, [], [])
+        assert time.perf_counter() - started < 2.0

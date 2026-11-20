@@ -74,6 +74,8 @@ _PARTICLE_ONLY = frozenset(
         "van",
     }
 )
+# A surname (and maybe a first name) followed by initials is written like a person.
+_SURNAME_INITIALS = re.compile(r"[A-ZÀ-Ý][\w'’-]+(?:[ ][A-ZÀ-Ý][\w'’-]+)?[ ](?:[A-Z]\.){1,3}")
 _MERGE_GAP = re.compile(r"[ \t]{0,2}|\n|[ \t]?-\n")
 
 
@@ -225,6 +227,8 @@ _KEEP_PERIOD = frozenset({"inc", "corp", "coop", "agr", "soc", "fraz", "loc", "c
 def _drop_closing_period(text: str, start: int, end: int) -> int:
     """The period that closes a sentence is not part of the span ("Crippa & Vergani."), unlike
     the one of an abbreviation ("S.p.A.", "Inc.", "Rossi M.")."""
+    while end - 2 > start and text[end - 2 : end] == "..":
+        end -= 1  # "A.C." closing a sentence: one period belongs to the initials
     while end - 1 > start and text[end - 1] == ".":
         words = text[start : end - 1].split()
         token = words[-1].casefold() if words else ""
@@ -266,6 +270,8 @@ def to_spans(
         end = _drop_closing_period(text, start, end)
         value = text[start:end].replace("-\n", "")
         letters = [c for c in value if c.isalpha()]
+        if type_ == EntityType.SOCIETA and _SURNAME_INITIALS.fullmatch(value):
+            type_ = EntityType.PERSONA  # "Vezzoli F.", "Moroni A.C.": a person, not a company
         if type_ == EntityType.PERSONA and value.casefold() in _PARTICLE_ONLY:
             continue
         if type_ == EntityType.SOCIETA and len(letters) <= 3 and not value.isupper():

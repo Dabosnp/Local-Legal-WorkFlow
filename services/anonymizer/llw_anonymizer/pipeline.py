@@ -25,6 +25,11 @@ from llw_anonymizer.rules import overlap
 
 PROPAGATED_TYPES = (EntityType.PERSONA, EntityType.SOCIETA, EntityType.INDIRIZZO)
 MIN_PROPAGATED_CHARS = 4
+# Informal text: at most this share of the words of 3+ letters is capitalized (at least this many
+# words), and names of 3+ letters are propagated in any case.
+INFORMAL_MAX_CAPITALS = 0.2
+INFORMAL_MIN_WORDS = 30
+INFORMAL_MIN_NAME = 3
 
 # An initial ("G. ") or a capitalized particle ("Di ", "Dall'") right before a person.
 _BEFORE_PERSON = re.compile(
@@ -46,6 +51,9 @@ _BLANK_GAP = re.compile(r"[ \t]{0,2}")
 # A company named after its owner: "... di Lo Bue" (the owner's first name may follow).
 _OWNED_BY = re.compile(r"[ ]di[ ](?:[A-ZÀ-Ý][\w'’.-]*[ ]?){1,3}$")
 _WORD = re.compile(r"[^\W\d_]+")
+_LONG_WORD = re.compile(r"[^\W\d_]{3,}")
+_EMAIL_LOCAL = re.compile(r"(?<![\w.%+-])([A-Za-z][\w.+-]{2,40})@")
+_TWO_NAMES = re.compile(r"[A-ZÀ-Ý][a-zà-ÿ'’]{2,}[ ][A-ZÀ-Ý][a-zà-ÿ'’]{2,}")
 
 
 class AnalysisError(Exception):
@@ -139,6 +147,25 @@ def _retype_reduced_people(text: str, spans: list[Span], known: Sequence[Known])
     for entity in known:
         if entity.type is EntityType.PERSONA:
             surnames.update(person_tokens(entity.value))
+    # A two-word "company" that starts or ends with the surname of a person written with an
+    # initial elsewhere ("Pedrali F." and "Pedrali Faustino") is the same person.
+    hints = {
+        w
+        for span in spans
+        if span.type is EntityType.PERSONA
+        for w in person_tokens(text[span.start : span.end])
+        if len(w) >= 4
+    }
+    spans = [
+        Span(EntityType.PERSONA, s.start, s.end, s.score, s.source)
+        if s.source == "model"
+        and s.type is EntityType.SOCIETA
+        and _TWO_NAMES.fullmatch(text[s.start : s.end])
+        and not _COMPANY_WORDS.search(text[s.start : s.end])
+        and any(w in hints for w in person_tokens(text[s.start : s.end]))
+        else s
+        for s in spans
+    ]
     result: list[Span] = []
     for span in spans:
         value = text[span.start : span.end]
@@ -155,9 +182,21 @@ def _retype_reduced_people(text: str, spans: list[Span], known: Sequence[Known])
     return result
 
 
+def _is_informal(text: str) -> bool:
+    """Chat messages and quick e-mails are written almost without capitals: names are lower case."""
+    words = _LONG_WORD.findall(text)
+    if len(words) < INFORMAL_MIN_WORDS:
+        return False
+    capitals = sum(1 for w in words if w[0].isupper())
+    return capitals / len(words) <= INFORMAL_MAX_CAPITALS
+
+
 def _name_parts(text: str, spans: list[Span], known: Sequence[Known]) -> list[Span]:
     """Each name of a person found in full (at least 4 letters, capitalized or upper case in
-    the text) marks its other occurrences: "il Rossi", "Rossi M." (D8, extended in step 14)."""
+    the text) marks its other occurrences: "il Rossi", "Rossi M." (D8, extended in step 14).
+    In an informal text (almost no capitals) the lower-case occurrences are marked too, with
+    names of at least 3 letters, and the parts of "name.surname@" addresses are names."""
+    informal = _is_informal(text)
     origin: dict[str, Span] = {}
     for span in spans:
         value = text[span.start : span.end]
@@ -168,13 +207,25 @@ def _name_parts(text: str, spans: list[Span], known: Sequence[Known]) -> list[Sp
         if entity.type is EntityType.PERSONA and not is_reduced_person(entity.value):
             for word in _WORD.findall(entity.value):
                 origin.setdefault(word.casefold(), Span(EntityType.PERSONA, 0, 1, 1.0, "rule"))
+    if informal:
+        for local in _EMAIL_LOCAL.findall(text):
+            parts = re.split(r"[._-]", local)
+            if len(parts) >= 2:
+                for part in parts:
+                    if part.isalpha():
+                        origin.setdefault(
+                            part.casefold(), Span(EntityType.PERSONA, 0, 1, 0.8, "model")
+                        )
     extra: list[Span] = []
     for word in sorted(origin):
-        if len(word) < MIN_PROPAGATED_CHARS or not word.isalpha():
+        if (
+            len(word) < (INFORMAL_MIN_NAME if informal else MIN_PROPAGATED_CHARS)
+            or not word.isalpha()
+        ):
             continue
         source = origin[word]
         for match in re.finditer(rf"(?<![\w'’]){re.escape(word)}(?![\w'’])", text, re.IGNORECASE):
-            if not _capitalized(match.group()):
+            if not informal and not _capitalized(match.group()):
                 continue
             extra.append(
                 Span(EntityType.PERSONA, match.start(), match.end(), source.score, source.source)
@@ -226,13 +277,14 @@ def _complete_hyphenation(text: str, spans: list[Span]) -> list[Span]:
 def _merge_company_pieces(text: str, spans: list[Span]) -> list[Span]:
     """Pieces of one company name that the model typed differently are one company:
     "Gioielleria | Ferro | & Figli" (company, person, company) and the owner after "di"
-    ("Lucana Ferramenta di Lo Bue" + "Settimo"). Only model spans, only blanks between them."""
+    ("Lucana Ferramenta di Lo Bue" + "Settimo"). The first piece may come from a rule; the
+    pieces that join it are model spans, with only blanks between them."""
     result: list[Span] = []
     ordered = sorted(spans, key=lambda s: (s.start, s.end))
     i = 0
     while i < len(ordered):
         span = ordered[i]
-        if span.type is EntityType.SOCIETA and span.source == "model":
+        if span.type is EntityType.SOCIETA:
             j = i
             while j + 1 < len(ordered):
                 nxt = ordered[j + 1]

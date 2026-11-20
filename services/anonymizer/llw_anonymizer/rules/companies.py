@@ -9,8 +9,10 @@ import re
 
 from llw_anonymizer.entities import EntityType, Span
 
-_WORD = r"(?:[A-ZÀ-Ý0-9][A-Za-zÀ-ÿ0-9'’.-]*|&|e|di|del|della|delle|dei|degli|d'|in)"
-_CAPITAL = r"[A-ZÀ-Ý0-9][A-Za-zÀ-ÿ0-9'’.-]*"
+# A capitalized word may be split by a hyphen at a line break ("Agri-\ncola").
+_CAPITAL = r"[A-ZÀ-Ý0-9][A-Za-zÀ-ÿ0-9'’.-]*(?:-\n[a-zà-ÿ][A-Za-zÀ-ÿ0-9'’.-]*)?"
+# Connectors inside a name (Italian, French, German, Dutch, Portuguese).
+_WORD = rf"(?:{_CAPITAL}|&|e|di|del|della|delle|dei|degli|d'|in|des|du|de|von|der|van|zu|dos|das)"
 _FORM = (
     r"(?i:(?:&\s?C\.\s)?(?:s\.?\s?r\.?\s?l\.?(?:\s?s\.?)?|s\.?\s?p\.?\s?a\.?|s\.?\s?a\.?\s?s\.?"
     r"|s\.?\s?n\.?\s?c\.?|s\.\s?s\.|s\.?\s?c\.?\s?a\.?\s?r\.?\s?l\.?|soc\.?\s?coop\.?(?:\s?a\s?r\.?\s?l\.?)?"
@@ -39,15 +41,26 @@ _FIRM = re.compile(
     rf"[ ]+{_CAPITAL}(?:[ ](?:&[ ])?{_CAPITAL}){{0,3}}"
 )
 # A generic "ditta" before a name is not part of it ("la ditta Edilponteggi di Vezzoli Fulvio").
+# "impresa" is not used: it often precedes the name of a person (measured on the holdout v1).
 _LOWER_FIRM = re.compile(
-    rf"(?<=[ ]ditta[ ]){_CAPITAL}(?:[ ]{_CAPITAL}){{0,3}}(?:[ ]di[ ]{_CAPITAL}[ ]{_CAPITAL})?"
+    rf"(?<=[ '’]ditta[ ]){_CAPITAL}(?:[ ]{_CAPITAL}){{0,3}}"
+    rf"(?:[ ]di[ ]{_CAPITAL}[ ]{_CAPITAL})?"
+)
+# A shop or workshop named by its trade ("Gioielleria Ferro & Figli", "Segheria Valle Brembana"):
+# Italian trade nouns end in "-eria" or "-ificio". Public offices that share the ending
+# ("Cancelleria") are excluded by the public words below.
+_TRADE = re.compile(
+    r"(?<![A-Za-zÀ-ÿ])[A-ZÀ-Ý][a-zà-ÿ]*(?:eria|ificio)"
+    rf"(?:[ ](?:(?:di|del|della|e|&)[ ])?{_CAPITAL}){{1,4}}"
 )
 # Private bodies named by a keyword: cooperatives, consortia, foundations, condominiums, farms.
 _KEYWORD_BODY = re.compile(
     r"(?<![A-Za-zÀ-ÿ])(?:Cooperativa(?:[ ]Sociale|[ ]Agricola)?|Consorzio|Fondazione|Associazione"
     r"|Condominio|Az\.[ ]Agr\.|Azienda[ ]Agricola|Societ[aà][ ]Agricola|Cantina|Tenuta|Fattoria"
-    rf"|Baglio)[ ]+(?!(?i:via|viale|piazza|corso|largo|di|del|della)[ ]){_CAPITAL}"
-    rf"(?:[ ](?:(?:di|del|della|e|&)[ ])?{_CAPITAL}){{0,4}}(?:[ ]{_FORM})?"
+    # The same kinds of bodies in the other languages of the documents.
+    r"|Baglio|Kanzlei|Caisse|Banque|Sparkasse|Raiffeisenkasse|Bank)[ ]+"
+    rf"(?!(?i:via|viale|piazza|corso|largo|di|del|della)[ ]){_CAPITAL}"
+    rf"(?:[ ](?:(?:di|del|della|e|&|des|du|de|von|der|van)[ ])?{_CAPITAL}){{0,4}}(?:[ ]{_FORM})?"
 )
 # Banks are private bodies (D7): "Banca Esempio", "Cassa di Risparmio Fittizia", "Cassa Rurale
 # di Prova", "Istituto di Credito Generico".
@@ -68,7 +81,9 @@ _PUBLIC_WORDS = frozenset(
         "ordine", "giudice", "ufficio", "agenzia", "ministero", "prefettura", "questura",
         "università", "universita", "istituto", "cassa", "banca", "sezione", "archivio",
         "conservatoria", "collegio", "foro", "pace", "ordinario", "appello", "repubblica",
-        "commercio", "stato", "azienda", "ospedale", "scuola", "liceo",
+        "commercio", "stato", "azienda", "ospedale", "scuola", "liceo", "squadra", "mobile",
+        "stazione", "compagnia", "comando", "reparto", "nucleo", "commissariato", "cancelleria",
+        "segreteria", "tesoreria", "unep", "consolato", "ambasciata",
     }
 )  # fmt: skip
 # A legal form followed by a space, a comma or the end of the match.
@@ -133,6 +148,10 @@ def find(text: str) -> list[Span]:
         spans.append(_closed(text, match.start(), match.end()))
     for match in _LOWER_FIRM.finditer(text):
         spans.append(_closed(text, match.start(), match.end()))
+    for match in _TRADE.finditer(text):
+        words = {w.casefold().strip(".,") for w in match.group().split()}
+        if not words & _PUBLIC_WORDS:
+            spans.append(_closed(text, match.start(), match.end()))
     for match in _KEYWORD_BODY.finditer(text):
         words = {w.casefold().strip(".,") for w in match.group().split()}
         if not words & _PUBLIC_WORDS:
