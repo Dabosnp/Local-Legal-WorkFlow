@@ -9,6 +9,7 @@ from pathlib import Path
 from llw_eval_anon.baseline import (
     Thresholds,
     baseline_from_sections,
+    check_floors,
     check_gate,
     corpus_digest,
     load_baseline,
@@ -36,8 +37,12 @@ EVAL_TYPES: tuple[str, ...] = (
 RULE_TYPES = EVAL_TYPES  # backwards-compatible alias
 
 # "probe" is part of the dev side (plan 006, D4): written independently, open to tuning.
-SETS: tuple[str, ...] = ("dev", "probe", "probe2", "holdout")
+# "holdout" (v1) is a non-regression set; "holdout_v2" is the final gate (owner decision of
+# 2026-11-14): both are independent of the tuning and show aggregates only. The v2 has no
+# baseline: it is measured once, against the full minimums.
+SETS: tuple[str, ...] = ("dev", "probe", "probe2", "holdout", "holdout_v2")
 DEV_SIDE: tuple[str, ...] = ("dev", "probe", "probe2")
+NO_BASELINE_SETS: tuple[str, ...] = ("holdout_v2",)
 
 Predictor = Callable[[str], Sequence[Prediction]]
 StabilityCheck = Callable[[GoldSet], list[str]]
@@ -113,17 +118,23 @@ def run(
         # Second probe set (owner decision of 2026-11-14): dev side, aimed at the weak variants.
         "probe2": eval_dir / "probe2" / "probe2_entities.json",
         "holdout": eval_dir / "holdout_entities.json",
+        "holdout_v2": eval_dir / "holdout_v2_entities.json",
     }
 
     exit_code = 0
-    holdout_path = paths["holdout"]
-    if holdout_path.is_file() and threshold_set.holdout_digest is not None:
-        if corpus_digest(holdout_path) != threshold_set.holdout_digest:
-            print("ERRORE: set tenuto da parte modificato")
+    pinned = {
+        "holdout": threshold_set.holdout_digest,
+        "holdout_v2": threshold_set.holdout_v2_digest,
+    }
+    for held_out, digest in pinned.items():
+        held_path = paths[held_out]
+        if held_path.is_file() and digest is not None:
+            if corpus_digest(held_path) != digest:
+                print("ERRORE: set tenuto da parte modificato")
+                return 1
+        elif held_path.is_file():
+            print(f"ERRORE: digest di {held_out} mancante in thresholds.json")
             return 1
-    elif holdout_path.is_file():
-        print("ERRORE: holdout_digest mancante in thresholds.json")
-        return 1
 
     reports: dict[str, Report] = {}
     sections: dict[str, dict[str, object]] = {}
@@ -203,6 +214,11 @@ def run(
     failed = False
     for name, report in reports.items():
         base_section = baseline.get(name)
+        if base_section is None and name in NO_BASELINE_SETS:
+            for failure in check_floors(report, threshold_set.sets.get(name, Thresholds())):
+                print(f"ERRORE [{name}]: {failure}")
+                failed = True
+            continue
         if base_section is None:
             print(f"Baseline mancante per il set {name}: eseguire con --update-baseline.")
             return 1

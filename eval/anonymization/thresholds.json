@@ -125,6 +125,38 @@
     "INDIRIZZO": 0.01
    },
    "role": "non_regression"
+  },
+  "holdout_v2": {
+   "gated_types": [
+    "CF",
+    "PIVA",
+    "IBAN",
+    "EMAIL",
+    "TELEFONO",
+    "RG",
+    "TARGA",
+    "DATA_NASCITA",
+    "PERSONA",
+    "SOCIETA",
+    "INDIRIZZO"
+   ],
+   "recall_floor": {
+    "CF": 0.99,
+    "PIVA": 0.99,
+    "IBAN": 0.99,
+    "PERSONA": 0.97,
+    "SOCIETA": 0.9,
+    "INDIRIZZO": 0.9
+   },
+   "precision_floor": 0.85,
+   "recall_tolerance": 0.0,
+   "type_tolerance": {
+    "PERSONA": 0.01,
+    "SOCIETA": 0.01,
+    "INDIRIZZO": 0.01
+   },
+   "role": "final_gate"
   }
- }
+ },
+ "holdout_v2_digest": "cdf560a15fa58bcc861b32c65ef4f9f455b4cab4ba06b67695f640f21750122b"
 }

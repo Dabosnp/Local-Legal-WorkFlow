@@ -34,6 +34,7 @@ class ThresholdSet:
 
     sets: dict[str, Thresholds]
     holdout_digest: str | None = None
+    holdout_v2_digest: str | None = None
 
 
 def _thresholds(raw: dict[str, Any]) -> Thresholds:
@@ -54,6 +55,7 @@ def load_threshold_set(path: Path) -> ThresholdSet:
     return ThresholdSet(
         sets={name: _thresholds(value) for name, value in raw["sets"].items()},
         holdout_digest=raw.get("holdout_digest"),
+        holdout_v2_digest=raw.get("holdout_v2_digest"),
     )
 
 
@@ -93,7 +95,9 @@ def load_baseline(path: Path) -> dict[str, dict[str, Any]] | None:
     data: dict[str, Any] = json.loads(path.read_text(encoding="utf-8"))
     if int(data.get("schema_version", 1)) == 1:
         return {"dev": {k: v for k, v in data.items() if k not in ("schema_version", "plan")}}
-    return {k: v for k, v in data.items() if k in ("dev", "probe", "probe2", "holdout")}
+    return {
+        k: v for k, v in data.items() if k in ("dev", "probe", "probe2", "holdout", "holdout_v2")
+    }
 
 
 @dataclass
@@ -138,16 +142,21 @@ def check_gate(
             result.warnings.append(
                 f"avviso: recall in calo su un tipo non soggetto a gate: {type_}"
             )
+    result.failures.extend(check_floors(report, thresholds))
+    return result
+
+
+def check_floors(report: Report, thresholds: Thresholds) -> list[str]:
+    """Recall and precision minimums of the gated types (no baseline needed)."""
+    failures: list[str] = []
     for type_ in thresholds.gated_types:
         metrics = report.per_type.get(type_)
         if metrics is None:
             continue
         floor = thresholds.recall_floor.get(type_)
         if floor is not None and metrics.recall is not None and metrics.recall < floor - _EPS:
-            result.failures.append(f"recall sotto il minimo ({floor}): {type_}")
+            failures.append(f"recall sotto il minimo ({floor}): {type_}")
         precision = metrics.precision
         if precision is not None and precision < thresholds.precision_floor - _EPS:
-            result.failures.append(
-                f"precision sotto il minimo ({thresholds.precision_floor}): {type_}"
-            )
-    return result
+            failures.append(f"precision sotto il minimo ({thresholds.precision_floor}): {type_}")
+    return failures

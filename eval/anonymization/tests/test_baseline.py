@@ -165,6 +165,43 @@ def test_altered_holdout_digest_fails(tmp_path: Path, capsys: pytest.CaptureFixt
     assert "set tenuto da parte modificato" in capsys.readouterr().out
 
 
+def _write_v2_thresholds(directory: Path, digest: str, floor: float) -> None:
+    section = {
+        "gated_types": ["CF"],
+        "recall_floor": {"CF": floor},
+        "precision_floor": 0.0,
+        "recall_tolerance": 0.0,
+    }
+    raw = {
+        "schema_version": 2,
+        "sets": {"dev": section, "holdout_v2": section},
+        "holdout_v2_digest": digest,
+    }
+    (directory / "thresholds.json").write_text(json.dumps(raw), encoding="utf-8")
+
+
+def test_holdout_v2_is_gated_on_the_floors_without_a_baseline(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    from llw_eval_anon.baseline import corpus_digest
+
+    directory = _setup(tmp_path, ["CF"])
+    held = tmp_path / "holdout_v2_entities.json"
+    held.write_text((tmp_path / "gold_entities.json").read_text(encoding="utf-8"), "utf-8")
+    _write_v2_thresholds(directory, corpus_digest(held), 0.99)
+    _make_baseline_for(directory, "dev")  # only the dev section: v2 has no baseline
+    assert run([], _good, directory, TYPES) == 0
+    assert run([], _bad, directory, TYPES) == 1
+    assert "[holdout_v2]" in capsys.readouterr().out
+    _write_v2_thresholds(directory, "0" * 64, 0.99)
+    assert run([], _good, directory, TYPES) == 1
+    assert "set tenuto da parte modificato" in capsys.readouterr().out
+
+
+def _make_baseline_for(directory: Path, name: str) -> None:
+    assert run(["--update-baseline", "--set", name], _good, directory, TYPES) == 0
+
+
 def test_schema1_baseline_migrates_to_dev_section(tmp_path: Path) -> None:
     directory = _setup(tmp_path, ["CF"])
     _make_baseline(directory)
