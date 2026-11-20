@@ -32,12 +32,19 @@ _BEFORE_PERSON = re.compile(
     r"|(?<![\w'’])(?:Dell|Dall|D|L)['’])$"
 )
 # An initial right after a person ("Rossi M.").
-_AFTER_PERSON = re.compile(r"[ ][A-ZÀ-Ý]\.(?!\w)")
+_AFTER_PERSON = re.compile(r"(?:[ ]|\n)[A-ZÀ-Ý]\.(?:-?[A-ZÀ-Ý]\.)*(?!\w)")
+# A further hyphenated initial after an initial ("Lemaire J.-B.").
+_MORE_INITIALS = re.compile(r"(?:-[A-ZÀ-Ý]\.)+(?!\w)")
+# A word split by a hyphen at a line break ("Pasqui-\nelli"): the span takes both parts.
+_HYPHEN_AFTER = re.compile(r"-\n[a-zà-ÿ]+")
+_HYPHEN_BEFORE = re.compile(r"[A-Za-zÀ-ÿ]+-\n$")
 _COMPANY_WORDS = re.compile(
     r"(?i:s\.?\s?r\.?\s?l|s\.?\s?p\.?\s?a|s\.?\s?n\.?\s?c|s\.?\s?a\.?\s?s|\bsoc\b|coop|studio"
     r"|ditta|banca|banco|cassa|istituto|&\s?c\b|group|holding|consorzio|associa|fondazione)"
 )
 _BLANK_GAP = re.compile(r"[ \t]{0,2}")
+# A company named after its owner: "... di Lo Bue" (the owner's first name may follow).
+_OWNED_BY = re.compile(r"[ ]di[ ](?:[A-ZÀ-Ý][\w'’.-]*[ ]?){1,3}$")
 _WORD = re.compile(r"[^\W\d_]+")
 
 
@@ -190,8 +197,72 @@ def _extend_people(text: str, spans: list[Span]) -> list[Span]:
             after = _AFTER_PERSON.match(text, end)
             if after is not None:
                 end = after.end()
+            more = _MORE_INITIALS.match(text, end) if text[end - 1 : end] == "." else None
+            if more is not None:
+                end = more.end()
             span = Span(span.type, start, end, span.score, span.source)
         result.append(span)
+    return result
+
+
+def _complete_hyphenation(text: str, spans: list[Span]) -> list[Span]:
+    """A name split by a hyphen at a line break is one entity (LABELING.md): both parts are
+    covered, whichever part the detectors found."""
+    result: list[Span] = []
+    for span in spans:
+        if span.type in PROPAGATED_TYPES:
+            start, end = span.start, span.end
+            after = _HYPHEN_AFTER.match(text, end)
+            if after is not None:
+                end = after.end()
+            before = _HYPHEN_BEFORE.search(text, max(0, start - 40), start)
+            if before is not None and start < len(text) and text[start].islower():
+                start = before.start()
+            span = Span(span.type, start, end, span.score, span.source)
+        result.append(span)
+    return result
+
+
+def _merge_company_pieces(text: str, spans: list[Span]) -> list[Span]:
+    """Pieces of one company name that the model typed differently are one company:
+    "Gioielleria | Ferro | & Figli" (company, person, company) and the owner after "di"
+    ("Lucana Ferramenta di Lo Bue" + "Settimo"). Only model spans, only blanks between them."""
+    result: list[Span] = []
+    ordered = sorted(spans, key=lambda s: (s.start, s.end))
+    i = 0
+    while i < len(ordered):
+        span = ordered[i]
+        if span.type is EntityType.SOCIETA and span.source == "model":
+            j = i
+            while j + 1 < len(ordered):
+                nxt = ordered[j + 1]
+                gap = text[ordered[j].end : nxt.start]
+                if nxt.source != "model" or not _BLANK_GAP.fullmatch(gap):
+                    break
+                after = ordered[j + 2] if j + 2 < len(ordered) else None
+                if nxt.type is EntityType.SOCIETA:
+                    j += 1
+                elif (
+                    nxt.type in (EntityType.PERSONA, EntityType.INDIRIZZO)
+                    and after is not None
+                    and after.type is EntityType.SOCIETA
+                    and after.source == "model"
+                    and _BLANK_GAP.fullmatch(text[nxt.end : after.start])
+                    and nxt.end - nxt.start <= 24
+                ):
+                    j += 2
+                elif nxt.type is EntityType.PERSONA and _OWNED_BY.search(
+                    text[span.start : ordered[j].end]
+                ):
+                    j += 1
+                    break
+                else:
+                    break
+            if j > i:
+                span = Span(span.type, span.start, ordered[j].end, span.score, span.source)
+            i = j
+        result.append(span)
+        i += 1
     return result
 
 
@@ -227,6 +298,8 @@ def analyze(text: str, known: Sequence[Known], backend: NerBackend) -> AnalysisR
         spans = _retype_reduced_people(text, spans, known)
         spans = overlap.resolve([*spans, *_name_parts(text, spans, known)], text)
         spans = overlap.resolve(_extend_people(text, spans), text)
+        spans = overlap.resolve(_complete_hyphenation(text, spans), text)
+        spans = _merge_company_pieces(text, spans)
         spans = _join_adjacent(text, spans)
         spans = overlap.resolve([*spans, *_propagate(text, spans)], text)
         spans = _join_adjacent(text, spans)

@@ -34,7 +34,8 @@ _INSTITUTION = re.compile(
     r"|agenzia\s+delle|inps|inail|asl|ausl|camera\s+di\s+commercio|consiglio\s+(?:dell'ordine|di\s+stato)"
     r"|ordine\s+degli|garante|giudice\s+di\s+pace|cass\b|cass\.|cons\.\s?stato|tar\b|t\.a\.r\."
     r"|ufficio|carabinieri|polizia|guardia\s+di\s+finanza|vigili\s+del\s+fuoco|repubblica"
-    r"|stato\s+italiano|conservatoria|catasto|archivio\s+notarile|cancelleria)",
+    r"|stato\s+italiano|conservatoria|catasto|archivio\s+notarile|cancelleria|squadra\s+mobile"
+    r"|consorzio\s+di\s+bonifica|ats\b|asst\b|azienda\s+sanitaria|azienda\s+ospedaliera)",
     re.IGNORECASE,
 )
 # The same bodies as whole phrases in the text ("Agenzia delle Entrate", "Giudice di Pace di
@@ -51,7 +52,28 @@ _LETTERS = re.compile(r"[^\W\d_]{2,}")
 _LAST_TOKEN = re.compile(r"[^\s]+$")
 _HYPHEN_BREAK = re.compile(r"-\n[a-zà-ÿ]+")
 _HYPHEN_BREAK_BEFORE = re.compile(r"[A-Za-zÀ-ÿ]+-\n$")
-_DOTLESS_FORMS = frozenset({"srl", "srls", "spa", "snc", "sas", "sapa", "gmbh", "ag", "sa", "bv"})
+_DOTLESS_FORMS = frozenset(
+    {"srl", "srls", "spa", "snc", "sas", "sapa", "gmbh", "ag", "sa", "bv", "a/s", "ltd"}
+)
+# Words that are never a name on their own (particles and articles the model sometimes tags).
+_PARTICLE_ONLY = frozenset(
+    {
+        "di",
+        "de",
+        "del",
+        "della",
+        "dello",
+        "dei",
+        "da",
+        "dal",
+        "dalla",
+        "la",
+        "lo",
+        "il",
+        "le",
+        "van",
+    }
+)
 _MERGE_GAP = re.compile(r"[ \t]{0,2}|\n|[ \t]?-\n")
 
 
@@ -196,6 +218,23 @@ def _addresses(
     return result
 
 
+# Abbreviations whose period belongs to the span; other words lose a closing period.
+_KEEP_PERIOD = frozenset({"inc", "corp", "coop", "agr", "soc", "fraz", "loc", "cons", "dott"})
+
+
+def _drop_closing_period(text: str, start: int, end: int) -> int:
+    """The period that closes a sentence is not part of the span ("Crippa & Vergani."), unlike
+    the one of an abbreviation ("S.p.A.", "Inc.", "Rossi M.")."""
+    while end - 1 > start and text[end - 1] == ".":
+        words = text[start : end - 1].split()
+        token = words[-1].casefold() if words else ""
+        abbreviation = "." in token or len(token) <= 3 or token in _KEEP_PERIOD
+        if abbreviation and token not in _DOTLESS_FORMS:
+            break
+        end -= 1
+    return end
+
+
 def _cut_title(text: str, start: int, end: int) -> int:
     match = _TITLES.match(text, start, end)
     return match.end() if match is not None and match.end() < end else start
@@ -224,8 +263,15 @@ def to_spans(
         if type_ == EntityType.PERSONA:
             start = _cut_title(text, start, end)
         start, end = _trim(text, start, end)
+        end = _drop_closing_period(text, start, end)
+        value = text[start:end].replace("-\n", "")
+        letters = [c for c in value if c.isalpha()]
+        if type_ == EntityType.PERSONA and value.casefold() in _PARTICLE_ONLY:
+            continue
+        if type_ == EntityType.SOCIETA and len(letters) <= 3 and not value.isupper():
+            continue  # "Un.", "ps": noise, not a company name or acronym
         if type_ == EntityType.SOCIETA and (
-            _INSTITUTION.match(text, start, end)
+            _INSTITUTION.match(value)
             or _NOT_COMPANY.fullmatch(text, start, end)
             or any(a <= start and end <= b for a, b in institutions)
         ):

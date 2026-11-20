@@ -174,7 +174,7 @@ def _same_company(keys: set[tuple[str, str]]) -> bool:
     return all(b.split() == full[: len(b.split())] and not _LEGAL_KEY.search(b) for b in bare)
 
 
-_LEGAL_KEY = re.compile(r"(srls?|spa|sas|snc)")
+_LEGAL_KEY = re.compile(r"\b(srls?|spa|sas|snc)\b")
 
 
 def stability(gold: GoldSet) -> list[str]:

@@ -30,6 +30,13 @@ CASES = {
     "legal_forms": "S.r.l. " * (SIZE // 7),
     "capitals_and_forms": "Alfa Beta & C. " * (SIZE // 15),
     "capital_words": "Alfa " * (SIZE // 5),
+    # Plan 006, step 14 follow-ups: foreign forms, liquidation status, bodies by keyword.
+    "foreign_forms": "Alfa Ltd. " * (SIZE // 10),
+    "capitals_then_gmbh": "Alfa Beta " * (SIZE // 10) + "GmbH",
+    "liquidation": "S.p.A. in liquidazione " * (SIZE // 22),
+    "keyword_bodies": "Cooperativa Alfa " * (SIZE // 17),
+    "keyword_only": "Tenuta " * (SIZE // 7),
+    "ditta_lower": "ditta Alfa " * (SIZE // 11),
 }
 
 
