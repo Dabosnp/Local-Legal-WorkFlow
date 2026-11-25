@@ -300,6 +300,11 @@ def test_pipeline_helpers_stay_linear_on_pathological_text() -> None:
         "chiedi a " * 11_000,
         "ps, " * 25_000,
         "ciao" + " " * 100_000,
+        "ditta " * 16_000,
+        "fratello di " * 8_000,
+        "ditta " + "a " * 50_000,
+        "zia " + "x" * 100_000,
+        "ditta di " * 11_000,
     ):
         started = time.perf_counter()
         _is_informal(text)
@@ -341,3 +346,58 @@ def test_greeting_and_address_cues_mark_lower_case_names_in_informal_text() -> N
     marked = {text[s.start : s.end] for s in _name_parts(text, spans, [])}
     assert {"ivana", "giuseppe", "ottone"} <= marked
     assert "tutti" not in marked
+
+
+def test_trade_word_company_is_not_retyped_as_the_person_who_owns_it() -> None:
+    from llw_anonymizer.pipeline import _retype_reduced_people
+
+    text = "Il sig. Basile Donato, titolare della Edil Basile, e Il Basile Alfa."
+    spans = [
+        _model_span(text, "Basile Donato", EntityType.PERSONA),
+        _model_span(text, "Edil Basile", EntityType.SOCIETA),
+    ]
+    assert _retype_reduced_people(text, spans, [])[1].type is EntityType.SOCIETA
+
+
+def test_person_name_inside_a_longer_company_does_not_split_it() -> None:
+    from llw_anonymizer.pipeline import _name_parts
+
+    text = "Il sig. Basile Donato e titolare della Edil Basile; Basile paga."
+    spans = [
+        Span(EntityType.PERSONA, 8, 21, 1.0, "rule"),
+        _model_span(text, "Edil Basile", EntityType.SOCIETA),
+    ]
+    inside = text.index("Edil Basile")
+    marked = [(s.start, s.end) for s in _name_parts(text, spans, [])]
+    assert (text.index("Basile paga"), text.index("Basile paga") + 6) in marked
+    assert all(not (inside <= a and b <= inside + 11) for a, b in marked)
+
+
+def test_model_address_that_repeats_a_person_name_is_that_person() -> None:
+    from llw_anonymizer.pipeline import _retype_reduced_people
+
+    text = "De Simoni Ilario e Di Gregorio Iolanda in De Simoni, stessa residenza."
+    last = text.rindex("De Simoni")
+    spans = [
+        Span(EntityType.PERSONA, 0, 16, 0.9, "model"),
+        Span(EntityType.INDIRIZZO, last, last + 9, 0.6, "model"),
+    ]
+    assert _retype_reduced_people(text, spans, [])[1].type is EntityType.PERSONA
+    street = "Via Simoni 3, 20100 Milano e De Simoni Ilario"
+    spans = [
+        Span(EntityType.PERSONA, 31, 47, 0.9, "model"),
+        Span(EntityType.INDIRIZZO, 0, 28, 0.9, "model"),
+    ]
+    assert _retype_reduced_people(street, spans, [])[1].type is EntityType.INDIRIZZO
+
+
+def test_owner_and_kinship_cues_mark_lower_case_names_in_informal_text() -> None:
+    from llw_anonymizer.pipeline import _name_parts
+
+    base = INFORMAL.replace("il marino", "qualcuno")
+    text = base + "\nla ditta dei gelati di ferretti e il fratello di bianchi.\n"
+    text += "la cantina di fazio.\n"
+    spans = [Span(EntityType.PERSONA, 0, 1, 0.9, "model")]
+    marked = {text[s.start : s.end] for s in _name_parts(text, spans, [])}
+    assert {"ferretti", "bianchi"} <= marked
+    assert "fazio" not in marked

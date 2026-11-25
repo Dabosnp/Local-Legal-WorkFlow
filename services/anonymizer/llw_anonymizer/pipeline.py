@@ -10,6 +10,7 @@ Every failure becomes ``AnalysisError()`` without message or cause. No logging, 
 
 from __future__ import annotations
 
+import bisect
 import re
 import time
 from collections.abc import Sequence
@@ -20,6 +21,7 @@ from llw_anonymizer.entities import EntityType, Span
 from llw_anonymizer.models import MappingEntry
 from llw_anonymizer.names import is_reduced_person, person_tokens
 from llw_anonymizer.ner import NerBackend
+from llw_anonymizer.ner.postprocess import is_trade_word
 from llw_anonymizer.pseudonymize import Known, pseudonymize
 from llw_anonymizer.rules import overlap
 
@@ -57,6 +59,14 @@ _EMAIL_LOCAL = re.compile(r"(?<![\w.%+-])([A-Za-z][\w.+-]{2,40})@")
 _INFORMAL_CUE = re.compile(
     r"(?<![\w'’])(?:ciao|salve|ps|p\.s\.|chiedi\s+a|chiedete\s+a|dillo\s+a|saluta|salutami)"
     r"[ ,]+([a-zà-ÿ]{3,})(?![\w'’])"
+)
+# ... and so is the lower-case word after "di" following a trade or a kinship noun.
+# A trade noun directly followed by "di" is the name of the business itself, not of its owner.
+_INFORMAL_OWNER = re.compile(
+    r"(?<![\w'’])(?:(?:ditta|impresa|azienda)[ ][^.\n]{1,40}?"
+    r"|(?:fratello|sorella|moglie|marito|figlio|figlia|cognato|cognata|socio|socia|cugino"
+    r"|cugina|amico|amica|collega|zio|zia)(?:[ ][^.\n]{0,40}?)?)"
+    r"[ ]di[ ]([a-zà-ÿ]{3,})(?![\w'’])"
 )
 _INFORMAL_NOT_NAMES = frozenset(
     {"tutti", "tutte", "ragazzi", "ragazze", "mille", "molte", "a", "ora", "dopo", "poi", "come",
@@ -172,6 +182,7 @@ def _retype_reduced_people(text: str, spans: list[Span], known: Sequence[Known])
         and s.type is EntityType.SOCIETA
         and _TWO_NAMES.fullmatch(text[s.start : s.end])
         and not _COMPANY_WORDS.search(text[s.start : s.end])
+        and not any(is_trade_word(w) for w in text[s.start : s.end].split())
         and any(w in hints for w in person_tokens(text[s.start : s.end]))
         else s
         for s in spans
@@ -179,6 +190,12 @@ def _retype_reduced_people(text: str, spans: list[Span], known: Sequence[Known])
     result: list[Span] = []
     for span in spans:
         value = text[span.start : span.end]
+        if span.source == "model" and span.type is EntityType.INDIRIZZO and "," not in value:
+            # A model "address" without a number that only repeats the name of a person of the
+            # text ("in De Simoni") is that person.
+            words = [w for w in person_tokens(value) if len(w) >= 4]
+            if words and all(w in hints for w in words) and not any(c.isdigit() for c in value):
+                span = Span(EntityType.PERSONA, span.start, span.end, span.score, span.source)
         if (
             span.source == "model"
             and span.type is EntityType.SOCIETA
@@ -222,6 +239,10 @@ def _name_parts(text: str, spans: list[Span], known: Sequence[Known]) -> list[Sp
             word = cue.group(1)
             if word.casefold() not in _INFORMAL_NOT_NAMES:
                 origin.setdefault(word.casefold(), Span(EntityType.PERSONA, 0, 1, 0.8, "model"))
+        for owner in _INFORMAL_OWNER.finditer(text):
+            word = owner.group(1)
+            if word.casefold() not in _INFORMAL_NOT_NAMES:
+                origin.setdefault(word.casefold(), Span(EntityType.PERSONA, 0, 1, 0.8, "model"))
         for local in _EMAIL_LOCAL.findall(text):
             parts = re.split(r"[._-]", local)
             if len(parts) >= 2:
@@ -230,6 +251,13 @@ def _name_parts(text: str, spans: list[Span], known: Sequence[Known]) -> list[Sp
                         origin.setdefault(
                             part.casefold(), Span(EntityType.PERSONA, 0, 1, 0.8, "model")
                         )
+    # A name inside a longer company or address of the text stays part of it ("Edil Basile").
+    held = sorted(
+        (s.start, s.end)
+        for s in spans
+        if s.type in (EntityType.SOCIETA, EntityType.INDIRIZZO) and " " in text[s.start : s.end]
+    )
+    held_starts = [a for a, _ in held]
     extra: list[Span] = []
     for word in sorted(origin):
         if (
@@ -240,6 +268,9 @@ def _name_parts(text: str, spans: list[Span], known: Sequence[Known]) -> list[Sp
         source = origin[word]
         for match in re.finditer(rf"(?<![\w'’]){re.escape(word)}(?![\w'’])", text, re.IGNORECASE):
             if not informal and not _capitalized(match.group()):
+                continue
+            k = bisect.bisect_right(held_starts, match.start()) - 1
+            if k >= 0 and match.end() <= held[k][1]:
                 continue
             extra.append(
                 Span(EntityType.PERSONA, match.start(), match.end(), source.score, source.source)

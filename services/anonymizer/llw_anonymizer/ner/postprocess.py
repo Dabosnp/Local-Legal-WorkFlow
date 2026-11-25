@@ -94,7 +94,7 @@ _TRADE_WORDS = frozenset(
 _TRADE_STEMS = ("edil", "agri", "metal", "elettro", "termo", "idro", "autotrasp")
 
 
-def _is_trade_word(word: str) -> bool:
+def is_trade_word(word: str) -> bool:
     folded = word.casefold().strip(".,;:")
     return folded in _TRADE_WORDS or folded.startswith(_TRADE_STEMS)
 
@@ -300,7 +300,7 @@ def to_spans(
         if (
             type_ == EntityType.PERSONA
             and len(value.split()) >= 2
-            and any(_is_trade_word(w) for w in value.split())
+            and any(is_trade_word(w) for w in value.split())
         ):
             type_ = EntityType.SOCIETA  # "Edil Rossi", "Rossi Vini": a business named by its trade
         if type_ == EntityType.PERSONA and value.casefold() in _PARTICLE_ONLY:
