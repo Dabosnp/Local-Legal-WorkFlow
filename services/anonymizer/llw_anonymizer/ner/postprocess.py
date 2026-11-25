@@ -76,6 +76,29 @@ _PARTICLE_ONLY = frozenset(
 )
 # A surname (and maybe a first name) followed by initials is written like a person.
 _SURNAME_INITIALS = re.compile(r"[A-ZÀ-Ý][\w'’-]+(?:[ ][A-ZÀ-Ý][\w'’-]+)?[ ](?:[A-Z]\.){1,3}")
+# Public registers and chambers in other languages are not people.
+_FOREIGN_REGISTRY = re.compile(
+    r"(?i:kamer\s+van\s+koophandel|chamber\s+of\s+commerce|handelsregister|handelskammer"
+    r"|registre\s+du\s+commerce|companies\s+house|registro\s+mercantil)"
+)
+# Words of trades and kinds of business: a "person" with one of them in a multi-word name is a
+# business named after its owner.
+_TRADE_WORDS = frozenset(
+    {
+        "costruzioni", "immobiliare", "trasporti", "servizi", "vini", "vino", "ristorante",
+        "albergo", "hotel", "officina", "autofficina", "impianti", "elettrica", "elettrico",
+        "idraulica", "meccanica", "carpenteria", "tipografia", "farmacia", "pasticceria",
+        "service", "group", "holding", "trading", "logistica", "autotrasporti", "agenzia",
+    }
+)  # fmt: skip
+_TRADE_STEMS = ("edil", "agri", "metal", "elettro", "termo", "idro", "autotrasp")
+
+
+def _is_trade_word(word: str) -> bool:
+    folded = word.casefold().strip(".,;:")
+    return folded in _TRADE_WORDS or folded.startswith(_TRADE_STEMS)
+
+
 _MERGE_GAP = re.compile(r"[ \t]{0,2}|\n|[ \t]?-\n")
 
 
@@ -272,6 +295,14 @@ def to_spans(
         letters = [c for c in value if c.isalpha()]
         if type_ == EntityType.SOCIETA and _SURNAME_INITIALS.fullmatch(value):
             type_ = EntityType.PERSONA  # "Vezzoli F.", "Moroni A.C.": a person, not a company
+        if type_ == EntityType.PERSONA and _FOREIGN_REGISTRY.fullmatch(value):
+            continue  # a chamber of commerce or a register, not a person
+        if (
+            type_ == EntityType.PERSONA
+            and len(value.split()) >= 2
+            and any(_is_trade_word(w) for w in value.split())
+        ):
+            type_ = EntityType.SOCIETA  # "Edil Rossi", "Rossi Vini": a business named by its trade
         if type_ == EntityType.PERSONA and value.casefold() in _PARTICLE_ONLY:
             continue
         if type_ == EntityType.SOCIETA and len(letters) <= 3 and not value.isupper():

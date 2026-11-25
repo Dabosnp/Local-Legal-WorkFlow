@@ -53,6 +53,16 @@ _OWNED_BY = re.compile(r"[ ]di[ ](?:[A-ZÀ-Ý][\w'’.-]*[ ]?){1,3}$")
 _WORD = re.compile(r"[^\W\d_]+")
 _LONG_WORD = re.compile(r"[^\W\d_]{3,}")
 _EMAIL_LOCAL = re.compile(r"(?<![\w.%+-])([A-Za-z][\w.+-]{2,40})@")
+# In informal text a lower-case word after a greeting or an address cue is a name.
+_INFORMAL_CUE = re.compile(
+    r"(?<![\w'’])(?:ciao|salve|ps|p\.s\.|chiedi\s+a|chiedete\s+a|dillo\s+a|saluta|salutami)"
+    r"[ ,]+([a-zà-ÿ]{3,})(?![\w'’])"
+)
+_INFORMAL_NOT_NAMES = frozenset(
+    {"tutti", "tutte", "ragazzi", "ragazze", "mille", "molte", "a", "ora", "dopo", "poi", "come",
+     "allora", "che", "non", "per", "con", "senza", "anche", "lui", "lei", "loro", "voi", "noi",
+     "ancora", "subito", "bene", "male", "domani", "oggi", "ieri", "prima", "mai", "qui", "qua"}
+)  # fmt: skip
 _TWO_NAMES = re.compile(r"[A-ZÀ-Ý][a-zà-ÿ'’]{2,}[ ][A-ZÀ-Ý][a-zà-ÿ'’]{2,}")
 
 
@@ -208,6 +218,10 @@ def _name_parts(text: str, spans: list[Span], known: Sequence[Known]) -> list[Sp
             for word in _WORD.findall(entity.value):
                 origin.setdefault(word.casefold(), Span(EntityType.PERSONA, 0, 1, 1.0, "rule"))
     if informal:
+        for cue in _INFORMAL_CUE.finditer(text):
+            word = cue.group(1)
+            if word.casefold() not in _INFORMAL_NOT_NAMES:
+                origin.setdefault(word.casefold(), Span(EntityType.PERSONA, 0, 1, 0.8, "model"))
         for local in _EMAIL_LOCAL.findall(text):
             parts = re.split(r"[._-]", local)
             if len(parts) >= 2:

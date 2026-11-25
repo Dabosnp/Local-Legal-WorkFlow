@@ -291,8 +291,53 @@ def test_pipeline_helpers_stay_linear_on_pathological_text() -> None:
 
     from llw_anonymizer.pipeline import _is_informal, _name_parts
 
-    for text in ("a.b@" * 25_000, "ab " * 33_000, "Ab-\n" * 25_000, "x" * 100_000):
+    for text in (
+        "a.b@" * 25_000,
+        "ab " * 33_000,
+        "Ab-\n" * 25_000,
+        "x" * 100_000,
+        "ciao " * 20_000,
+        "chiedi a " * 11_000,
+        "ps, " * 25_000,
+        "ciao" + " " * 100_000,
+    ):
         started = time.perf_counter()
         _is_informal(text)
         _name_parts(text, [], [])
         assert time.perf_counter() - started < 2.0
+
+
+# -- last tuning round (owner decision of 2026-11-20) --------------------------------------------
+def test_trade_words_make_a_two_word_person_a_company() -> None:
+    assert _post("l'impresa Edil Basile ha", "Edil Basile", "FULLNAME") == [
+        ("SOCIETA", "Edil Basile")
+    ]
+    assert _post("la cantina Abbate Vini e", "Abbate Vini", "FULLNAME") == [
+        ("SOCIETA", "Abbate Vini")
+    ]
+    assert _post("il sig. Mario Basile ha", "Mario Basile", "FULLNAME") == [
+        ("PERSONA", "Mario Basile")
+    ]
+    assert _post("il sig. Basile ha", "Basile", "FULLNAME") == [("PERSONA", "Basile")]
+
+
+def test_foreign_registers_are_not_people() -> None:
+    assert (
+        _post("registered with the Kamer van Koophandel under", "Kamer van Koophandel", "FULLNAME")
+        == []
+    )
+
+
+def test_greeting_and_address_cues_mark_lower_case_names_in_informal_text() -> None:
+    from llw_anonymizer.pipeline import _name_parts
+
+    text = (
+        "ciao ivana, ho sentito il tuo amico e dice che le chiavi le ha ancora in ufficio, "
+        "quello della ditta di sotto. non so se ci sono ancora i soldi per pagare la cena.\n"
+        "ps giuseppe della banca non sa niente, chiedi a ottone se serve altro per domani. "
+        "ciao a tutti e grazie mille per tutto quello che fate ogni giorno qui da noi"
+    )
+    spans = [Span(EntityType.PERSONA, 0, 1, 0.9, "model")]
+    marked = {text[s.start : s.end] for s in _name_parts(text, spans, [])}
+    assert {"ivana", "giuseppe", "ottone"} <= marked
+    assert "tutti" not in marked
