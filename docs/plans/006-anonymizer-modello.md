@@ -726,6 +726,11 @@ Scelta: **nuovo set sonda + holdout v2**, con i minimi invariati. In più l'owne
 - **FERMATO prima dell'esecuzione sull'holdout v2.** Il passo 5 dell'incarico prevedeva la valutazione una sola volta a taratura chiusa. Il lato dev (probe2) e' sotto gli stessi minimi: l'esito atteso sul v2 e' un fallimento, che brucerebbe l'unico set indipendente rimasto senza alcuna informazione nuova. Decisione all'owner: (a) proseguire la taratura (testi informali, confusione PERSONA/SOCIETA); (b) accettare probe2 come set solo di misura con minimi propri (decisione dell'owner, non dell'implementer); (c) eseguire comunque l'holdout v2 una volta. I passi 15-17 non sono stati eseguiti.
 - Verifiche: `ruff`, `ruff format --check`, `mypy --strict` puliti (servizio e `eval/anonymization benchmarks` come in CI); anonymizer 304 test, eval 70 test passati.
 
+### Decisione dell'owner (2026-11-20) e pausa
+
+- **Opzione (a), un solo giro limitato.** Un ultimo giro di taratura su due temi: nomi minuscoli nei testi informali e confusione PERSONA/SOCIETA sui nomi di due parole. Valgono le stesse regole del giro precedente: meccanismi generali tarati sul dev (dev, probe, probe2), holdout v1 solo come non-regressione, `bench-2000` prima e dopo, nessun minimo abbassato. Alla fine del giro ci si ferma **senza eseguire l'holdout v2**. Se probe2 resta sotto i minimi del lato dev, decide l'owner: minimi propri per probe2 oppure anteprima obbligatoria (F-11).
+- **Pausa 2026-11-20.** L'owner ha messo in pausa il giro a metà. Il lavoro non committato riguarda tre file (`ner/postprocess.py`: registri esteri e parole di mestiere; `pipeline.py`: indizi di saluto e di indirizzo nei testi informali; `tests/test_step14_wip_mechanisms.py`). Va rivisto, testato e misurato prima di tenerlo.
+
 ## Esito review
 
 (compilato dal reviewer)
