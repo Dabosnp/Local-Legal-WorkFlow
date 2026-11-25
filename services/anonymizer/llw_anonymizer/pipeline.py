@@ -45,6 +45,26 @@ _MORE_INITIALS = re.compile(r"(?:-[A-ZÀ-Ý]\.)+(?!\w)")
 # A word split by a hyphen at a line break ("Pasqui-\nelli"): the span takes both parts.
 _HYPHEN_AFTER = re.compile(r"-\n[a-zà-ÿ]+")
 _HYPHEN_BEFORE = re.compile(r"[A-Za-zÀ-ÿ]+-\n$")
+# "Associati" closes the name of a professional firm, even split at a line break ("As-\nsociati").
+_FIRM_TAIL = re.compile(r"[ ](?:Associat[ie]|As-\nsociat[ie])(?![\w'’])")
+# A surname followed by one initial ("Furlanetto D."), or an initial followed by a particle and a
+# surname ("C. Lo Bue"): the written forms of a person that no title announces.
+_INITIALED = re.compile(
+    r"(?<![\w.'’-])(?:([A-ZÀ-Ý][a-zà-ÿ'’]{3,})(?:[ ]|\n)[A-Z]\.(?![\w.]|[ ][A-ZÀ-Ý][a-zà-ÿ])"
+    r"|[A-Z]\.[ ](?:De|Di|Del|Della|Dello|Dal|Dalla|Lo|La|Van|Von)[ ][A-ZÀ-Ý][a-zà-ÿ'’]{2,})"
+)
+_NOT_SURNAMES = frozenset(
+    {"articolo", "sezione", "pagina", "comma", "capo", "titolo", "punto", "lettera", "allegato",
+     "tabella", "figura", "parte", "libro", "paragrafo", "foglio", "mappale", "particella",
+     "subalterno", "piano", "scala", "interno", "palazzina", "corpo", "lotto", "cassazione",
+     "tribunale", "ordinanza", "sentenza", "decreto", "udienza", "ricorso", "totale"}
+)  # fmt: skip
+# The holder of an account written in brackets right after its IBAN: "IT60 X ... (Alfa Beta)".
+_IBAN_HOLDER = re.compile(
+    r"[ ]\((?:(?:Konto|Conto|Account|Compte|Cuenta|Beneficiario|Beneficiary)[ ])?"
+    r"(?!(?:BIC|SWIFT|ABI|CAB|CIN|SEPA)(?![\w]))"
+    r"([A-ZÀ-Ý][A-Za-zÀ-ÿ&'’.-]*(?:[ ][A-ZÀ-Ý&][A-Za-zÀ-ÿ&'’.-]*){0,3})\)"
+)
 _COMPANY_WORDS = re.compile(
     r"(?i:s\.?\s?r\.?\s?l|s\.?\s?p\.?\s?a|s\.?\s?n\.?\s?c|s\.?\s?a\.?\s?s|\bsoc\b|coop|studio"
     r"|ditta|banca|banco|cassa|istituto|&\s?c\b|group|holding|consorzio|associa|fondazione)"
@@ -301,6 +321,42 @@ def _extend_people(text: str, spans: list[Span]) -> list[Span]:
     return result
 
 
+def _initialed_people(text: str, spans: list[Span]) -> list[Span]:
+    """ "Furlanetto D." and "C. Lo Bue": a name with one initial is a person even when the model
+    saw nothing (the model misses names in tables and signature lines)."""
+    extra: list[Span] = []
+    taken = sorted((s.start, s.end) for s in spans)
+    starts = [a for a, _ in taken]
+    for match in _INITIALED.finditer(text):
+        if match.group(1) is not None and match.group(1).casefold() in _NOT_SURNAMES:
+            continue
+        k = bisect.bisect_left(starts, match.end()) - 1
+        if k >= 0 and taken[k][1] > match.start():
+            continue  # a detector already covers (part of) it
+        if k >= 1 and taken[k - 1][1] > match.start():
+            continue
+        extra.append(Span(EntityType.PERSONA, match.start(), match.end(), 0.7, "model"))
+    return extra
+
+
+def _iban_holders(text: str, spans: list[Span]) -> list[Span]:
+    """A name in brackets right after an IBAN is the holder of the account (a company when no
+    detector typed it otherwise)."""
+    extra: list[Span] = []
+    taken = sorted((s.start, s.end) for s in spans if s.type is not EntityType.IBAN)
+    for iban in spans:
+        if iban.type is not EntityType.IBAN:
+            continue
+        holder = _IBAN_HOLDER.match(text, iban.end)
+        if holder is None:
+            continue
+        start, end = holder.start(1), holder.end(1)
+        k = bisect.bisect_left(taken, (end, 0))
+        if not any(a < end and start < b for a, b in taken[max(0, k - 8) : k]):
+            extra.append(Span(EntityType.SOCIETA, start, end, 0.8, "model"))
+    return extra
+
+
 def _complete_hyphenation(text: str, spans: list[Span]) -> list[Span]:
     """A name split by a hyphen at a line break is one entity (LABELING.md): both parts are
     covered, whichever part the detectors found."""
@@ -308,6 +364,9 @@ def _complete_hyphenation(text: str, spans: list[Span]) -> list[Span]:
     for span in spans:
         if span.type in PROPAGATED_TYPES:
             start, end = span.start, span.end
+            tail = _FIRM_TAIL.match(text, end) if span.type is EntityType.SOCIETA else None
+            if tail is not None:
+                end = tail.end()
             after = _HYPHEN_AFTER.match(text, end)
             if after is not None:
                 end = after.end()
@@ -395,6 +454,8 @@ def analyze(text: str, known: Sequence[Known], backend: NerBackend) -> AnalysisR
         spans = _retype_reduced_people(text, spans, known)
         spans = overlap.resolve([*spans, *_name_parts(text, spans, known)], text)
         spans = overlap.resolve(_extend_people(text, spans), text)
+        spans = overlap.resolve([*spans, *_iban_holders(text, spans)], text)
+        spans = overlap.resolve([*spans, *_initialed_people(text, spans)], text)
         spans = overlap.resolve(_complete_hyphenation(text, spans), text)
         spans = _merge_company_pieces(text, spans)
         spans = _join_adjacent(text, spans)

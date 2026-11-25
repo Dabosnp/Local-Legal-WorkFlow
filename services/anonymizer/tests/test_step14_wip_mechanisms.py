@@ -289,7 +289,7 @@ def test_owner_after_a_company_rule_span_joins_it() -> None:
 def test_pipeline_helpers_stay_linear_on_pathological_text() -> None:
     import time
 
-    from llw_anonymizer.pipeline import _is_informal, _name_parts
+    from llw_anonymizer.pipeline import _initialed_people, _is_informal, _name_parts
 
     for text in (
         "a.b@" * 25_000,
@@ -305,11 +305,35 @@ def test_pipeline_helpers_stay_linear_on_pathological_text() -> None:
         "ditta " + "a " * 50_000,
         "zia " + "x" * 100_000,
         "ditta di " * 11_000,
+        "Rossi D. " * 11_000,
+        "Rossi\nD. " * 11_000,
+        "D. De " * 16_000,
+        "Alfa " * 20_000 + "Associati",
+        "(Alfa Beta Gamma Delta Epsilon " * 3_000,
+        " (A" + " B" * 50_000,
     ):
         started = time.perf_counter()
         _is_informal(text)
         _name_parts(text, [], [])
+        _initialed_people(text, [])
         assert time.perf_counter() - started < 2.0
+
+
+def test_iban_holder_and_firm_tail_stay_linear_on_pathological_text() -> None:
+    import time
+
+    from llw_anonymizer.pipeline import _iban_holders
+
+    started = time.perf_counter()
+    unit = "IT60 (Alfa Beta Gamma Delta) "
+    text = unit * 3_000
+    ibans = [
+        Span(EntityType.IBAN, i * len(unit), i * len(unit) + 4, 1.0, "rule") for i in range(3_000)
+    ]
+    assert len(_iban_holders(text, ibans)) == 3_000
+    firms = [Span(EntityType.SOCIETA, i * 6, i * 6 + 4, 0.9, "model") for i in range(16_000)]
+    _complete_hyphenation("Alfa " * 16_000 + "Associati", firms)
+    assert time.perf_counter() - started < 2.0
 
 
 # -- last tuning round (owner decision of 2026-11-20) --------------------------------------------
@@ -389,6 +413,40 @@ def test_model_address_that_repeats_a_person_name_is_that_person() -> None:
         Span(EntityType.INDIRIZZO, 0, 28, 0.9, "model"),
     ]
     assert _retype_reduced_people(street, spans, [])[1].type is EntityType.INDIRIZZO
+
+
+def test_associates_close_a_firm_name_even_split_at_a_line_break() -> None:
+    text = "Studio Mantegazza & Righini Avvocati As-\nsociati - Milano; Rossi & Verdi Associati."
+    firm = _model_span(text, "Studio Mantegazza & Righini Avvocati", EntityType.SOCIETA)
+    second = _model_span(text, "Rossi & Verdi", EntityType.SOCIETA)
+    out = _complete_hyphenation(text, [firm, second])
+    assert [text[s.start : s.end] for s in out] == [
+        "Studio Mantegazza & Righini Avvocati As-\nsociati",
+        "Rossi & Verdi Associati",
+    ]
+
+
+def test_name_in_brackets_after_an_iban_is_its_holder() -> None:
+    from llw_anonymizer.pipeline import _iban_holders
+
+    ibans = ("DE21 2905 0101 0001 2345 67", "IT60 X 05428 11101", "BE65 9990 0123 4596")
+    holders = ("(Seeberger)", "(Konto Alfa SLB)", "(BIC TESTBEBB)")
+    text = " o ".join(f"{i} {h}" for i, h in zip(ibans, holders, strict=True))
+    spans = [_model_span(text, i, EntityType.IBAN) for i in ibans]
+    found = [text[s.start : s.end] for s in _iban_holders(text, spans)]
+    assert found == ["Seeberger", "Alfa SLB"]
+    taken = [*spans, _model_span(text, "Seeberger", EntityType.PERSONA)]
+    assert [text[s.start : s.end] for s in _iban_holders(text, taken)] == ["Alfa SLB"]
+
+
+def test_surname_with_an_initial_is_a_person_but_saints_and_articles_are_not() -> None:
+    from llw_anonymizer.pipeline import _initialed_people
+
+    text = "Manodopera Furlanetto D. | firma C. Lo Bue | nato a Monte S. Savino, Articolo C. 5"
+    found = [text[s.start : s.end] for s in _initialed_people(text, [])]
+    assert found == ["Furlanetto D.", "C. Lo Bue"]
+    covered = [_model_span(text, "Furlanetto D.", EntityType.PERSONA)]
+    assert [text[s.start : s.end] for s in _initialed_people(text, covered)] == ["C. Lo Bue"]
 
 
 def test_owner_and_kinship_cues_mark_lower_case_names_in_informal_text() -> None:
