@@ -1,0 +1,19 @@
+# LiteLLM for the E2E smoke test ONLY (plan 007, D13). Never mounted by compose.yml.
+# The model answers with a fixed text: no provider call exists, no key is used.
+model_list:
+  - model_name: studio-cloud
+    litellm_params:
+      model: anthropic/test-model
+      api_key: os.environ/ANTHROPIC_API_KEY
+      mock_response: "Gentile [PERSONA_1], ecco la risposta di prova. Nota su [PERSONA_99]."
+      num_retries: 0
+
+general_settings:
+  master_key: os.environ/LITELLM_MASTER_KEY
+
+router_settings:
+  num_retries: 0
+
+litellm_settings:
+  turn_off_message_logging: true
+  num_retries: 0

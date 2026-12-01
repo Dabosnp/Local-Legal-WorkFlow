@@ -46,6 +46,16 @@ def test_litellm_config_file() -> None:
     assert "callbacks" not in cfg["litellm_settings"]
 
 
+def test_litellm_alias_and_no_retries() -> None:
+    # Plan 007 (D15, D20): stable alias for the core, no automatic retry anywhere.
+    cfg = load_raw(ROOT / "config" / "litellm" / "config.yaml")
+    assert cfg["model_list"][0]["model_name"] == "studio-cloud"
+    assert cfg["litellm_settings"]["num_retries"] == 0
+    assert cfg["router_settings"]["num_retries"] == 0
+    assert cfg["model_list"][0]["litellm_params"]["num_retries"] == 0
+    assert "mock_response" not in cfg["model_list"][0]["litellm_params"]
+
+
 def test_litellm_environment(rendered: Rendered) -> None:
     env = rendered[0]["services"]["litellm"]["environment"]
     assert "LITELLM_TELEMETRY_DISABLED" in env
