@@ -15,8 +15,8 @@ Stato: `aperta`, `in corso`, `decisa` (con data e scelta). Le voci decise restan
 
 ### A1. Anonimizzazione: cosa mascherare
 
-**F-01. Numero del decreto ingiuntivo** — aperta
-- Oggi: "D.I. n. 2210/2026" è mascherato come numero di ruolo (RG). È una scelta prudente.
+**F-01. Numero del decreto ingiuntivo** — decisa per l'MVP (owner, 2026-12-01), da confermare con i clienti
+- Oggi: "D.I. n. 2210/2026" è mascherato come numero di ruolo (RG). È una scelta prudente. L'owner l'ha confermata il 2026-12-01: le etichette di probe e probe2 sono allineate (gold RG, non più decoy).
 - Domanda: il numero di un decreto ingiuntivo identifica la pratica e va mascherato, o è un numero di provvedimento che si può lasciare in chiaro?
 - Origine: piano 005 D3, set sonda del piano 006 (`probe-007`).
 

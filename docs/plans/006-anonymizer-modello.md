@@ -755,6 +755,11 @@ Commit: `8e79c4f` (lavoro lasciato dall'implementer in pausa, rivisto), `f9189cb
 - Prestazioni (`bench-2000`, 4 thread, host, 2 riscaldamenti + 8 misure, script fuori dal repository, prima = `e527062` in un worktree, dopo = `46ca2a8`, due coppie alternate, con lo stack Docker attivo sulla stessa macchina): prima 5.174 / 5.374 ms e 5.169 / 5.194 ms (mediana / p95), non-modello 13,7 e 14,0 ms, regole 8,29 / 8,41 e 8,65 / 8,94 ms; dopo 5.171 / 5.280 ms e 5.150 / 5.202 ms, non-modello 15,2 e 15,3 ms, regole 8,42 / 8,74 e 8,48 / 8,68 ms. Costo del giro: circa +1,4 ms sulla parte non-modello, regole invariate (le nuove espressioni sono nella pipeline, non in `rules`; linearità verificata da test su testo patologico), contro i circa 5,15 s del modello.
 - **FERMATO** come da decisione: nessuna esecuzione dell'holdout v2, passi 15-17 non eseguiti. Decide l'owner: eseguire l'holdout v2 una volta, e come trattare i decoy RG di probe2 (D3).
 
+### Decisioni dell'owner del 2026-12-01
+
+- **Decoy D.I.:** i numeri di decreto ingiuntivo si mascherano come RG, coerente con D3 del piano 005 e con il dev. Si correggono le etichette di probe e probe2 (il numero di D.I. diventa gold RG, non più decoy); la regola non cambia. Dopo la correzione si riscrivono le baseline di `probe` e `probe2`. L'holdout v2 non si tocca.
+- **Holdout v2:** va eseguito una sola volta, dopo la correzione delle etichette e senza altra taratura. Se supera i minimi (NF-04/D4 completi) si procede con i passi 15-17 (latenza D12 inclusa), poi review Opus. Se non li supera ci si ferma, si registrano solo le metriche aggregate e decide l'owner.
+
 ## Esito review
 
 (compilato dal reviewer)
