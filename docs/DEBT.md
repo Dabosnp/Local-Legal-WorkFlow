@@ -151,6 +151,10 @@ Stato: `aperta`, `in corso`, `decisa` (con data e scelta). Le voci decise restan
 
 **T-16. Limiti noti del modello e delle regole (verifica indipendente della review, piano 006)** — aperta
 - Oggi: (a) cognomi che sono parole comuni in ordine invertito ("Ferro Augusto", "Bianco Teresa" in parte) non sono riconosciuti come persone; (b) società con nome di mestiere fuori dalle forme "-eria"/"-ificio" ("Tipografia Moretto") non sono riconosciute; (c) più iniziali ("G.B. Lanzavecchia") non sono riconosciute come persona.
+- Note del giro 2 di review:
+  - (d) la regola degli indirizzi esteri accetta al massimo 4 parti unite da trattino ("rue Saint-Jean-de-la-Croix-Rousse-Haute" viene tagliata; il modello copre comunque l'indirizzo);
+  - (e) il paese in fondo a un indirizzo estero può restare in chiaro;
+  - (f) il tetto ai thread usa `os.cpu_count()`, che ignora le quote CPU dei cgroup: se in `compose.yml` si aggiunge un limite `cpus:` va rivisto.
 - Mitigazione: anteprima obbligatoria prima di ogni invio al cloud (F-11, INV-1).
 - Da fare: un nuovo giro di taratura con un holdout v3 indipendente (insieme a T-15); con i clienti: quali forme dei nomi sono frequenti negli atti?
 - Origine: piano 006, review del 2026-12-01.

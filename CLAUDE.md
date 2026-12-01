@@ -77,5 +77,5 @@ Regole operative del progetto "AI privata per lo studio legale". Il cosa è in [
 - Piano 003 (infrastruttura Compose, fase 2): CHIUSO (merge in main).
 - Piano 004 (chat locale e identità, fase 3): CHIUSO (merge in main).
 - Piano 005 (anonymizer: gold set, eval-anon, regole deterministiche, fase 4a): CHIUSO (merge in main).
-- Piano 006 (anonymizer, modello NER, fase 4b): completato, in attesa di review.
+- Piano 006 (anonymizer, modello NER, fase 4b): CHIUSO (merge in main). Recall sotto NF-04 sugli holdout accettata con anteprima obbligatoria (DEBT T-15).
 - Servizi implementati: core con autenticazione con chiave interna, identità da header, /v1/models e /v1/chat/completions per studio-locale con prompt di sistema fisso (archivio e cloud come segnaposto); anonymizer con regole deterministiche, modello NER (rizzo-pii, PyTorch CPU, 12 thread di default) e `/analyze` operativo (fail-closed: 503/504/500 senza modello o in errore); stack Compose a 5 servizi e 4 reti.

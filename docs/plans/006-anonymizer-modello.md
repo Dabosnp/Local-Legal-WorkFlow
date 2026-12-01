@@ -1,6 +1,6 @@
 # 006 — Anonymizer: modello NER per persone, società e indirizzi, unione con le regole, `/analyze` operativo (fase 4b)
 
-Stato: IN REVIEW
+Stato: CHIUSO
 Requisiti: F-10 (persone, società, indirizzi), F-14 (coerenza nella conversazione tramite `known_entities`), F-17, NF-02, NF-03, NF-04, NF-05, NF-07 (PRD) · Sezioni TRD: 2.2, 3.3, 3.4, 5, 7, 8
 Criticità: critica (anonymizer; INV-1 per il passaggio di `/analyze` a 200, INV-2 per i pesi scaricati in build e il runtime senza egress, INV-4, INV-5, INV-6, INV-7; nuove dipendenze pesanti)
 Branch: `feat/006-anonymizer-modello`, da `main` (merge del piano 005, `53dc1d8`)
@@ -413,7 +413,7 @@ Ogni passo è un commit. Comandi da eseguire dalla radice in PowerShell 5.1. Tes
 - [x] `/analyze` → 200 solo con modello e regole eseguiti nella stessa richiesta; 503/504/500/413 negli altri casi, corpi senza valori; nessuna variabile d'ambiente lo rende operativo senza modello (`test_fail_closed.py`).
 - [x] `/health` → 503 durante il caricamento e dopo un errore, 200 solo con modello pronto (`test_health.py`); `import llw_anonymizer.main` non carica `torch`.
 - [x] `test_mapping_leak.py` e `test_logs_no_pii.py` estesi e verdi, compresi i test runtime con lo stack attivo.
-- [x] `.\run.ps1 eval-anon` → exit 0 con PERSONA, SOCIETA e INDIRIZZO in gate su dev **e** holdout: recall PERSONA ≥ 0.97 su entrambi; SOCIETA e INDIRIZZO ≥ i floor di D4; precision ≥ 0.85 per tipo; i tipi delle regole senza cali (CF, PIVA, IBAN ≥ 0.99).
+- [x] `.\run.ps1 eval-anon` → exit 0 con PERSONA, SOCIETA e INDIRIZZO in gate su dev **e** holdout: recall PERSONA ≥ 0.97 su entrambi; SOCIETA e INDIRIZZO ≥ i floor di D4; precision ≥ 0.85 per tipo; i tipi delle regole senza cali (CF, PIVA, IBAN ≥ 0.99). **Deroga dell'owner del 2026-12-01:** sugli holdout PERSONA (v1 0,9530, v2 0,9535) e PIVA v2 (0,9688) restano sotto NF-04. Gli holdout sono set di non-regressione e la mitigazione è l'anteprima obbligatoria (F-11, DEBT T-15).
 - [x] Varianti di nome (titolo, ordine invertito, maiuscolo, abbreviazione univoca) → stesso pseudonimo; `known_entities` riusate senza collisioni (`test_names.py`, `test_known_entities.py`, stabilità in `eval-anon`).
 - [x] Seguiti del piano 005 inclusi in D13 coperti da test; quelli esclusi elencati in `docs/operations.md`.
 - [x] Benchmark NF-05 eseguito su host e container, valori nel Log, budget D12 rispettato oppure decisione dell'owner registrata.
@@ -827,11 +827,33 @@ Commit: `8e79c4f` (lavoro lasciato dall'implementer in pausa, rivisto), `f9189cb
 
 ## Esito review
 
-(compilato dal reviewer)
+- **Giro 1 (Opus, 2026-12-01): CHANGES REQUESTED.**
+  - Bloccanti:
+    - ReDoS cubico in `rules/addresses.py` (`_F_NAME`) e in `pipeline.py` (`_OWNED_BY`);
+    - casi quadratici in `rules/companies.py`;
+    - verifiche nel container non fatte;
+    - due test a tempo instabili.
+  - Verifica indipendente su 18 frasi nuove: 2 valori sfuggiti per intero e 2 in parte (DEBT T-16).
+  - Correzioni: `d8c1db4`, `b2b22ee`, `08becf5`, `49c888a`, `9dcc596`.
+- **Giro 2 (Opus, 2026-12-01): APPROVED**, con due correzioni di documentazione da fare prima del merge, applicate alla chiusura:
+  - il commento di `ANON_MAX_CHARS` in `.env.example`;
+  - la deroga dell'owner indicata nel criterio `eval-anon`.
+- **Esito del giro 2:**
+  - ReDoS corretto: su 43 stringhe avversarie di 100.000 caratteri il caso peggiore è 0,24 s, con crescita lineare.
+  - Nessun test indebolito.
+  - `eval-anon` esce con 0 e gli aggregati sono invariati.
+  - Nuova verifica indipendente: 21 valori, nessuno sfuggito, 1 parziale (resta in chiaro solo il paese).
+- **Misure finali nel container:** 12 thread, p95 3.158 ms. `test-security` è verde, compresi i test runtime e `test_egress.ps1`.
 
 ## Voci aperte / seguiti
 
-(compilato alla chiusura)
+Chiuso il 2026-12-01. Le voci aperte sono in `docs/DEBT.md`:
+- F-01: numeri di D.I. e R.G.N.R. come RG;
+- T-06: propagazione del cognome, confermata in review;
+- T-07, T-08;
+- T-15: recall sotto NF-04 sugli holdout, anteprima obbligatoria;
+- T-16: limiti noti, con le note del giro 2 (al massimo 4 parti con trattino in `_F_NAME`; `cpu_count` senza quote cgroup);
+- T-17: `pathspec`, approvato.
 
 Voci aperte dall'implementer (2026-11-13, da spostare in `docs/DEBT.md`):
 
