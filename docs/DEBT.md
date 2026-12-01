@@ -149,6 +149,17 @@ Stato: `aperta`, `in corso`, `decisa` (con data e scelta). Le voci decise restan
 - Da fare: un nuovo giro sulle iniziali e sui nomi invertiti, con un holdout v3 indipendente, quando ci sarà tempo. Con i clienti: le iniziali sono frequenti nei vostri atti? L'anteprima obbligatoria è accettabile nell'uso quotidiano?
 - Origine: piano 006 passo 14.
 
+**T-16. Limiti noti del modello e delle regole (verifica indipendente della review, piano 006)** — aperta
+- Oggi: (a) cognomi che sono parole comuni in ordine invertito ("Ferro Augusto", "Bianco Teresa" in parte) non sono riconosciuti come persone; (b) società con nome di mestiere fuori dalle forme "-eria"/"-ificio" ("Tipografia Moretto") non sono riconosciute; (c) più iniziali ("G.B. Lanzavecchia") non sono riconosciute come persona.
+- Mitigazione: anteprima obbligatoria prima di ogni invio al cloud (F-11, INV-1).
+- Da fare: un nuovo giro di taratura con un holdout v3 indipendente (insieme a T-15); con i clienti: quali forme dei nomi sono frequenti negli atti?
+- Origine: piano 006, review del 2026-12-01.
+
+**T-17. Licenza di `pathspec` (MPL-2.0)** — aperta
+- Oggi: `pathspec` 1.1.1 (dipendenza di mypy, solo sviluppo) ha licenza MPL-2.0, fuori dall'elenco Apache/MIT/BSD; non e' nelle immagini. Il resto dei pacchetti mancanti per nome in `docs/licenses.md` e' stato aggiunto (13, tutti permissivi).
+- Da fare: l'owner approva l'eccezione (come tqdm, uso non modificato) o si sostituisce lo strumento.
+- Origine: piano 006, review del 2026-12-01.
+
 **T-05. Contesto "nato/nata" fuori dal senso di nascita** — aperta
 - Oggi: "nata la questione…; 10/10/2010" produce una data di nascita falsa positiva.
 - Da fare: nessuna correzione prevista. È un limite noto.

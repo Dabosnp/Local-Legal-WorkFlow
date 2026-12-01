@@ -93,7 +93,7 @@ La logica sensibile (pseudonimizzazione, bozze, approvazione, ri-identificazione
 - **Stateless**: il mapping persistente lo conserva solo il core.
 - **Pipeline in cascata**
   1. **Regole deterministiche con validazione**: codice fiscale (checksum), P.IVA (checksum), IBAN (mod 97), numeri di RG, targhe, telefoni, email, date di nascita (riconosciute dal contesto; le altre date restano in chiaro, coerentemente con PRD F-10).
-  2. **Modello PII `rizzoaiacademy/rizzo-pii-0.3B`** (ADR 010) alla revisione `d4f989333bcda1fcb188785a12937b0f52b52580`, PyTorch CPU con transformers (`ANON_NUM_THREADS`, default 6), pesi safetensors inclusi nell'immagine in fase di build con verifica SHA-256 per file (`model.lock.json`), nessun accesso alla rete a runtime. Persone, società e indirizzi; le soglie sono fissate sul solo dev.
+  2. **Modello PII `rizzoaiacademy/rizzo-pii-0.3B`** (ADR 010) alla revisione `d4f989333bcda1fcb188785a12937b0f52b52580`, PyTorch CPU con transformers (`ANON_NUM_THREADS`, default 12), pesi safetensors inclusi nell'immagine in fase di build con verifica SHA-256 per file (`model.lock.json`), nessun accesso alla rete a runtime. Persone, società e indirizzi; le soglie sono fissate sul solo dev.
   3. **Unione e normalizzazione**: risoluzione delle varianti (cognome/nome invertiti, maiuscolo, titoli "avv./dott./sig.") verso un'unica entità.
 - Pseudonimi nel formato `[PERSONA_1]`, `[SOCIETA_1]`, `[CF_1]`, `[IBAN_1]`, …
 - Errore o timeout → risposta d'errore esplicita; il core la tratta come **blocco**.

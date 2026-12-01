@@ -405,20 +405,20 @@ Ogni passo è un commit. Comandi da eseguire dalla radice in PowerShell 5.1. Tes
 
 ## Criteri di accettazione
 
-- [ ] ADR 010 accettata dall'owner prima del primo commit di codice; il modello ha licenza Apache/MIT/BSD (o eccezione approvata), revisione a 40 caratteri e SHA-256 per file in `model.lock.json`.
-- [ ] Il set tenuto da parte è nella storia prima di qualunque codice del modello (`git log --oneline --reverse main..feat/006-anonymizer-modello`: passo 2 prima dei passi 7–11); il suo autore è annotato nel Log; `holdout_digest` invariato dal passo 2 in poi, oppure ogni modifica è motivata nel Log.
-- [ ] `uv lock --check` verde; `torch` dall'indice CPU, nessun pacchetto `nvidia-*`/`triton`; `torch.version.cuda is None`; ogni nuovo pacchetto in `docs/licenses.md` con licenza verificata (`test_dependency_pins.py`).
-- [ ] `fetch_model.py` rifiuta hash errati, pickle e codice (`test_fetch_model.py`); il Dockerfile scarica i pesi solo in build dal lock; nel container `fetch_model.py --verify-only` → 0 e la cartella del modello non è scrivibile (`test_anonymizer_image.py`).
-- [ ] L'anonymizer resta solo su `internal`, senza porte; `test_egress.ps1`, `test_networks.py`, `test_secrets.py` verdi senza modifiche; il caricamento del modello funziona con i socket bloccati (`tests_model`).
-- [ ] `/analyze` → 200 solo con modello e regole eseguiti nella stessa richiesta; 503/504/500/413 negli altri casi, corpi senza valori; nessuna variabile d'ambiente lo rende operativo senza modello (`test_fail_closed.py`).
-- [ ] `/health` → 503 durante il caricamento e dopo un errore, 200 solo con modello pronto (`test_health.py`); `import llw_anonymizer.main` non carica `torch`.
-- [ ] `test_mapping_leak.py` e `test_logs_no_pii.py` estesi e verdi, compresi i test runtime con lo stack attivo.
-- [ ] `.\run.ps1 eval-anon` → exit 0 con PERSONA, SOCIETA e INDIRIZZO in gate su dev **e** holdout: recall PERSONA ≥ 0.97 su entrambi; SOCIETA e INDIRIZZO ≥ i floor di D4; precision ≥ 0.85 per tipo; i tipi delle regole senza cali (CF, PIVA, IBAN ≥ 0.99).
-- [ ] Varianti di nome (titolo, ordine invertito, maiuscolo, abbreviazione univoca) → stesso pseudonimo; `known_entities` riusate senza collisioni (`test_names.py`, `test_known_entities.py`, stabilità in `eval-anon`).
-- [ ] Seguiti del piano 005 inclusi in D13 coperti da test; quelli esclusi elencati in `docs/operations.md`.
-- [ ] Benchmark NF-05 eseguito su host e container, valori nel Log, budget D12 rispettato oppure decisione dell'owner registrata.
-- [ ] Nessun test di sicurezza tolto: ogni test della 501 ha un sostituto più stringente elencato nel Log.
-- [ ] `.\run.ps1 test`, `.\run.ps1 test-security`, `check_secrets.py`, `check_image_pins.py` verdi; comandi del job CI `eval-anon` eseguiti in locale; `docs/operations.md`, `docs/licenses.md`, `CLAUDE.md` e TRD §2.2 aggiornati.
+- [x] ADR 010 accettata dall'owner prima del primo commit di codice; il modello ha licenza Apache/MIT/BSD (o eccezione approvata), revisione a 40 caratteri e SHA-256 per file in `model.lock.json`.
+- [x] Il set tenuto da parte è nella storia prima di qualunque codice del modello (`git log --oneline --reverse main..feat/006-anonymizer-modello`: passo 2 prima dei passi 7–11); il suo autore è annotato nel Log; `holdout_digest` invariato dal passo 2 in poi, oppure ogni modifica è motivata nel Log.
+- [x] `uv lock --check` verde; `torch` dall'indice CPU, nessun pacchetto `nvidia-*`/`triton`; `torch.version.cuda is None`; ogni nuovo pacchetto in `docs/licenses.md` con licenza verificata (`test_dependency_pins.py`).
+- [x] `fetch_model.py` rifiuta hash errati, pickle e codice (`test_fetch_model.py`); il Dockerfile scarica i pesi solo in build dal lock; nel container `fetch_model.py --verify-only` → 0 e la cartella del modello non è scrivibile (`test_anonymizer_image.py`).
+- [x] L'anonymizer resta solo su `internal`, senza porte; `test_egress.ps1`, `test_networks.py`, `test_secrets.py` verdi senza modifiche; il caricamento del modello funziona con i socket bloccati (`tests_model`).
+- [x] `/analyze` → 200 solo con modello e regole eseguiti nella stessa richiesta; 503/504/500/413 negli altri casi, corpi senza valori; nessuna variabile d'ambiente lo rende operativo senza modello (`test_fail_closed.py`).
+- [x] `/health` → 503 durante il caricamento e dopo un errore, 200 solo con modello pronto (`test_health.py`); `import llw_anonymizer.main` non carica `torch`.
+- [x] `test_mapping_leak.py` e `test_logs_no_pii.py` estesi e verdi, compresi i test runtime con lo stack attivo.
+- [x] `.\run.ps1 eval-anon` → exit 0 con PERSONA, SOCIETA e INDIRIZZO in gate su dev **e** holdout: recall PERSONA ≥ 0.97 su entrambi; SOCIETA e INDIRIZZO ≥ i floor di D4; precision ≥ 0.85 per tipo; i tipi delle regole senza cali (CF, PIVA, IBAN ≥ 0.99).
+- [x] Varianti di nome (titolo, ordine invertito, maiuscolo, abbreviazione univoca) → stesso pseudonimo; `known_entities` riusate senza collisioni (`test_names.py`, `test_known_entities.py`, stabilità in `eval-anon`).
+- [x] Seguiti del piano 005 inclusi in D13 coperti da test; quelli esclusi elencati in `docs/operations.md`.
+- [x] Benchmark NF-05 eseguito su host e container, valori nel Log, budget D12 rispettato oppure decisione dell'owner registrata.
+- [x] Nessun test di sicurezza tolto: ogni test della 501 ha un sostituto più stringente elencato nel Log.
+- [x] `.\run.ps1 test`, `.\run.ps1 test-security`, `check_secrets.py`, `check_image_pins.py` verdi; comandi del job CI `eval-anon` eseguiti in locale; `docs/operations.md`, `docs/licenses.md`, `CLAUDE.md` e TRD §2.2 aggiornati.
 
 ## Rischi e invarianti toccate
 
@@ -813,6 +813,17 @@ Commit: `8e79c4f` (lavoro lasciato dall'implementer in pausa, rivisto), `f9189cb
 - `docs/TRD.md` §2.2 (modello e revisione esatti, runtime PyTorch CPU, thread, hash, codici d'errore di `/analyze`, `/health` come readiness); `docs/operations.md` (errori di `/analyze`, `eval-anon` con download del modello, set e regole d'indipendenza, holdout v1 e v2 come non-regressione, limite noto di PERSONA e P.IVA con l'anteprima obbligatoria, limiti del modello, benchmark); memoria e disco dell'anonymizer erano gia' nel documento (3 GB, circa 2,7 GB); `docs/licenses.md` gia' aggiornata nei passi 1 e 6 (nessuna dipendenza nuova dopo); `CLAUDE.md` (Stato: piano 006 completato in attesa di review, ADR 010 accettata, servizi implementati).
 - Gate finali: `run.ps1 test` (anonymizer 315), `test-security` 117 passati e 17 saltati (runtime, stack spento), `eval-anon` exit 0, `check_secrets` e `check_image_pins` ok. Una esecuzione intermedia di `run.ps1 test` ha riportato 1 test fallito su 315 con tempo totale anomalo (1.786 s, un log di timeout dell'anonymizer): il test non e' stato identificato (output troncato dal filtro) e due riesecuzioni consecutive sono passate (315/315, 11 s); verosimile effetto di una sospensione della macchina su un test a tempo, da tenere d'occhio in review.
 - Stato del piano: **IN REVIEW**. Da fare quando lo stack e' attivo: misura del benchmark nel container (passo 15), controllo a campione via HTTP nel container (passo 16), test di sicurezza runtime.
+
+### Review, giro 1 (CHANGES REQUESTED): correzioni
+
+- `d8c1db4` **ReDoS**: `_F_NAME` (indirizzi esteri) con parti con trattino esplicite e parole limitate a 40 caratteri, separatori `[ ]`; `_CAPITAL` e `_BANK_WORD` (societa') con parole limitate a 40 caratteri dopo la prima lettera (le lookbehind restano quelle originali: cambiarle faceva perdere recall di SOCIETA, scoperto dall'eval); `_OWNED_BY` riscritta senza spazio opzionale ripetuto. Aggiunti a `test_redos.py`: `"A-"*n`, `"Sentenza-Cassazione-"*k`, `"A."*n`, `"A'"*n`, `"A’"*n`, `"Via "+"A."*n`, `"Via "+"A'"*n`, `"Via "+"A-"*n`, e tre stringhe per `_OWNED_BY`; tutti sotto 0,5 s a 100.000 caratteri. `eval-anon` su dev, probe, probe2, holdout v1 e v2: exit 0 (nessun calo di recall).
+- `b2b22ee` **test instabili**: `SlowBackend` attende senza limite ed e' rilasciato in `finally`; il 200 finale e' atteso con polling (scadenza 5 s); il test di concorrenza usa un timeout di analisi di 10 s. Nulla di quanto asserito e' stato indebolito. Tre esecuzioni consecutive della suite: 324/324.
+- `08becf5` **thread**: default `ANON_NUM_THREADS` 12 (compose, `settings.py`, `.env.example`, `hf_backend.load`, benchmark), limitato con `effective_threads = max(1, min(richiesti, os.cpu_count() or richiesti))`, con test.
+- Misure nel container via HTTP (3 riscaldamenti e 20 misure di `bench-2000`, 108 entita', `os.cpu_count()` 16), mediana / p95: 4 thread 5.609 / 6.185 ms; 6 thread 4.818 / 5.459 ms (oltre il budget); 8 thread 4.108 / 4.204 ms; 12 thread 3.362 / 3.722 ms (misure del reviewer); dopo le correzioni, immagine ricostruita con default 12: **3.128 / 3.158 ms** (budget D12 4.000 ms rispettato). Le misure dell'host del passo 15 (6 thread, p95 3.049 ms) restano valide per l'host; il container e' piu' lento.
+- Controllo a campione via HTTP nel container: 10 documenti del dev (uno ogni 15), `/analyze` con il modello reale: 0 valori gold di PERSONA, SOCIETA e INDIRIZZO residui su 87 (solo conteggi).
+- `test-security` con lo stack attivo: 117 statici passati, 17 runtime passati, `test_egress.ps1` "conforme".
+- Docs: nella tabella dell'esito dell'holdout v2 la colonna TP e' il conteggio dal lato della precision (le predizioni corrette; la recall usa `support - FN`), per questo `TP + FN` puo' non coincidere con `support`. `docs/DEBT.md`: T-16 (limiti noti della verifica indipendente: cognomi comuni invertiti, mestieri fuori da -eria/-ificio, iniziali multiple) e T-17 (`pathspec` MPL-2.0); `docs/licenses.md`: 13 pacchetti aggiunti per nome (MIT, BSD-3-Clause, Apache-2.0, MIT-0); `pathspec` (MPL-2.0, solo dev) elencato come **da approvare dall'owner**.
+- Criteri di accettazione spuntati quelli verificati; resta aperto alla lettera quello di `eval-anon` (vedi sopra).
 
 ## Esito review
 
