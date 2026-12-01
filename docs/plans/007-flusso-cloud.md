@@ -554,6 +554,14 @@ Conseguenze sul piano (esiti previsti dal passo 1):
 - Il rischio residuo (l'utente approva a mano un'anteprima più vecchia di quella corrente) è ridotto dalla finestra di conferma con identificativo e dalla scadenza delle bozze precedenti; resta voce DEBT.
 - Nessuna alternativa R1 necessaria (120 s superati); F-12 e D12 (risposta accodata con `message`) confermati.
 
+### Pausa 2026-12-01: completato fino al passo 16 (parte automatica)
+
+- Commit dei passi: 2 `89f44f3`, 3 `8414418`, 4 `a420f4b`, 5 `33c60cd`, 6 `60e896b`, 7 `cff1936`, 8 `ed6bf50`, 9 `fe010f7` (+ `d2141ae`), 10 `ff43896`, 11 `af145c4`, 12 `ae8b109`/`664850a` (export e `audit-export`), 13 `ae8b109`, 14 `f57f623`, 15 `c798479`, 16 `5b37795` (smoke E2E verde con il provider finto; stack riportato alla configurazione normale, litellm con egress).
+- Passo 16, test manuale nel browser: da eseguire dall'owner (procedura in `docs/operations.md`).
+- Passo 17 in corso, NON committato (lavoro in sospeso nel working tree): `docs/adr/011-flusso-cloud.md` (nuovo), `docs/TRD.md`, `docs/DEBT.md`, `docs/operations.md`, `README.md`, `CLAUDE.md`, `compose.yml` e `.env.example` (variabile `PREVIEW_LEGEND`).
+- Resta da fare: verificare i diff dei file sopra (CLAUDE.md normalizzato a LF), compilare questo Log (passi, verifiche, deviazioni), Stato IN REVIEW, controllare `docs/licenses.md` (nessuna nuova dipendenza), eseguire `.un.ps1 test`, `.un.ps1 test-security`, `check_secrets.py`, `check_image_pins.py`, poi un commit unico per il passo 17.
+- Deviazioni da annotare nel Log finale: D4 ridotto al solo hash e Action senza lettura del messaggio (`GET /drafts/current`); override di test in `tests/integration/compose.test-cloud.yml` invece che alla radice (altrimenti i test statici lo fonderebbero in `compose.yml`); test di sicurezza core in file nuovi `test_*_core.py`; `tests/security/test_core_auth.py` e `test_logs_no_pii.py` ricevono solo `core_db_path`; `test_chat_completions.py` non tratta più il cloud come segnaposto; `anyio` come plugin pytest (nessuna nuova dipendenza); `mock_response` usa `[CF_1]`/`[CF_99]`; `docs/adr/003-cifratura-sqlite.md` non toccato.
+
 ## Esito review
 
 (compilato dal reviewer)
