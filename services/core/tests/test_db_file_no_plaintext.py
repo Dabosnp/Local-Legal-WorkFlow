@@ -10,7 +10,6 @@ from storage.db import open_db
 from storage.field_cipher import FieldCipher
 from storage.schema import SENSITIVE_COLUMNS
 
-
 pytestmark = pytest.mark.anyio
 
 
