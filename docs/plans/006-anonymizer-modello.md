@@ -789,6 +789,11 @@ Commit: `8e79c4f` (lavoro lasciato dall'implementer in pausa, rivisto), `f9189cb
 - **R.G.N.R.:** il numero di procedimento penale di probe2-013 si rietichetta come gold RG (coerente con `LABELING.md` e con F-01); poi si riscrive la baseline di `probe2`.
 - Si prosegue con i passi 15-17, poi review Opus.
 
+### Seguiti dopo le decisioni dell'owner del 2026-12-01 (dopo l'holdout v2)
+
+- `781fec6`: il numero "2290/26 R.G.N.R." di `probe2-013` e' gold RG (variante `trailing`), baseline di `probe2` riscritta; `eval-anon --set probe2` exit 0 (RG P 1,0).
+- Holdout v2 come **set di non-regressione** (decisione dell'owner: NF-04 non cambia; PERSONA R 0,9535 e PIVA R 0,9688 sono un limite noto dell'MVP, mitigato dall'anteprima obbligatoria F-11). `thresholds.json`: `role` `non_regression`, `recall_floor` e nuovo `precision_floor_by_type` (supportato da `Thresholds.precision_minimum`) pari agli aggregati di `fd53026` arrotondati per difetto a 3 decimali; nessun file dell'holdout aperto, nessuna taratura. Test: `test_holdout_v2.py` (pavimenti = misure) e `test_baseline.py` (precision per tipo). Nota: per verificare i pavimenti ho rieseguito `--set holdout_v2` due volte sullo stesso codice (solo aggregati, stessi valori; il primo tentativo ha rivelato che DATA_NASCITA precision 0,97297 non andava arrotondata a 0,973: pavimento 0,972). Il codice del modello non e' stato toccato fra le esecuzioni.
+
 ## Esito review
 
 (compilato dal reviewer)

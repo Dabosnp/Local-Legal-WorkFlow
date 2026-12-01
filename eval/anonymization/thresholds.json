@@ -141,12 +141,17 @@
     "INDIRIZZO"
    ],
    "recall_floor": {
-    "CF": 0.99,
-    "PIVA": 0.99,
-    "IBAN": 0.99,
-    "PERSONA": 0.97,
-    "SOCIETA": 0.9,
-    "INDIRIZZO": 0.9
+    "CF": 1.0,
+    "PIVA": 0.968,
+    "IBAN": 1.0,
+    "EMAIL": 1.0,
+    "TELEFONO": 0.941,
+    "RG": 0.718,
+    "TARGA": 0.956,
+    "DATA_NASCITA": 0.9,
+    "PERSONA": 0.953,
+    "SOCIETA": 0.932,
+    "INDIRIZZO": 0.931
    },
    "precision_floor": 0.85,
    "recall_tolerance": 0.0,
@@ -155,7 +160,20 @@
     "SOCIETA": 0.01,
     "INDIRIZZO": 0.01
    },
-   "role": "final_gate"
+   "role": "non_regression",
+   "precision_floor_by_type": {
+    "CF": 1.0,
+    "PIVA": 1.0,
+    "IBAN": 1.0,
+    "EMAIL": 1.0,
+    "TELEFONO": 1.0,
+    "RG": 0.884,
+    "TARGA": 1.0,
+    "DATA_NASCITA": 0.972,
+    "PERSONA": 0.968,
+    "SOCIETA": 0.878,
+    "INDIRIZZO": 0.966
+   }
   }
  },
  "holdout_v2_digest": "cdf560a15fa58bcc861b32c65ef4f9f455b4cab4ba06b67695f640f21750122b"

@@ -48,14 +48,31 @@ def test_loads_as_a_synthetic_set_and_uses_lf_only() -> None:
             pytest.fail(f"fine riga CRLF: {doc.doc_id}")
 
 
-def test_the_gate_uses_the_full_minimums() -> None:
+# Aggregates of the single holdout v2 run (commit fd53026): (recall, precision).
+_HOLDOUT_V2_MEASURED = {
+    "CF": (1.0, 1.0),
+    "PIVA": (0.9688, 1.0),
+    "IBAN": (1.0, 1.0),
+    "EMAIL": (1.0, 1.0),
+    "TELEFONO": (0.9412, 1.0),
+    "RG": (0.7188, 0.8846),
+    "TARGA": (0.9565, 1.0),
+    "DATA_NASCITA": (0.9, 0.9729),
+    "PERSONA": (0.9535, 0.9686),
+    "SOCIETA": (0.9328, 0.8788),
+    "INDIRIZZO": (0.931, 0.9664),
+}
+
+
+def test_the_gate_is_non_regression_on_the_measured_aggregates() -> None:
+    """Owner decision of 2026-12-01: v2 is a non-regression set; NF-04 itself is unchanged.
+
+    The v2 measured below the NF-04 minimums (PERSONA 0.9535, PIVA 0.9688): accepted as a known
+    MVP limit, mitigated by the mandatory preview. The floors are the measured aggregates
+    rounded down to 3 decimals (less than one document).
+    """
     thresholds = load_threshold_set(THRESHOLDS).sets["holdout_v2"]
-    assert thresholds.precision_floor == 0.85
-    assert thresholds.recall_tolerance == 0.0
-    floors = thresholds.recall_floor
-    for type_ in ("CF", "PIVA", "IBAN"):
-        assert floors[type_] == 0.99
-    assert floors["PERSONA"] == 0.97
-    assert floors["SOCIETA"] == 0.9
-    assert floors["INDIRIZZO"] == 0.9
-    assert {"PERSONA", "SOCIETA", "INDIRIZZO", "CF", "PIVA", "IBAN"} <= set(thresholds.gated_types)
+    for type_, (recall, precision) in _HOLDOUT_V2_MEASURED.items():
+        assert type_ in thresholds.gated_types
+        assert recall - 0.001 <= thresholds.recall_floor[type_] <= recall, type_
+        assert precision - 0.001 <= thresholds.precision_minimum(type_) <= precision, type_

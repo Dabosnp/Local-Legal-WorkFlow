@@ -23,6 +23,11 @@ class Thresholds:
     recall_tolerance: float = 0.0
     # Per-type tolerance overrides (model types: platform numeric noise, plan 006 R13).
     type_tolerance: dict[str, float] = field(default_factory=dict)
+    # Optional per-type precision floors (non-regression sets); fall back to ``precision_floor``.
+    precision_floor_by_type: dict[str, float] = field(default_factory=dict)
+
+    def precision_minimum(self, type_: str) -> float:
+        return self.precision_floor_by_type.get(type_, self.precision_floor)
 
     def tolerance(self, type_: str) -> float:
         return self.type_tolerance.get(type_, self.recall_tolerance)
@@ -44,6 +49,9 @@ def _thresholds(raw: dict[str, Any]) -> Thresholds:
         precision_floor=float(raw["precision_floor"]),
         recall_tolerance=float(raw["recall_tolerance"]),
         type_tolerance={k: float(v) for k, v in raw.get("type_tolerance", {}).items()},
+        precision_floor_by_type={
+            k: float(v) for k, v in raw.get("precision_floor_by_type", {}).items()
+        },
     )
 
 
@@ -157,6 +165,7 @@ def check_floors(report: Report, thresholds: Thresholds) -> list[str]:
         if floor is not None and metrics.recall is not None and metrics.recall < floor - _EPS:
             failures.append(f"recall sotto il minimo ({floor}): {type_}")
         precision = metrics.precision
-        if precision is not None and precision < thresholds.precision_floor - _EPS:
-            failures.append(f"precision sotto il minimo ({thresholds.precision_floor}): {type_}")
+        minimum = thresholds.precision_minimum(type_)
+        if precision is not None and precision < minimum - _EPS:
+            failures.append(f"precision sotto il minimo ({minimum}): {type_}")
     return failures

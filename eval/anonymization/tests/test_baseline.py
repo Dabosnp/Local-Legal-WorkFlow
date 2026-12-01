@@ -294,3 +294,16 @@ def test_holdout_v1_is_a_non_regression_set() -> None:
         floor = holdout.recall_floor[type_]
         # The floor is the measurement rounded down to 3 decimals: less than one document.
         assert measured - 0.001 <= floor <= measured, type_
+
+
+def test_per_type_precision_floor_overrides_the_flat_one() -> None:
+    from llw_eval_anon.baseline import Thresholds, check_floors
+    from llw_eval_anon.metrics import Report, TypeMetrics
+
+    thresholds = Thresholds(
+        gated_types=["CF"], precision_floor=0.5, precision_floor_by_type={"CF": 0.97}
+    )
+    assert thresholds.precision_minimum("CF") == 0.97
+    assert thresholds.precision_minimum("PIVA") == 0.5
+    report = Report(per_type={"CF": TypeMetrics(support=10, tp=10, fn=0, fp=1, predictions=11)})
+    assert check_floors(report, thresholds) == ["precision sotto il minimo (0.97): CF"]

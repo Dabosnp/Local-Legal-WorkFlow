@@ -37,9 +37,11 @@ EVAL_TYPES: tuple[str, ...] = (
 RULE_TYPES = EVAL_TYPES  # backwards-compatible alias
 
 # "probe" is part of the dev side (plan 006, D4): written independently, open to tuning.
-# "holdout" (v1) is a non-regression set; "holdout_v2" is the final gate (owner decision of
-# 2026-11-14): both are independent of the tuning and show aggregates only. The v2 has no
-# baseline: it is measured once, against the full minimums.
+# "holdout" (v1) and "holdout_v2" are non-regression sets (owner decisions of 2026-11-14 and
+# 2026-12-01): independent of the tuning, aggregates only. The v2 has no baseline: its floors are
+# the aggregate values measured once in fd53026 (per type, recall and precision), set in
+# thresholds.json. NF-04 does not change: the v2 measured below its minimums (PERSONA, PIVA) and
+# the owner accepted that as a known MVP limit, mitigated by the mandatory preview (F-11).
 SETS: tuple[str, ...] = ("dev", "probe", "probe2", "holdout", "holdout_v2")
 DEV_SIDE: tuple[str, ...] = ("dev", "probe", "probe2")
 NO_BASELINE_SETS: tuple[str, ...] = ("holdout_v2",)
