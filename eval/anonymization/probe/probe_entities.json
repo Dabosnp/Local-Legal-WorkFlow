@@ -214,6 +214,7 @@
    "file": "corpus/probe-007.txt",
    "sha256": "ce862e505d33db1b06b62aab6cf965bc2d68347837c8b6caa1f48efe93329bb0",
    "entities": [
+    {"type": "RG", "start": 70, "end": 79, "value": "2210/2026", "variant": "undotted"},
     {"type": "SOCIETA", "start": 146, "end": 178, "value": "Edil Brenta Costruzio-\nni S.r.l.", "variant": "plain"},
     {"type": "PIVA", "start": 187, "end": 199, "value": "724999\n80620", "variant": "split_line"},
     {"type": "INDIRIZZO", "start": 212, "end": 245, "value": "Via Valsugana 18, 35010\nCadoneghe", "variant": "plain"},
@@ -225,7 +226,6 @@
     {"type": "IBAN", "start": 553, "end": 582, "value": "IT87Q990028410-\n0000000000711", "variant": "split_line"}
    ],
    "decoys": [
-    {"kind": "sentence_number", "start": 70, "end": 79},
     {"kind": "date_non_birth", "start": 129, "end": 139},
     {"kind": "amount", "start": 348, "end": 359},
     {"kind": "date_non_birth", "start": 591, "end": 601}

@@ -124,7 +124,7 @@
   "docs_with_leak_evaluated_pct": 97.8723
  },
  "probe": {
-  "corpus_digest": "a7f4202b8e540427df73fe6f3b9c2cbf146abd148250b6a1cbb8d8cb5ca85acc",
+  "corpus_digest": "fe99392fdaeb11efe1d181c78e075adedc73b51f6806ead537de8d231dfd6050",
   "types": {
    "CF": {
     "support": 11,
@@ -162,9 +162,9 @@
     "precision": 1.0
    },
    "RG": {
-    "support": 1,
+    "support": 2,
     "recall": 1.0,
-    "precision": 0.5
+    "precision": 1.0
    },
    "SOCIETA": {
     "support": 56,
@@ -185,7 +185,7 @@
   "docs_with_leak_evaluated_pct": 7.4074
  },
  "probe2": {
-  "corpus_digest": "3945aad0b2b6b3c61d70aecaaef85e657b44b009d01b1cebae670a3ba6eae6f1",
+  "corpus_digest": "1740ad49ad2ac85cf7b9970380301a5775d7aaf5fac09c0a770117b63b5de64b",
   "types": {
    "CF": {
     "support": 8,
@@ -223,9 +223,9 @@
     "precision": 1.0
    },
    "RG": {
-    "support": 3,
+    "support": 5,
     "recall": 1.0,
-    "precision": 0.5
+    "precision": 0.8333333333333334
    },
    "SOCIETA": {
     "support": 137,

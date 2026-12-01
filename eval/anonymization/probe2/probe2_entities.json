@@ -349,6 +349,7 @@
     {"type": "PERSONA", "start": 476, "end": 493, "value": "Pedrali Graziella", "variant": "inverted"},
     {"type": "SOCIETA", "start": 496, "end": 550, "value": "Agriturismo Il Roccolo di Pedrali Faustino & C. s.n.c.", "variant": "plain"},
     {"type": "INDIRIZZO", "start": 564, "end": 614, "value": "Località Santa Maria del Giogo, 25055 Pisogne (BS)", "variant": "rural"},
+    {"type": "RG", "start": 734, "end": 743, "value": "5521/2024", "variant": "undotted"},
     {"type": "PERSONA", "start": 757, "end": 764, "value": "Pedrali", "variant": "plain"},
     {"type": "SOCIETA", "start": 775, "end": 778, "value": "BCC", "variant": "uppercase"},
     {"type": "PERSONA", "start": 794, "end": 804, "value": "Pedrali F.", "variant": "inverted"},
@@ -362,7 +363,6 @@
     {"kind": "institution", "start": 0, "end": 26},
     {"kind": "sentence_number", "start": 648, "end": 660},
     {"kind": "institution", "start": 664, "end": 684},
-    {"kind": "protocol_number", "start": 731, "end": 743},
     {"kind": "norm", "start": 875, "end": 893},
     {"kind": "case_law", "start": 923, "end": 958},
     {"kind": "amount", "start": 1032, "end": 1047},
@@ -861,6 +861,7 @@
     {"type": "PERSONA", "start": 118, "end": 150, "value": "MANZONI-\nTERRAGNI Elio Gualberto", "variant": "inverted"},
     {"type": "CF", "start": 157, "end": 173, "value": "mnztlg70a01f704c", "variant": "lowercase"},
     {"type": "INDIRIZZO", "start": 188, "end": 226, "value": "Fraz. Cascina Ama-\nta, 20015 Parabiago", "variant": "rural"},
+    {"type": "RG", "start": 309, "end": 318, "value": "3417/2026", "variant": "undotted"},
     {"type": "PERSONA", "start": 371, "end": 390, "value": "Gioele Mantegaz-\nza", "variant": "title"},
     {"type": "SOCIETA", "start": 393, "end": 434, "value": "Mantegazza & Righini Avvocati As-\nsociati", "variant": "plain"},
     {"type": "INDIRIZZO", "start": 437, "end": 469, "value": "P.zza Castello 2, 20121 Mi-\nlano", "variant": "abbreviated"},
@@ -869,7 +870,6 @@
    ],
    "decoys": [
     {"kind": "amount", "start": 262, "end": 273},
-    {"kind": "protocol_number", "start": 306, "end": 318},
     {"kind": "institution", "start": 330, "end": 351},
     {"kind": "institution", "start": 545, "end": 581}
    ]
