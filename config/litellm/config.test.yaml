@@ -5,7 +5,7 @@ model_list:
     litellm_params:
       model: anthropic/test-model
       api_key: os.environ/ANTHROPIC_API_KEY
-      mock_response: "Gentile [PERSONA_1], ecco la risposta di prova. Nota su [PERSONA_99]."
+      mock_response: "Gentile cliente [CF_1], ecco la risposta di prova. Nota su [CF_99]."
       num_retries: 0
 
 general_settings:
