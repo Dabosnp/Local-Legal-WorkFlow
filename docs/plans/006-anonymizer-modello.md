@@ -802,6 +802,12 @@ Commit: `8e79c4f` (lavoro lasciato dall'implementer in pausa, rivisto), `f9189cb
 - **Non misurato nel container:** il demone Docker non era in esecuzione durante il passo (Docker Desktop spento; non l'ho avviato ne' toccato lo stack dell'owner), quindi la misura nel container, con `mem_limit` 3 GB, resta da fare. Docker Desktop su WSL2 puo' vedere meno core dell'host: se nel container 6 thread non bastano, il passo successivo della sequenza e' `max_length`/`stride`, poi decisione dell'owner (ONNX/int8, D2). I test di sicurezza runtime sono stati saltati per lo stesso motivo (statici 117 passati).
 - Verifiche: `run.ps1 test` verde (anonymizer 315), `test-security` 117 passati e 17 saltati, `check_image_pins` ok.
 
+### Passo 16 (verifica indipendente)
+
+- `.un.ps1 eval-anon` completo: **exit 0** (test eval 71, `tests_model` 9, tutti i set). Recall / precision per PERSONA, SOCIETA, INDIRIZZO: dev 0,9875 / 0,9975, 1,0 / 0,9769, 1,0 / 0,9960 (153 doc, fughe 1,96%); probe 0,9878 / 0,9762, 0,9821 / 0,9483, 1,0 / 1,0 (27 doc, 7,41%); probe2 0,9717 / 0,9720, 0,9708 / 0,9853, 0,9902 / 0,9806 (32 doc, 25,0%, RG precision 1,0); holdout v1 (non-regressione) 0,9530 / 0,9614, 0,8837 / 0,8878, 0,9310 / 1,0 (47 doc, 40,43%); holdout v2 (non-regressione, pavimenti = misure di `fd53026`) 0,9535 / 0,9686, 0,9328 / 0,8788, 0,9310 / 0,9664 (57 doc, 40,35%). Le tabelle per variante sono nell'output del comando (solo numeri e posizioni).
+- Controllo a campione: 10 documenti del dev (uno ogni 15: `atti`, `contratti`, `email`, `verbali`, `varianti`), `pipeline.analyze` con il modello reale; **nessun** valore gold di PERSONA, SOCIETA o INDIRIZZO (84 in tutto) compare in `pseudonymized_text` (0 residui). Deviazione: eseguito **in-process** sull'host e non nel container, perche' il demone Docker era spento (vedi passo 15); da ripetere via HTTP nel container quando lo stack e' attivo.
+- `.un.ps1 test` verde (anonymizer 315); `test-security` 117 passati, 17 saltati (runtime, stack spento).
+
 ## Esito review
 
 (compilato dal reviewer)
