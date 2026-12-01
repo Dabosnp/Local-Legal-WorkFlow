@@ -1,6 +1,7 @@
 """Settings from the environment: defaults, validation, no switch that disables the model."""
 
 import dataclasses
+import os
 
 import pytest
 
@@ -62,8 +63,8 @@ def test_no_field_can_disable_the_model() -> None:
 def test_threads_are_clamped_to_the_available_processors(monkeypatch: pytest.MonkeyPatch) -> None:
     from llw_anonymizer.ner import hf_backend
 
-    monkeypatch.setattr(hf_backend.os, "cpu_count", lambda: 4)
+    monkeypatch.setattr(os, "cpu_count", lambda: 4)
     assert hf_backend.effective_threads(12) == 4
     assert hf_backend.effective_threads(2) == 2
-    monkeypatch.setattr(hf_backend.os, "cpu_count", lambda: None)
+    monkeypatch.setattr(os, "cpu_count", lambda: None)
     assert hf_backend.effective_threads(12) == 12
