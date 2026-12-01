@@ -760,6 +760,29 @@ Commit: `8e79c4f` (lavoro lasciato dall'implementer in pausa, rivisto), `f9189cb
 - **Decoy D.I.:** i numeri di decreto ingiuntivo si mascherano come RG, coerente con D3 del piano 005 e con il dev. Si correggono le etichette di probe e probe2 (il numero di D.I. diventa gold RG, non più decoy); la regola non cambia. Dopo la correzione si riscrivono le baseline di `probe` e `probe2`. L'holdout v2 non si tocca.
 - **Holdout v2:** va eseguito una sola volta, dopo la correzione delle etichette e senza altra taratura. Se supera i minimi (NF-04/D4 completi) si procede con i passi 15-17 (latenza D12 inclusa), poi review Opus. Se non li supera ci si ferma, si registrano solo le metriche aggregate e decide l'owner.
 
+### Holdout v2: esito (2026-12-01, una sola esecuzione)
+
+- Commit `a87bb66`: i numeri di decreto ingiuntivo di `probe` (1) e `probe2` (2) sono ora RG nel gold (variante `undotted`, solo numero e anno); regola invariata; baseline di `probe` e `probe2` riscritte; dev e probe `eval-anon` exit 0. Su `probe2` la precision di RG sale da 0,5 a 0,8333 (5 TP, 1 FP): resta sotto 0,85 per un solo falso positivo, il numero di un procedimento penale scritto "n. 2290/26 R.G.N.R." (`probe2-013`, posizioni 133-140) etichettato come decoy `protocol_number`. Non e' un D.I.: non toccato, domanda per l'owner (sotto).
+- `tests/test_holdout_v2.py` (digest e minimi) verde prima dell'esecuzione. Eseguito `run_eval.py --set holdout_v2` una volta, nessuna taratura, nessun file dell'holdout aperto; solo metriche aggregate.
+- **Esito: exit 1, minimi NON raggiunti** (PIVA recall 0,9688 < 0,99; PERSONA recall 0,9535 < 0,97). Nessun minimo abbassato, nessun intervento.
+
+  | tipo | support | TP | FN | FP | recall | precision |
+  |---|---|---|---|---|---|---|
+  | PERSONA | 387 | 370 | 18 | 12 | 0,9535 | 0,9686 |
+  | SOCIETA | 119 | 116 | 8 | 16 | 0,9328 | 0,8788 |
+  | INDIRIZZO | 116 | 115 | 8 | 4 | 0,9310 | 0,9664 |
+  | CF | 36 | 36 | 0 | 0 | 1,0 | 1,0 |
+  | PIVA | 32 | 31 | 1 | 0 | 0,9688 | 1,0 |
+  | IBAN | 23 | 23 | 0 | 0 | 1,0 | 1,0 |
+  | EMAIL | 35 | 35 | 0 | 0 | 1,0 | 1,0 |
+  | TELEFONO | 34 | 32 | 2 | 0 | 0,9412 | 1,0 |
+  | DATA_NASCITA | 40 | 36 | 4 | 1 | 0,9000 | 0,9730 |
+  | RG | 32 | 23 | 9 | 3 | 0,7188 | 0,8846 |
+  | TARGA | 23 | 22 | 1 | 0 | 0,9565 | 1,0 |
+
+  Le soglie di SOCIETA (0,90) e INDIRIZZO (0,90) sono superate; i due tipi che le violano sono PERSONA e PIVA (1 FN su 32, variante `checksum_invalid` 1 su 2). Varianti deboli (recall, support): PERSONA initials 0,0 (6), inverted 0,8824 (17), plain 0,9518 (166), uppercase 0,95 (20); INDIRIZZO uppercase 0,6667 (9), rural 0,8947 (19), foreign 0,8571 (7); SOCIETA uppercase 0,7778 (18); RG undotted 0,3636 (11), trailing 0,7778 (9); DATA_NASCITA textual 0,75 (12), ordinal 0,75 (4); TELEFONO split_line 0,5 (2), foreign 0,8571 (7); TARGA keyword_other_format 0,6667 (3). Documenti con almeno una fuga: 40,35% su 57.
+- Come da decisione del 2026-12-01: **fermato**, passi 15-17 non eseguiti. Decide l'owner.
+
 ## Esito review
 
 (compilato dal reviewer)
