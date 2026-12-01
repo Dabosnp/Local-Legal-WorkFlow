@@ -1,0 +1,12 @@
+VERBALE DI RICONSEGNA VEICOLI A NOLEGGIO
+Locatore: Noleggi Flaminia Rent S.r.l. - Via Flaminia Nuova 1060, 00191 Roma
+Conduttore: Vigilanza Sabina Security S.r.l. - referente Ascanio Petrangeli (0765 24 18 99)
+Elenco veicoli:
+  1) Fiat Doblo'      GB 114 PK   km 88.410   assegnata a Nardecchia Tullio
+  2) Dacia Duster     FZ930EV     km 120.004  assegnata a Pasquali Fiorenza
+  3) Renault Clio     gc 227 hd   km 54.233   assegnata a Chiarelli
+  4) Piaggio Liberty  targa X4B7ZL   km 9.110    assegnato a Tullio N.
+  5) Fiat Panda       FS 551 WC   km 77.902   (ritirata dal sig. Crescenzi)
+  6) Ford Transit     EZ804TT     km 199.330  danni carrozzeria
+  7) Peugeot 208      gp071rm     km 31.008
+Codice contratto NFR-AB-123-CD; verbale redatto il 05/11/2025 presso la sede di Rieti.

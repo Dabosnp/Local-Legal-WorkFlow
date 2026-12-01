@@ -2,12 +2,13 @@
 
 import ast
 import collections
+import re
 import subprocess
 import sys
 from pathlib import Path
 
 import pytest
-from llw_eval_anon import synth_codes
+from llw_eval_anon import synth_codes, vocab
 from llw_eval_anon.gold import GoldSet, load_gold
 
 EVAL_DIR = Path(__file__).resolve().parents[1]
@@ -34,7 +35,7 @@ def test_generate_check_passes() -> None:
 
 def test_document_counts(gold: GoldSet) -> None:
     kinds = collections.Counter(d.kind for d in gold.documents)
-    for kind in ("atti", "contratti", "email", "verbali"):
+    for kind in ("atti", "contratti", "email", "verbali", "varianti"):
         assert kinds[kind] == 30
     assert kinds["edge"] == 1 and kinds["bench"] == 1
     assert gold.seed == 20261110 and gold.synthetic
@@ -154,3 +155,39 @@ def test_eval_package_never_imports_the_rules() -> None:
             for name in names:
                 if name.startswith("llw_anonymizer"):
                     pytest.fail(f"import vietato in {path.name}")
+
+
+_INITIAL = re.compile(r"(?:^|\s)[A-ZÀ-Ý]\.(?:\s|$)")
+_ALL_SURNAMES = frozenset(vocab.SURNAMES + vocab.PARTICLE_SURNAMES + vocab.ACCENTED_SURNAMES)
+
+
+def test_reduced_person_forms_share(gold: GoldSet) -> None:
+    """Plan 006, step 4: at least 10% abbreviated forms and 10% surname alone among PERSONA."""
+    persons = [e.value for d in gold.documents for e in d.entities if e.type == "PERSONA"]
+    abbreviated = sum(1 for v in persons if _INITIAL.search(v))
+    surname_only = sum(1 for v in persons if v in _ALL_SURNAMES)
+    assert abbreviated / len(persons) >= 0.10, "poche forme abbreviate"
+    assert surname_only / len(persons) >= 0.10, "pochi cognomi da soli"
+
+
+def test_particles_titles_and_firms_are_present(gold: GoldSet) -> None:
+    persons = [e.value for d in gold.documents for e in d.entities if e.type == "PERSONA"]
+    assert any(v.split()[-1] in vocab.ACCENTED_SURNAMES for v in persons)
+    assert any("'" in v for v in persons), "nessun cognome con apostrofo"
+    companies = [e.value for d in gold.documents for e in d.entities if e.type == "SOCIETA"]
+    assert any(v.startswith("Ditta individuale") for v in companies)
+    assert any(v.startswith("Studio ") for v in companies)
+    texts = "\n".join(d.text for d in gold.documents)
+    for title in ("Dott.ssa ", "Sig.ra ", "Avv. Prof."):
+        assert title in texts, "titolo mancante"
+    variants = collections.Counter(
+        e.variant for d in gold.documents for e in d.entities if e.type == "INDIRIZZO"
+    )
+    assert variants["abbreviated"] >= 10 and variants["rural"] >= 10
+    addresses = [e.value for d in gold.documents for e in d.entities if e.type == "INDIRIZZO"]
+    assert any(" snc" in v for v in addresses), "nessun civico snc"
+
+
+def test_institution_and_place_decoys(gold: GoldSet) -> None:
+    kinds = collections.Counter(x.kind for d in gold.documents for x in d.decoys)
+    assert kinds["institution"] >= 40 and kinds["place"] >= 40

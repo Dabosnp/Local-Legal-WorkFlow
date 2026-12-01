@@ -1,0 +1,14 @@
+ORDINE DI BONIFICO ESTERO (SEPA / EXTRA-SEPA)
+Ordinante: Vetreria Muranese Artistica S.a.s., P.IVA 68950380748
+Conto di addebito: IT37 E990 0306 2000 0202 0202 020
+
+Beneficiario 1: Glaswerk Nordhafen GmbH, Hafenstraße 12, 20457 Hamburg
+IBAN DE66999999992233445566, BIC TESTDEFFXXX, importo EUR 14.220,00
+Beneficiario 2: Atelier Verrier Lumière SARL, 12 rue des Lilas, 69003 Lyon
+IBAN: FR76 9999 9000 4500 0123 4567 828; BIC: TESTFRPPLYO; importo EUR 3.180,50
+Beneficiario 3: Kristall Design AG, Seestrasse 8, 8002 Zürich
+IBAN CH37 9999 9000 4455 6677 8. BIC TESTCHZZ80A. Importo CHF 9.900,00
+Beneficiario 4: Bergglas KG, cod. IBAN AT459999900040012345 (riferimento fattura RE-2026-00871)
+
+Data esecuzione: 16/11/2026 - Valuta: 17/11/2026
+Referente: Nicolò Barovier, tel. +39 041 739 2201; per il beneficiario 1 tel. +49 40 3346 1020, per il 3 +41 44 211 33 90.

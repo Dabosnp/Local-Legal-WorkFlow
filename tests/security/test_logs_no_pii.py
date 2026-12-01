@@ -23,8 +23,11 @@ from _compose import containers, docker
 from _webui_probe import new_user_id, run_in_webui
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
+from llw_anonymizer.entities import EntityType, Span
 from llw_anonymizer.logging_json import JsonFormatter as AnonFormatter
 from llw_anonymizer.main import create_app as create_anonymizer
+from llw_anonymizer.ner import NerBackend, NerError
+from llw_anonymizer.settings import Settings as AnonSettings
 from llw_core.chat.prompt import SYSTEM_PROMPT
 from llw_core.logging_json import JsonFormatter as CoreFormatter
 from llw_core.main import create_app as create_core
@@ -62,21 +65,32 @@ def _attach(stream: io.StringIO, formatter: logging.Formatter) -> None:
     logging.getLogger().addHandler(handler)
 
 
-def _drive(app: FastAPI, marker: str, extra: Callable[[TestClient], list[Any]]) -> list[Any]:
+def _drive(
+    app: FastAPI,
+    marker: str,
+    extra: Callable[[TestClient], list[Any]],
+    lifespan: bool = False,
+) -> list[Any]:
     def boom_with_marker() -> None:
         raise RuntimeError(marker)
 
     app.add_api_route("/boom", boom_with_marker)
-    client = TestClient(app, raise_server_exceptions=False)
-    responses = [
-        client.get(f"/health?q={marker}"),
-        client.get("/health", headers={"X-Test": marker}),
-        client.get(f"/nonexistent/{marker}"),
-        client.get("/boom"),
-        client.post("/health", content=marker),
-    ]
-    responses += extra(client)
-    return responses
+
+    def run(client: TestClient) -> list[Any]:
+        responses = [
+            client.get(f"/health?q={marker}"),
+            client.get("/health", headers={"X-Test": marker}),
+            client.get(f"/nonexistent/{marker}"),
+            client.get("/boom"),
+            client.post("/health", content=marker),
+        ]
+        return responses + extra(client)
+
+    if lifespan:
+        # The anonymizer loads its (fake) model in the lifespan (plan 006).
+        with TestClient(app, raise_server_exceptions=False) as client:
+            return run(client)
+    return run(TestClient(app, raise_server_exceptions=False))
 
 
 def _check(
@@ -89,29 +103,70 @@ def _check(
     if marker in stream.getvalue() or marker in captured.out or marker in captured.err:
         pytest.fail("marker presente nei log o in stdout/stderr")
     for response in responses:
-        if response.status_code in (404, 405, 422, 500, 501) and marker in response.text:
+        if response.status_code in (404, 405, 413, 422, 500, 503, 504) and marker in response.text:
             pytest.fail("marker presente nel corpo di una risposta di errore")
 
 
+class _MarkerBackend:
+    """Fake NER backend: marks every occurrence of the given value as a person."""
+
+    def __init__(self, value: str) -> None:
+        self.value = value
+
+    def predict(self, text: str) -> list[Span]:
+        spans = []
+        start = text.find(self.value)
+        while start >= 0:
+            spans.append(Span(EntityType.PERSONA, start, start + len(self.value), 0.9, "model"))
+            start = text.find(self.value, start + 1)
+        return spans
+
+
+class _FailingBackend:
+    def predict(self, text: str) -> list[Span]:
+        raise NerError()
+
+
+def _anonymizer(backend: NerBackend) -> FastAPI:
+    return create_anonymizer(
+        settings=AnonSettings(model_dir="unused"),
+        backend_loader=lambda _: backend,
+        load_in_background=False,
+    )
+
+
 def test_anonymizer_logs_contain_no_marker(capsys: pytest.CaptureFixture[str]) -> None:
+    # Was: analyze_rejected (501). Now analyze_done (200) and analyze_failed (errors).
     marker = _marker()
     stream = io.StringIO()
-    app = create_anonymizer()
+    app = _anonymizer(_MarkerBackend(marker))
     _attach(stream, AnonFormatter("anonymizer"))
 
     def extra(client: TestClient) -> list[Any]:
         valid = {
-            "text": marker,
+            "text": f"ieri {marker} ha firmato",
             "conversation_id": "c1",
-            "known_entities": [{"type": "PERSON", "value": marker, "pseudonym": "P1"}],
+            "known_entities": [{"type": "PERSONA", "value": marker, "pseudonym": "[PERSONA_1]"}],
         }
         invalid = {"text": marker, "conversation_id": 5}
         return [client.post("/analyze", json=valid), client.post("/analyze", json=invalid)]
 
-    responses = _drive(app, marker, extra)
-    assert {r.status_code for r in responses[-2:]} == {501, 422}
+    responses = _drive(app, marker, extra, lifespan=True)
+    assert [r.status_code for r in responses[-2:]] == [200, 422]
     _check(stream, capsys, marker, responses)
-    assert "analyze_rejected" in stream.getvalue()
+    done = responses[-2].json()
+    if marker in done["pseudonymized_text"]:
+        pytest.fail("marker nel testo pseudonimizzato")
+    assert [m["value"] for m in done["proposed_mapping"]] == [marker]
+    assert "analyze_done" in stream.getvalue()
+
+    failing = _anonymizer(_FailingBackend())
+    _attach(stream, AnonFormatter("anonymizer"))  # create_app resets the root handlers
+    with TestClient(failing, raise_server_exceptions=False) as client:
+        error = client.post("/analyze", json={"text": marker, "conversation_id": "c"})
+    assert error.status_code == 500 and marker not in error.text
+    _check(stream, capsys, marker, [error])
+    assert "analyze_failed" in stream.getvalue()
 
 
 def test_anonymizer_rules_and_endpoint_log_no_values(capsys: pytest.CaptureFixture[str]) -> None:
@@ -126,19 +181,22 @@ def test_anonymizer_rules_and_endpoint_log_no_values(capsys: pytest.CaptureFixtu
     piva = synth_codes.partita_iva(1234567, 100)
     text = f"{marker} cf {cf} iban {iban} P.IVA {piva} mail a.b@example.com tel. 333 1234567"
     stream = io.StringIO()
-    app = create_anonymizer()
+    app = _anonymizer(_MarkerBackend(marker))
     _attach(stream, AnonFormatter("anonymizer"))
-    client = TestClient(app, raise_server_exceptions=False)
-    response = client.post("/analyze", json={"text": text, "conversation_id": "c1"})
-    assert response.status_code == 501
+    with TestClient(app, raise_server_exceptions=False) as client:
+        response = client.post("/analyze", json={"text": text, "conversation_id": "c1"})
+    assert response.status_code == 200
+    body = response.json()
     pseudonymize(text, detect(text))
     captured = capsys.readouterr()
-    for secret in (marker, cf, iban, piva, "a.b@example.com", "333 1234567"):
+    secrets_ = (marker, cf, iban, piva, "a.b@example.com", "333 1234567")
+    for secret in secrets_:
         if secret in stream.getvalue() or secret in captured.out or secret in captured.err:
             pytest.fail("un valore compare nei log o in stdout/stderr")
-        if secret in response.text:
-            pytest.fail("un valore compare nel corpo della risposta")
-    assert "analyze_rejected" in stream.getvalue()
+        # In a 200 the values appear only in proposed_mapping (the contract towards the core).
+        if secret in body["pseudonymized_text"] or secret in json.dumps(body["entities"]):
+            pytest.fail("un valore compare fuori da proposed_mapping")
+    assert "analyze_done" in stream.getvalue()
 
 
 def test_core_logs_contain_no_marker(capsys: pytest.CaptureFixture[str], tmp_path: Path) -> None:
@@ -259,8 +317,8 @@ def test_runtime_logs_contain_no_marker() -> None:
     since = (datetime.now(UTC) - timedelta(seconds=5)).strftime("%Y-%m-%dT%H:%M:%SZ")
     body = f'{{"text":"{marker}","conversation_id":"c"}}'
     net = f"container:{found['core']}"
-    # The 501 of /analyze makes wget exit non-zero, so only `docker run` itself is checked
-    # through the container logs below (probe really sent = event present in the logs).
+    # With the model ready /analyze answers 200 (plan 006); the probe is confirmed through the
+    # analyze_done event in the logs below.
     docker(
         "run", "--rm", "--network", net, BUSYBOX, "wget", "-q", "-O-",
         "--post-data", body, "--header", "Content-Type: application/json",
@@ -276,7 +334,7 @@ def test_runtime_logs_contain_no_marker() -> None:
     for svc, cid in found.items():
         result = docker("logs", "--since", since, cid)
         logs[svc] = (result.stdout + result.stderr).decode("utf-8", errors="replace")
-    if "analyze_rejected" not in logs["anonymizer"]:
+    if "analyze_done" not in logs["anonymizer"]:
         pytest.fail("sonda non eseguita")
     if '"event": "request"' not in logs["core"]:
         pytest.fail("sonda non eseguita")

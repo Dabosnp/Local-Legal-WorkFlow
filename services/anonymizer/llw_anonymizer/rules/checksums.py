@@ -42,19 +42,19 @@ _ODD = dict(
     )
 )
 
+# IBAN length per country (ISO 13616 registry). Plan 006 (probe set 2): the whole registry, not
+# only the neighbouring countries: a foreign IBAN of an unlisted country was left in clear.
 IBAN_LENGTHS = {
-    "IT": 27,
-    "SM": 27,
-    "VA": 22,
-    "DE": 22,
-    "FR": 27,
-    "ES": 24,
-    "AT": 20,
-    "CH": 21,
-    "GB": 22,
-    "NL": 18,
-    "BE": 16,
-}
+    "IT": 27, "SM": 27, "VA": 22, "DE": 22, "FR": 27, "ES": 24, "AT": 20, "CH": 21, "GB": 22,
+    "NL": 18, "BE": 16, "AD": 24, "AE": 23, "AL": 28, "AZ": 28, "BA": 20, "BG": 22, "BH": 22,
+    "BR": 29, "BY": 28, "CR": 22, "CY": 28, "CZ": 24, "DK": 18, "DO": 28, "EE": 20, "EG": 29,
+    "FI": 18, "FO": 18, "GE": 22, "GI": 23, "GL": 18, "GR": 27, "GT": 28, "HR": 21, "HU": 28,
+    "IE": 22, "IL": 23, "IQ": 23, "IS": 26, "JO": 30, "KW": 30, "KZ": 20, "LB": 28, "LC": 32,
+    "LI": 21, "LT": 20, "LU": 20, "LV": 21, "MC": 27, "MD": 24, "ME": 22, "MK": 19, "MR": 27,
+    "MT": 31, "MU": 30, "NO": 15, "PK": 24, "PL": 28, "PS": 29, "PT": 25, "QA": 29, "RO": 24,
+    "RS": 22, "SA": 24, "SC": 31, "SE": 24, "SI": 19, "SK": 24, "ST": 25, "SV": 28, "TL": 23,
+    "TN": 24, "TR": 26, "UA": 29, "VG": 24, "XK": 20,
+}  # fmt: skip
 
 
 def _odd(ch: str) -> int:

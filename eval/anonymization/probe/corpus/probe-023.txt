@@ -1,0 +1,12 @@
+ELENCO FORNITORI QUALIFICATI - aggiornato al 01/11/2026
+
+| Ragione sociale                      | P.IVA         | Telefono          | IBAN                                  |
+|--------------------------------------|---------------|-------------------|---------------------------------------|
+| Idraulica Bassa Friulana S.n.c.      | 26967640975   | 0431 70 22 18     | IT52Z9900509876000000000012           |
+| Elettro Carnia S.r.l.                | IT35812280358 | 0433.466.201      | IT29 O990 0170 100C C009 8712 345   |
+| Serramenti Isontini di Furlan Aldo   | 45283660723   | +39 0481 53 09 77 | it87q9900284100000000000711           |
+| Ponteggi Giuliani S.p.A.             | 5538 1780 109 | 040/9180 334     | DE55999900000000017761              |
+| Vivai Tagliamento soc. agr.          | 66106640478   | 339 1029384       | CH11 9999 0000 0000 0120 3       |
+
+Codici interni fornitore: 10045678901, 10045678919, 10045678927.
+Totale ordinato 2026: € 1.278.415,60. Durc regolare (prot. INAIL_44820117).

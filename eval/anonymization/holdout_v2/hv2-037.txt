@@ -1,0 +1,25 @@
+FATTURA ELETTRONICA – rappresentazione in formato testuale
+Tipo documento: TD01   Numero: FPR 74/26   Data: 28-09-2026
+
+CEDENTE/PRESTATORE
+Denominazione: Studio Tecnico Associato Ing. Calò e Arch. Montinaro
+Partita IVA: IT69867530151
+Indirizzo: Via Imperatore Adriano 87, 73100 Lecce
+Telefono: 0832 241 776   Email: amministrazione@studiocalomontinaro.example.com
+
+CESSIONARIO/COMMITTENTE
+Nome e cognome: Marcello Tundo
+Codice fiscale: TNDMCL59A09E506I
+Indirizzo: Via Taranto 140, 73100 Lecce
+Codice destinatario: 0000000   PEC: marcello.tundo@pec.example.net
+
+Descrizione                                         Quantità   Prezzo      Importo
+Direzione lavori ristrutturazione immobile           1          4.800,00    4.800,00
+in Contrada Li Foggi snc, 73020 Cavallino (LE)
+Pratica edilizia SCIA prot. 21477/2026       1          650,00      650,00
+
+Imponibile 5.450,00 – Cassa 218,00 – IVA 22% 1.246,96
+Totale documento 6.914,96
+
+Modalità di pagamento: MP05 bonifico – IBAN IT05W9900168587631934585262
+Istituto: Banca Salentina di Credito S.p.A. – BIC BSCRIT3LXXX

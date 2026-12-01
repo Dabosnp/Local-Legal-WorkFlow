@@ -240,10 +240,16 @@ function Invoke-SecurityTests {
 }
 
 function Invoke-EvalAnon {
-    # Test dell'eval, poi la valutazione sul gold set sintetico (in-process, senza rete).
+    # Pesi del modello NER in .cache/llw-models/current (scaricati solo se mancano o gli hash
+    # non tornano, rete dell'host, piano 006 D14), test dell'eval, test con i pesi reali, poi la
+    # valutazione su dev, sonda e set tenuto da parte (in-process, senza rete).
     Push-Location $Root
     try {
+        & uv run --directory services/anonymizer python scripts/fetch_model.py --dest ../../.cache/llw-models/current
+        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
         & uv run --project services/anonymizer pytest eval/anonymization/tests
+        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+        & uv run --directory services/anonymizer pytest tests_model
         if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
         & uv run --project services/anonymizer python eval/anonymization/run_eval.py
         exit $LASTEXITCODE

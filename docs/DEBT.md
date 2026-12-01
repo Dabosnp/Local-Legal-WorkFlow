@@ -1,0 +1,197 @@
+# Debito e domande aperte
+
+Registro delle questioni aperte, funzionali e tecniche, emerse durante i piani. Serve a preparare le interview con i clienti (studi legali) e a non perdere i limiti noti.
+
+Per ogni voce:
+- **Oggi**: come si comporta il sistema adesso, cioè la scelta provvisoria.
+- **Domanda**: cosa chiedere al cliente. Per le voci tecniche, invece, cosa resta da fare.
+- **Origine**: il piano o la decisione in cui è nata.
+
+Stato: `aperta`, `in corso`, `decisa` (con data e scelta). Le voci decise restano nel registro per traccia.
+
+---
+
+## A. Funzionali: da chiedere ai clienti
+
+### A1. Anonimizzazione: cosa mascherare
+
+**F-01. Numero del decreto ingiuntivo** — decisa per l'MVP (owner, 2026-12-01), da confermare con i clienti
+- Oggi: "D.I. n. 2210/2026" è mascherato come numero di ruolo (RG). È una scelta prudente. L'owner l'ha confermata il 2026-12-01: le etichette di probe e probe2 sono allineate (gold RG, non più decoy).
+- Domanda: il numero di un decreto ingiuntivo identifica la pratica e va mascherato, o è un numero di provvedimento che si può lasciare in chiaro?
+- Origine: piano 005 D3, set sonda del piano 006 (`probe-007`).
+
+**F-02. Numeri di sentenza, cronologico e repertorio della pratica** — aperta
+- Oggi: non sono mascherati, perché senza contesto non si distinguono dalle citazioni di precedenti. È un limite noto.
+- Domanda: nei vostri atti il numero della sentenza della vostra causa è un dato sensibile? Lo citate spesso insieme ai precedenti?
+- Origine: piano 005 D3.
+
+**F-03. "Classe 1990" e anno di nascita da solo** — aperta
+- Oggi: non è trattato come data di nascita, quindi non è mascherato.
+- Domanda: l'anno di nascita da solo va mascherato?
+- Origine: piano 005 D2, set sonda del piano 006.
+
+**F-04. Dati di enti pubblici e uffici giudiziari** — aperta
+- Oggi: il codice fiscale numerico di un ente pubblico e i telefoni e fax dei tribunali non sono etichettati. I magistrati e i cancellieri invece sono mascherati come persone (piano 006 D7).
+- Domanda: i recapiti e i codici di enti e uffici pubblici possono restare in chiaro? Il nome del giudice va davvero mascherato?
+- Origine: piano 006 D7, set sonda.
+
+**F-05. Telefoni di studi e aziende** — aperta
+- Oggi: sono mascherati come i telefoni delle persone.
+- Domanda: va bene, o i recapiti di studi e aziende si possono lasciare?
+- Origine: set sonda del piano 006.
+
+**F-06. Ditta individuale col nome del titolare** — aperta
+- Oggi: "Paoloni Fabio" come ditta riceve un pseudonimo da società, non da persona. Nel piano 006 si sono aggiunte regole per le ditte del tipo "<attività> di <cognome> <nome>" e per le banche.
+- Domanda: nella bozza anonimizzata conta che si capisca che è una persona fisica?
+- Origine: set sonda del piano 006.
+
+**F-07. Dati di minori** — aperta
+- Oggi: la data di nascita di un figlio è mascherata come le altre. Non c'è un trattamento rafforzato.
+- Domanda: nelle pratiche di famiglia servono regole più rigide, come bloccare l'invio al cloud quando compaiono dati di minori?
+- Origine: set sonda del piano 006.
+
+**F-08. Identificativi esteri** — aperta
+- Oggi: partite IVA estere (per esempio belga) e codici previdenziali esteri (per esempio sammarinese) non sono riconosciuti. Gli IBAN esteri invece sì.
+- Domanda: quanto spesso trattate controparti estere? Quali paesi?
+- Origine: set sonda del piano 006.
+
+**F-09. Utenze di luce, gas e acqua** — aperta
+- Oggi: un numero dopo "utenza" può essere mascherato come telefono. Il falso positivo è prudente, ed è stato ridotto nel piano 006 quando c'è "elettrica", "gas", "POD" e simili.
+- Domanda: codici POD, PDR e numeri di contratto delle utenze vanno mascherati?
+- Origine: piano 005, piano 006 D13.
+
+**F-10. Targhe senza la parola "targa"** — aperta
+- Oggi: "DL 456 MA" e "AB 123 KM" senza contesto non sono riconosciute. È un limite accettato.
+- Domanda: le targhe compaiono spesso nei vostri atti (sinistri, circolazione)?
+- Origine: piano 005 B2.
+
+**F-11. Numeri e date scritti a parole** — aperta
+- Oggi: le date notarili a parole ("il giorno dodici del mese di maggio") e i numeri a parole non sono mascherati.
+- Domanda: lavorate molto con atti notarili?
+- Origine: piano 005.
+
+**F-12. 11 cifre con checksum valido** — aperta
+- Oggi: sono sempre trattate come partita IVA, anche quando sono un codice interno.
+- Domanda: il falso positivo è accettabile, visto che resta l'anteprima prima dell'invio?
+- Origine: piano 005, piano 006.
+
+### A2. Uso e flusso di lavoro
+
+**F-20. Nessun permesso per fascicolo o per utente** — decisa (ADR 009, MVP)
+- Oggi: tutti gli utenti vedono tutto l'archivio.
+- Domanda: va bene in studi con più soci? Ci sono pratiche riservate anche all'interno dello studio?
+- Origine: ADR 009.
+
+**F-21. Tempo di anonimizzazione dei documenti lunghi** — in corso
+- Oggi: circa 5 s per un documento di 2000 parole, su un PC a 4 thread. L'obiettivo è 4 s.
+- Domanda: che PC usa lo studio (CPU, RAM)? Un'attesa di 5–10 s prima dell'anteprima è accettabile?
+- Origine: piano 006 D12, passo 15.
+
+**F-22. Funzioni di Open WebUI disattivate** — aperta
+- Oggi: la generazione di titoli, tag, domande di seguito e completamento automatico è spenta.
+- Domanda: queste funzioni mancano agli utenti?
+- Origine: piano 004.
+
+**F-23. Messaggio di sistema della chat locale** — aperta
+- Oggi: il prompt fisso dice che nessun dato è inviato a servizi esterni.
+- Domanda: quando arriva la modalità cloud (fase 5), come va comunicato agli utenti cosa esce dallo studio e cosa no?
+- Origine: piano 004.
+
+**F-24. Affidabilità misurata su dati sintetici** — aperta
+- Oggi: le metriche vengono da testi inventati e sovrastimano quelle reali (piano 005, R1).
+- Domanda: lo studio è disposto a eseguire una valutazione locale su documenti propri? Si fa sulla macchina dello studio, i dati non escono e non entrano nel repository (INV-7).
+- Origine: piano 005 R1.
+
+---
+
+## B. Tecniche: debito da ripagare
+
+### B1. Anonymizer
+
+**T-01. Holdout sotto i minimi con il modello attivo** — in corso
+- Oggi, sull'holdout v1: IBAN 0,957, PERSONA 0,949, SOCIETA 0,767, INDIRIZZO 0,885. Un documento su due ha almeno una fuga, contro il 2% del dev.
+- Da fare: nuovo set sonda sulle varianti deboli e verifica finale su un holdout v2 indipendente. I minimi non si abbassano (decisione dell'owner, 2026-11-14).
+- Origine: piano 006 D4, passo 14.
+
+**T-02. Telefoni e date di nascita sull'holdout** — aperta
+- Oggi: telefoni 0,90, date di nascita 0,94. Non c'è un target del PRD.
+- Da fare: decidere se fissare un minimo.
+- Origine: piano 006 passo 5.
+
+**T-03. Licenza del modello rizzo-pii** — decisa (rischio accettato, piano 006 D1)
+- Oggi: è MIT solo nei metadati e nel README. Manca il file LICENSE.
+- Da fare: ricontrollare a ogni cambio di revisione.
+- Origine: ADR 010.
+
+**T-04. Offset in code point Python** — aperta
+- Oggi: gli offset non sono convertiti per i client UTF-16 e per i byte.
+- Da fare: gestirli nella fase 5 (anteprima).
+- Origine: piano 005.
+
+**T-06. Propagazione del cognome da solo ("il Rossi")** — da confermare in review
+- Oggi: se una persona è stata trovata per intero, anche le sue occorrenze col solo nome o cognome con l'iniziale maiuscola sono mascherate. È un'estensione di D8, a favore della privacy.
+- Da fare: confermarla in review. Va valutato il rischio di falsi positivi sui cognomi che sono anche parole comuni ("Ferro", "Bianco").
+- Origine: piano 006 passo 14.
+
+**T-07. Controllo anti-fuga a parole intere** — aperta
+- Oggi: il controllo cerca i valori come parole intere, non come sottostringhe.
+- Da fare: valutare se basta.
+- Origine: piano 006 passo 11.
+
+**T-08. Regole di supporto scritte sul dev** — aperta
+- Oggi: SOCIETA e INDIRIZZO sono a 1,0 sul dev, ma è una sovrastima: l'holdout lo conferma.
+- Da fare: il set sonda 2 e l'holdout v2 dovrebbero ridurre la distanza.
+- Origine: piano 006 passo 9.
+
+**T-15. Recall dell'anonimizzatore sotto NF-04 sull'holdout v2** — accettata per l'MVP (owner, 2026-12-01)
+- Oggi: sull'holdout v2 la recall di PERSONA è 0,9535 (minimo 0,97). Le persone indicate con le sole iniziali non sono riconosciute (0 su 6), quelle con cognome e nome invertiti arrivano a 0,88. La recall di PIVA è 0,9688 (minimo 0,99, una partita IVA mancata su 32). Il 40% dei documenti ha almeno un dato non mascherato.
+- Mitigazione: anteprima obbligatoria con approvazione esplicita prima di ogni invio al cloud (PRD F-11, INV-1). L'holdout v2 resta come set di non-regressione.
+- Da fare: un nuovo giro sulle iniziali e sui nomi invertiti, con un holdout v3 indipendente, quando ci sarà tempo. Con i clienti: le iniziali sono frequenti nei vostri atti? L'anteprima obbligatoria è accettabile nell'uso quotidiano?
+- Origine: piano 006 passo 14.
+
+**T-16. Limiti noti del modello e delle regole (verifica indipendente della review, piano 006)** — aperta
+- Oggi: (a) cognomi che sono parole comuni in ordine invertito ("Ferro Augusto", "Bianco Teresa" in parte) non sono riconosciuti come persone; (b) società con nome di mestiere fuori dalle forme "-eria"/"-ificio" ("Tipografia Moretto") non sono riconosciute; (c) più iniziali ("G.B. Lanzavecchia") non sono riconosciute come persona.
+- Note del giro 2 di review:
+  - (d) la regola degli indirizzi esteri accetta al massimo 4 parti unite da trattino ("rue Saint-Jean-de-la-Croix-Rousse-Haute" viene tagliata; il modello copre comunque l'indirizzo);
+  - (e) il paese in fondo a un indirizzo estero può restare in chiaro;
+  - (f) il tetto ai thread usa `os.cpu_count()`, che ignora le quote CPU dei cgroup: se in `compose.yml` si aggiunge un limite `cpus:` va rivisto.
+- Mitigazione: anteprima obbligatoria prima di ogni invio al cloud (F-11, INV-1).
+- Da fare: un nuovo giro di taratura con un holdout v3 indipendente (insieme a T-15); con i clienti: quali forme dei nomi sono frequenti negli atti?
+- Origine: piano 006, review del 2026-12-01.
+
+**T-17. Licenza di `pathspec` (MPL-2.0)** — chiusa: approvata dall'owner il 2026-12-01 (solo sviluppo, uso non modificato)
+- Oggi: `pathspec` 1.1.1 (dipendenza di mypy, solo sviluppo) ha licenza MPL-2.0, fuori dall'elenco Apache/MIT/BSD; non e' nelle immagini. Il resto dei pacchetti mancanti per nome in `docs/licenses.md` e' stato aggiunto (13, tutti permissivi).
+- Da fare: l'owner approva l'eccezione (come tqdm, uso non modificato) o si sostituisce lo strumento.
+- Origine: piano 006, review del 2026-12-01.
+
+**T-05. Contesto "nato/nata" fuori dal senso di nascita** — aperta
+- Oggi: "nata la questione…; 10/10/2010" produce una data di nascita falsa positiva.
+- Da fare: nessuna correzione prevista. È un limite noto.
+- Origine: piano 005.
+
+### B2. Chat e infrastruttura
+
+**T-10. Errore a metà streaming** — aperta
+- Oggi: la resa nel browser non è stata verificata (R1 del piano 004).
+- Da fare: verificare nel browser e, se serve, correggere su un branch `fix/`.
+- Origine: piano 004.
+
+**T-11. Stream di Ollama non chiuso** — aperta
+- Oggi: se il client si disconnette prima che lo streaming parta, lo stream non viene chiuso.
+- Da fare: correggerlo.
+- Origine: piano 004.
+
+**T-12. `bge-m3` con tag `latest`** — aperta
+- Oggi: il modello di embedding è scaricato col tag `latest`.
+- Da fare: fissare la versione nel piano RAG (fase 6), per INV-6.
+- Origine: piano 004.
+
+**T-13. Header d'identità non firmati** — aperta
+- Oggi: gli header utente non hanno una firma (JWT). Questa protezione è fuori dall'MVP per decisione dell'owner.
+- Da fare: aggiungerla in un piano di hardening.
+- Origine: piano 004.
+
+**T-14. CI su GitHub mai eseguita** — aperta
+- Oggi: il repository non è mai stato pubblicato, quindi i job (compreso `eval-anon`) non sono mai stati visti verdi.
+- Da fare: controllarli al primo push.
+- Origine: piani 005 e 006.

@@ -73,3 +73,32 @@ MONTHS = (
 
 # Plate letters exclude I, O, Q, U.
 PLATE_LETTERS = "ABCDEFGHJKLMNPRSTVWXYZ"
+
+# Plan 006 (step 4): name variants, particles, accents, firms, abbreviated addresses and decoys.
+# Separate tuples, so the documents generated before plan 006 do not change.
+PARTICLE_SURNAMES = (
+    "Dall'Ongaro", "De Paolis", "Lo Iacono", "Di Bartolo", "Della Morte", "D'Agostinis",
+    "La Barbera", "Dal Molin",
+)  # fmt: skip
+ACCENTED_SURNAMES = ("Zappalà", "Pirrò", "Gallù", "Tirò")
+ACCENTED_FIRST_NAMES = ("Niccolò", "Mosè")
+MALE_TITLES = (
+    "Avv.", "Dott.", "Sig.", "Prof.", "Ing.", "Geom.", "Rag.", "Arch.", "Notaio", "Avv. Prof.",
+)  # fmt: skip
+FEMALE_TITLES = ("Avv.", "Dott.ssa", "Sig.ra", "Prof.ssa", "Ing.", "Avv. Prof.ssa", "Arch.")
+STREET_NAMES = (
+    "dei Tigli", "delle Querce", "XX Settembre", "4 Novembre", "Colle Alto", "dei Gelsi",
+    "San Rocco", "della Stazione", "dei Pini", "Vittorio Veneto",
+)  # fmt: skip
+ABBREVIATED_TOPONYMS = ("V.le", "P.zza", "C.so", "P.le", "Str.")
+RURAL_TOPONYMS = ("Loc.", "Fraz.", "Località", "Frazione", "Contrada", "C.da")
+RURAL_PLACES = ("Poggio Alto", "Case Sparse", "Piana dei Mulini", "Colle Verde", "Valle Scura")
+COOP_FORMS = ("S.r.l.s.", "soc. coop.", "S.c.a.r.l.", "S.s.")
+INSTITUTIONS_WITH_CITY = (
+    "Tribunale di", "Corte d'Appello di", "Giudice di Pace di", "Comune di", "Prefettura di",
+    "Procura della Repubblica presso il Tribunale di", "Consiglio dell'Ordine degli Avvocati di",
+)  # fmt: skip
+INSTITUTIONS = (
+    "INPS", "INAIL", "Agenzia delle Entrate", "Corte di Cassazione", "Garante privacy",
+    "Camera di Commercio", "Ufficio del Registro",
+)  # fmt: skip

@@ -1,0 +1,40 @@
+{
+ "schema_version": 1,
+ "repo_id": "rizzoaiacademy/rizzo-pii-0.3B",
+ "revision": "d4f989333bcda1fcb188785a12937b0f52b52580",
+ "license": "MIT (metadata and README only, no LICENSE file; risk accepted by the owner, ADR 010)",
+ "files": [
+  {"path": "config.json", "size": 3137, "sha256": "6b9d5bdd4a194d40fb40c53fdc302e225514cd7940d97f657c4082454ee7e91b"},
+  {"path": "model.safetensors", "size": 1230273700, "sha256": "b1e046e3aec52c3cd74eaf166b034644a4dac0c91128bf06803e1478657fcd9f"},
+  {"path": "special_tokens_map.json", "size": 1051, "sha256": "6e3204c5a4004719c185007a745d1940471a6fb02521cfa0a00306dbb6bc5903"},
+  {"path": "tokenizer.json", "size": 34363286, "sha256": "a0ab5772a8c5450f45a66c95985d6df2205bf09449ba7ff7bb46de034eaa118a"},
+  {"path": "tokenizer_config.json", "size": 46469, "sha256": "3b66ca84514d9aacf4b90c65a61e561127c6c21d81bbf4e8ba9d46a4c15ac82d"}
+ ],
+ "labels": {
+  "FULLNAME": "PERSONA",
+  "ORG": "SOCIETA",
+  "STREET": "INDIRIZZO",
+  "BUILDINGNUM": "INDIRIZZO",
+  "ZIPCODE": null,
+  "CITY": null,
+  "PROVINCE": null,
+  "AGE": null,
+  "AMOUNT": null,
+  "CATASTO": null,
+  "CF": null,
+  "CREDITCARDNUMBER": null,
+  "DATE": null,
+  "DOCID": null,
+  "EMAIL": null,
+  "GENDER": null,
+  "IBAN": null,
+  "ID_DOC": null,
+  "PIVA": null,
+  "TARGA": null,
+  "TELEPHONENUM": null,
+  "TIME": null
+ },
+ "address_context": ["ZIPCODE", "CITY", "PROVINCE"],
+ "max_length": 1024,
+ "stride": 128
+}

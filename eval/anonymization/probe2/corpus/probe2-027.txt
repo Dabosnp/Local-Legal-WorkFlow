@@ -1,0 +1,14 @@
+REGISTRO ANAGRAFICA CONTROPARTI (estratto)
+
+| Cognome Nome | Data nascita | Indirizzo | Note |
+|---|---|---|---|
+| Lo Iudice Carmela | 03/03/1961 | C.da Piano dei Greci 11, 90037 Piana degli Albanesi (PA) | erede |
+| D'Amelio Settimo | 28/09/1958 | V.le Strasburgo 309, 90146 Palermo | erede |
+| Nicosia Benedetto | 11/12/1984 | Baglio Abbate, SS 115 km 46,400, 91026 Mazara del Vallo | conduttore |
+| Schillaci Rosa Concetta | - | C.so Calatafimi 418, 90129 Palermo | teste |
+| Ferrante Ignazio | 05/07/1949 | Wilhelmstraße 77, 70182 Stuttgart | residente all'estero |
+| Agrò Natalina | - | Avenue Louise 231, 1050 Ixelles, Belgique | residente all'estero |
+
+Società collegate: Abbate Vini (cantina), Agrumi Conca d'Oro Soc. Coop., Nicosia & D'Amelio s.d.f..
+Conti: Ferrante I. DE32 6005 0101 0004 3512 88; Agrò N. BE70 0012 3456 7891.
+Residenti in Germania e Belgio. Fonti: Comune di Palermo - ufficio anagrafe; AIRE; Consolato Generale d'Italia a Stoccarda.

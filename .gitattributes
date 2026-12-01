@@ -1,3 +1,12 @@
 # Offsets of the synthetic corpus must not change with core.autocrlf (plan 005).
 eval/anonymization/corpus/** text eol=lf
 eval/anonymization/*.json text eol=lf
+# Held-out set of plan 006: same LF rule, offsets and digest depend on it.
+eval/anonymization/holdout/** text eol=lf
+eval/anonymization/holdout_entities.json text eol=lf
+# Probe set of plan 006 (D4): same LF rule.
+eval/anonymization/probe/** text eol=lf
+# Probe set 2 and holdout v2 of plan 006: same LF rule.
+eval/anonymization/probe2/** text eol=lf
+eval/anonymization/holdout_v2/** text eol=lf
+eval/anonymization/holdout_v2_entities.json text eol=lf

@@ -1,0 +1,8 @@
+ESPORTAZIONE ANAGRAFICA CLIENTI - studio (estratto per pratica PR-2026-0912)
+cognome;nome;data_nascita;telefono;iban;partita_iva
+Bonfanti;Gaia;04/04/1996;3401122334;IT91S9900230100000005000071;
+Rota;Emilio;19.11.1949;035-611208;it46a9900316100000000061616;
+Cattaneo;Pier Luigi;6/6/66;+393474455661;;78773160987
+Sala;Noemi;31-01-2001;0039.02.6623.118;IT42O9900101600000004512378;
+Fumagalli;Ottone;15/08/1938;02/66231190;;82603880368
+ultimo aggiornamento: 12/11/2026; record totali: 5; importo medio fatturato 1.234,56

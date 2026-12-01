@@ -1,0 +1,20 @@
+FATTURA N. 2026/0441 del 31/10/2026
+
+Cedente:
+ZEFIRO - Zefiro Impianti Tecnologici Srl
+Via dell'Artigianato 15, 37060 Sona (VR)
+P.IVA 04145890234 - Tel. (+39) 045 609 1180 - fatture@zefiro-impianti.example
+
+Cessionario:
+Condominio Residenza Le Betulle
+L.go Caduti del Lavoro 4, 37135 Verona
+C.F. 93021140236
+c.a. amministratore Rag. Peretti Lidia
+
+Descrizione | Q.tà | Importo
+Sostituzione valvole termostatiche (cod. VT-55-0981) | 48 | € 3.120,00
+Manodopera tecnico Furlanetto D. | 16 h | € 720,00
+Totale imponibile | | € 3.840,00
+
+Pagamento: bonifico 30 gg d.f.f.m. su Credito Lagunare, IBAN IT48 B 99003 11700 000000880142
+oppure sul conto della controllante Zefiro Holding SA, Rue du Rhône 62, 1204 Genève, Suisse, IBAN CH56 0483 5012 3456 7800 9.
