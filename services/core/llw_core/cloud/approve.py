@@ -10,9 +10,11 @@ transaction that moves `pending -> approved` and appends the `send` audit record
 import logging
 import sqlite3
 import time
-from collections.abc import Callable
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 from typing import Any
+
+import httpx
 
 from llw_core.audit.chain import AuditLog, AuditRecord, AuditWriteError
 from llw_core.auth import UserContext
@@ -211,3 +213,17 @@ class Approver:
                 "duration_ms": round((time.perf_counter() - started) * 1000, 2),
             },
         )
+
+
+def make_approver(
+    store: Store,
+    audit: AuditLog,
+    drafts: DraftService,
+    client: httpx.AsyncClient,
+    settings: Settings,
+) -> tuple[Approver, Callable[[], Awaitable[None]]]:
+    """Build the approver with its gateway client; the only place LiteLLMClient is created."""
+    gateway = LiteLLMClient(
+        client, settings.litellm_url, settings.litellm_master_key.get_secret_value()
+    )
+    return Approver(store, audit, drafts, gateway, settings), gateway.aclose
