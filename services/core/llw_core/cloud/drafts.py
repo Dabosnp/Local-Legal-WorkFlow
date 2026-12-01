@@ -92,6 +92,7 @@ class DraftService:
                 mapping=list(unique.values()),
                 counts=analysis.counts,
                 expires_at=expires_at,
+                payload_sha256=sha,
             )
         )
         await self._store.create_draft(
