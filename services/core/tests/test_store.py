@@ -24,6 +24,7 @@ def _marker() -> str:
 
 def _new_draft(conversation_id: str, payload: bytes, **kw: object) -> NewDraft:
     return NewDraft(
+        draft_id=str(uuid.uuid4()),
         conversation_id=conversation_id,
         user_id="u1",
         chat_id="chat-1",

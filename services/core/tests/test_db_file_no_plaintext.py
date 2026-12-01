@@ -71,6 +71,7 @@ async def test_store_writes_no_plaintext_to_the_files(tmp_path: Path) -> None:
     await store.add_mappings(conv.id, [MappingRow("[PERSONA_1]", "PERSONA", markers[0])])
     await store.create_draft(
         NewDraft(
+            draft_id=str(uuid.uuid4()),
             conversation_id=conv.id,
             user_id="u1",
             chat_id="chat-1",

@@ -36,6 +36,16 @@ class Settings(BaseSettings):
     # Reasoning of qwen3 on CPU adds a lot of latency; message.thinking is never forwarded.
     ollama_think: bool = False
 
+    # Cloud flow (plan 007). The alias is the stable LiteLLM model_name (D20); `cloud_model`
+    # is the real model, recorded in the audit log (env CLOUD_MODEL).
+    cloud_model_alias: str = "studio-cloud"
+    cloud_model: str = "claude-sonnet-5-5"
+    cloud_provider: str = "anthropic"
+    cloud_max_tokens: int = Field(default=4096, ge=1)
+    cloud_timeout_s: float = 120.0
+    draft_ttl_s: float = Field(default=86400.0, gt=0)
+    draft_payload_retention_s: float = 7 * 86400.0
+
     @field_validator("audit_db_key_file")
     @classmethod
     def _check_audit_key(cls, value: Path) -> Path:

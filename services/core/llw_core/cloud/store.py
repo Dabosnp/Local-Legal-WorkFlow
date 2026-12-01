@@ -52,6 +52,7 @@ class Draft:
 
 @dataclass(frozen=True)
 class NewDraft:
+    draft_id: str
     conversation_id: str
     user_id: str
     chat_id: str
@@ -201,7 +202,7 @@ class Store:
     )
 
     async def create_draft(self, new: NewDraft) -> str:
-        draft_id = str(uuid.uuid4())
+        draft_id = new.draft_id
 
         def work(conn: sqlite3.Connection) -> str:
             self._insert_mappings(conn, new.conversation_id, new.new_mappings, new.now)
