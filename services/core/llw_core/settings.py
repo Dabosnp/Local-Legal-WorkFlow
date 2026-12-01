@@ -21,6 +21,7 @@ class Settings(BaseSettings):
     audit_db_key_file: Path = Field(
         default=Path("/run/secrets/audit_db_key"), validate_default=True
     )
+    core_db_path: Path = Path("/data/core/llw.db")
     anonymizer_url: str = "http://anonymizer:8000"
     ollama_url: str = "http://ollama:11434"
     litellm_url: str = "http://litellm:4000"
