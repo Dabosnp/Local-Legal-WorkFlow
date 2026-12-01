@@ -165,6 +165,14 @@ uv run --project services/anonymizer python benchmarks/anonymizer_rules.py
 
 Misura `detect` più `pseudonymize` su un documento sintetico di circa 2.000 parole (5 esecuzioni di riscaldamento, 50 misurate) e stampa un JSON senza contenuti. Budget (D8): `p95_ms` ≤ 500, cioè il 10% dei 5 s di NF-05; non è un gate di CI. Misura sulla macchina di sviluppo (Windows 11, Python 3.12.14): mediana 2,71 ms, p95 2,91 ms per 2.022 parole.
 
+### Benchmark (NF-05, pipeline completa con il modello)
+
+```powershell
+uv run --project services/anonymizer python benchmarks/anonymizer_full.py
+```
+
+Carica il modello (`ANON_MODEL_DIR`, default `.cache/llw-models/current`), esegue 3 analisi di riscaldamento e 20 misurate di `pipeline.analyze` sul documento `bench-2000` e stampa un JSON senza contenuti (`words`, `chars`, `entities`, `load_s`, `median_ms`, `p95_ms`, `model_ms_p95`, `threads`). Budget (D12): `p95_ms` <= 4.000 con la macchina di sviluppo; non e' un gate di CI. Il numero di thread di PyTorch si regola con `ANON_NUM_THREADS` (default 6). Misure sull'host (Windows 11, 16 processori logici, Python 3.12.14, 2.022 parole, 108 entita', caricamento 6 s): 4 thread mediana 4.887 ms, p95 4.970 ms (oltre il budget); 6 thread mediana 3.014 ms, p95 3.049 ms; 8 thread mediana 2.821 ms, p95 3.021 ms; 12 thread mediana 3.088 ms, p95 3.160 ms (saturazione). Il modello pesa per oltre il 99% del tempo.
+
 ## Aggiornamento e rollback
 
 Da completare.

@@ -794,6 +794,14 @@ Commit: `8e79c4f` (lavoro lasciato dall'implementer in pausa, rivisto), `f9189cb
 - `781fec6`: il numero "2290/26 R.G.N.R." di `probe2-013` e' gold RG (variante `trailing`), baseline di `probe2` riscritta; `eval-anon --set probe2` exit 0 (RG P 1,0).
 - Holdout v2 come **set di non-regressione** (decisione dell'owner: NF-04 non cambia; PERSONA R 0,9535 e PIVA R 0,9688 sono un limite noto dell'MVP, mitigato dall'anteprima obbligatoria F-11). `thresholds.json`: `role` `non_regression`, `recall_floor` e nuovo `precision_floor_by_type` (supportato da `Thresholds.precision_minimum`) pari agli aggregati di `fd53026` arrotondati per difetto a 3 decimali; nessun file dell'holdout aperto, nessuna taratura. Test: `test_holdout_v2.py` (pavimenti = misure) e `test_baseline.py` (precision per tipo). Nota: per verificare i pavimenti ho rieseguito `--set holdout_v2` due volte sullo stesso codice (solo aggregati, stessi valori; il primo tentativo ha rivelato che DATA_NASCITA precision 0,97297 non andava arrotondata a 0,973: pavimento 0,972). Il codice del modello non e' stato toccato fra le esecuzioni.
 
+### Passo 15 (benchmark NF-05 completo e latenza D12)
+
+- `benchmarks/anonymizer_full.py` (3 riscaldamenti, 20 misure, JSON senza contenuti; ruff, format e mypy puliti) e sezione "Benchmark (NF-05, pipeline completa con il modello)" in `docs/operations.md`.
+- Misure sull'host (Windows 11, 16 processori logici, 2.022 parole, 108 entita', caricamento del modello 6 s), `p95_ms` / mediana: **4 thread 4.970 / 4.887 ms (oltre il budget D12 di 4.000 ms)**; **6 thread 3.049 / 3.014 ms**; 8 thread 3.021 / 2.821 ms; 12 thread 3.160 / 3.088 ms (saturazione). `model_ms_p95` 4.955 (4 thread), 3.034 (6), 3.002 (8), 3.132 (12): il modello e' oltre il 99% del tempo.
+- Sequenza approvata (D12): prima `ANON_NUM_THREADS`. Scelto **6** (8 non migliora in modo significativo e lascia meno margine al resto della macchina): default portato da 4 a 6 in `compose.yml`, `settings.py` (e `test_settings.py`, valore di default atteso), `.env.example` e nel benchmark. `max_length`/`stride`, ONNX e int8 **non** toccati.
+- **Non misurato nel container:** il demone Docker non era in esecuzione durante il passo (Docker Desktop spento; non l'ho avviato ne' toccato lo stack dell'owner), quindi la misura nel container, con `mem_limit` 3 GB, resta da fare. Docker Desktop su WSL2 puo' vedere meno core dell'host: se nel container 6 thread non bastano, il passo successivo della sequenza e' `max_length`/`stride`, poi decisione dell'owner (ONNX/int8, D2). I test di sicurezza runtime sono stati saltati per lo stesso motivo (statici 117 passati).
+- Verifiche: `run.ps1 test` verde (anonymizer 315), `test-security` 117 passati e 17 saltati, `check_image_pins` ok.
+
 ## Esito review
 
 (compilato dal reviewer)

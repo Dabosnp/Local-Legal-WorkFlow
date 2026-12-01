@@ -12,7 +12,7 @@ def test_defaults() -> None:
     settings = Settings.from_env({})
     assert settings == Settings(
         model_dir="/app/model",
-        num_threads=4,
+        num_threads=6,
         analyze_timeout_s=20.0,
         max_chars=60_000,
         concurrency=1,
