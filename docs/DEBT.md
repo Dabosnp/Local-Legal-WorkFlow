@@ -155,7 +155,7 @@ Stato: `aperta`, `in corso`, `decisa` (con data e scelta). Le voci decise restan
 - Da fare: un nuovo giro di taratura con un holdout v3 indipendente (insieme a T-15); con i clienti: quali forme dei nomi sono frequenti negli atti?
 - Origine: piano 006, review del 2026-12-01.
 
-**T-17. Licenza di `pathspec` (MPL-2.0)** — aperta
+**T-17. Licenza di `pathspec` (MPL-2.0)** — chiusa: approvata dall'owner il 2026-12-01 (solo sviluppo, uso non modificato)
 - Oggi: `pathspec` 1.1.1 (dipendenza di mypy, solo sviluppo) ha licenza MPL-2.0, fuori dall'elenco Apache/MIT/BSD; non e' nelle immagini. Il resto dei pacchetti mancanti per nome in `docs/licenses.md` e' stato aggiunto (13, tutti permissivi).
 - Da fare: l'owner approva l'eccezione (come tqdm, uso non modificato) o si sostituisce lo strumento.
 - Origine: piano 006, review del 2026-12-01.
