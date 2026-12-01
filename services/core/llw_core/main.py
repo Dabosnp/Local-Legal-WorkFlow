@@ -12,6 +12,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
+from llw_core.api import drafts as drafts_api
 from llw_core.api import openai_compat
 from llw_core.audit.chain import AuditLog
 from llw_core.auth import key_digest
@@ -146,6 +147,7 @@ def create_app(
 
     app.include_router(router)
     app.include_router(openai_compat.router)
+    app.include_router(drafts_api.router)
     return app
 
 

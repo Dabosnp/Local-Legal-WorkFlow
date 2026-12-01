@@ -43,6 +43,8 @@ class Settings(BaseSettings):
     cloud_provider: str = "anthropic"
     cloud_max_tokens: int = Field(default=4096, ge=1)
     cloud_timeout_s: float = 120.0
+    # D3: legend placeholder -> real value in the preview (shown only inside webui).
+    preview_legend: bool = True
     draft_ttl_s: float = Field(default=86400.0, gt=0)
     draft_payload_retention_s: float = 7 * 86400.0
 

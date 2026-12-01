@@ -14,9 +14,10 @@ from llw_core.auth import UserContext
 from llw_core.cloud import payload as payload_mod
 from llw_core.cloud.anonymizer_client import AnonymizerClient
 from llw_core.cloud.context import ContextProvider
+from llw_core.cloud.masking import AddItem, MaskingError, apply_masking
 from llw_core.cloud.preview import PreviewInput
 from llw_core.cloud.prompt import CLOUD_SYSTEM_PROMPT
-from llw_core.cloud.store import NewDraft, Store
+from llw_core.cloud.store import Draft, NewDraft, Store
 from llw_core.errors import CoreError, ErrorCode
 from llw_core.settings import Settings
 
@@ -25,6 +26,17 @@ SEPARATOR = "\n\n<<<LLW-SEP>>>\n\n"
 CONTEXT_HEADER = "Brani pertinenti dell'archivio dello studio (anonimizzati):\n\n"
 
 Renderer = Callable[[PreviewInput], str]
+
+
+@dataclass(frozen=True)
+class DraftView:
+    draft_id: str
+    state: str
+    expires_at: float
+    payload_sha256: str
+    entity_counts: dict[str, int]
+    preview_markdown: str = field(repr=False)
+    pseudonymized_messages: list[dict[str, str]] = field(repr=False)
 
 
 @dataclass(frozen=True)
@@ -121,3 +133,126 @@ class DraftService:
             },
         )
         return CreatedDraft(draft_id, sha, analysis.counts, expires_at, markdown)
+
+    # access and views ----------------------------------------------------------------
+
+    async def load(
+        self, draft_id: str, user: UserContext, *, same_chat: bool = True, strict: bool = True
+    ) -> Draft:
+        """Fetch a draft for its author. Order: 404, 403, already used 409, expired 410."""
+        draft = await self._store.draft(draft_id)
+        if draft is None:
+            raise CoreError(ErrorCode.DRAFT_NOT_FOUND)
+        if draft.user_id != user.user_id or (same_chat and draft.chat_id != user.chat_id):
+            raise CoreError(ErrorCode.DRAFT_FORBIDDEN)
+        if not strict:
+            return draft
+        if draft.state in ("approved", "sent", "failed"):
+            raise CoreError(ErrorCode.DRAFT_ALREADY_USED)
+        if draft.state == "expired" or draft.expires_at <= self._clock():
+            raise CoreError(ErrorCode.DRAFT_EXPIRED)
+        return draft
+
+    async def current(self, user: UserContext) -> Draft:
+        if not user.chat_id:
+            raise CoreError(ErrorCode.CHAT_ID_MISSING)
+        draft = await self._store.current_pending(user.user_id, user.chat_id, self._clock())
+        if draft is None:
+            raise CoreError(ErrorCode.DRAFT_NOT_FOUND)
+        return draft
+
+    async def view(self, draft: Draft) -> DraftView:
+        if not draft.payload:
+            raise CoreError(ErrorCode.DRAFT_EXPIRED)
+        messages = payload_mod.messages_of(draft.payload)
+        mapping = await self._store.mappings(draft.conversation_id)
+        markdown = self._render(
+            PreviewInput(
+                draft_id=draft.id,
+                messages=messages,
+                mapping=mapping,
+                counts=draft.entity_counts,
+                expires_at=draft.expires_at,
+                payload_sha256=draft.payload_sha256,
+                manual_added=draft.manual_added,
+                manual_removed=draft.manual_removed,
+                include_legend=self._settings.preview_legend,
+            )
+        )
+        return DraftView(
+            draft.id,
+            draft.state,
+            draft.expires_at,
+            draft.payload_sha256,
+            draft.entity_counts,
+            markdown,
+            messages,
+        )
+
+    async def patch(
+        self,
+        user: UserContext,
+        draft_id: str,
+        expected_sha256: str,
+        add: list[AddItem],
+        remove: list[str],
+    ) -> DraftView:
+        draft = await self.load(draft_id, user)
+        if draft.payload_sha256 != expected_sha256:
+            raise CoreError(ErrorCode.DRAFT_CHANGED)
+        mapping = await self._store.mappings(draft.conversation_id)
+        try:
+            result = apply_masking(
+                payload_mod.messages_of(draft.payload),
+                mapping,
+                list(draft.unmasked),
+                add,
+                remove,
+            )
+        except MaskingError:
+            raise CoreError(ErrorCode.INVALID_REQUEST) from None
+        payload = payload_mod.with_messages(draft.payload, result.messages)
+        sha = payload_mod.sha256_hex(payload)
+        all_rows = {r.pseudonym: r for r in [*mapping, *result.new_mappings]}
+        markdown = self._render(
+            PreviewInput(
+                draft_id=draft.id,
+                messages=result.messages,
+                mapping=list(all_rows.values()),
+                counts=result.counts,
+                expires_at=draft.expires_at,
+                payload_sha256=sha,
+                manual_added=draft.manual_added + result.added,
+                manual_removed=draft.manual_removed + result.removed,
+                include_legend=self._settings.preview_legend,
+            )
+        )
+        ok = await self._store.update_draft(
+            draft.id,
+            expected_sha256=expected_sha256,
+            payload=payload,
+            payload_sha256=sha,
+            preview_sha256=payload_mod.sha256_hex(markdown.encode("utf-8")),
+            entity_counts=result.counts,
+            manual_added=draft.manual_added + result.added,
+            manual_removed=draft.manual_removed + result.removed,
+            unmasked=tuple(result.unmasked),
+            new_mappings=tuple(result.new_mappings),
+            conversation_id=draft.conversation_id,
+            now=self._clock(),
+        )
+        if not ok:
+            raise CoreError(ErrorCode.DRAFT_CHANGED)
+        _log.info(
+            "draft_patched",
+            extra={
+                "user_id": user.user_id,
+                "draft_id": draft.id,
+                "count": result.added + result.removed,
+                "outcome": "ok",
+            },
+        )
+        updated = await self._store.draft(draft.id)
+        if updated is None:
+            raise CoreError(ErrorCode.INTERNAL_ERROR)
+        return await self.view(updated)
