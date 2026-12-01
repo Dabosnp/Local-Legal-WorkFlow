@@ -7,7 +7,6 @@ transaction that moves `pending -> approved` and appends the `send` audit record
 (write-ahead). Only after the commit the gateway is called. Logs: ids, outcomes, durations.
 """
 
-import json
 import logging
 import sqlite3
 import time
@@ -212,9 +211,3 @@ class Approver:
                 "duration_ms": round((time.perf_counter() - started) * 1000, 2),
             },
         )
-
-
-def sent_text_of(payload_json: str) -> str:
-    """Human-readable form of a stored payload (for the CSV export)."""
-    body = json.loads(payload_json)
-    return "\n\n".join(f"[{m['role']}] {m['content']}" for m in body["messages"])
