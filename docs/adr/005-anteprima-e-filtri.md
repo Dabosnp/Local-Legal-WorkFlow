@@ -44,6 +44,10 @@ Fonte: `https://github.com/open-webui/open-webui/blob/v0.13.3/backend/open_webui
 
 INV-1 (l'approvazione è verificata dal core), F-11, F-12, F-13, F-47; TRD §2.1, §2.5.
 
-## Esito del prototipo (piano 007, passo 1, parziale)
+## Esito del prototipo (piano 007, passo 1)
 
-Data: 2026-12-01. Il prototipo E2E nel browser non è ancora stato eseguito (nessun browser disponibile all'implementer). Verificato: la Function di Open WebUI v0.13.3 legge `/run/secrets/core_internal_key` e raggiunge `http://core:8000/health`; sul sorgente, `replace` e `message` sono persistiti lato server e `body` è il `form_data` inviato dal browser. Da verificare nel browser: contenuto identico del messaggio (D4), finestre `input`/`confirmation` (D7), attesa di 120 s, resa markdown (D19). Lo stato dell'ADR resta Accettata; l'esito completo sarà aggiunto dopo la prova. Dettaglio nel Log del piano 007.
+Data: 2026-12-01, Open WebUI v0.13.3, eseguito dall'owner nel browser.
+
+- Funzionano: `input` e `confirmation` (`__event_call__`), `replace` e `message` (`__event_emitter__`, persistiti dopo il ricaricamento), attesa di 130 s senza interruzione, lettura di `/run/secrets/core_internal_key` e `GET http://core:8000/health` da `webui`.
+- **Non affidabile: il contenuto del messaggio in `body.messages`.** Hash diverso dal testo emesso (lunghezza 121 contro 267). Quindi l'Action non può né verificare l'anteprima (D4 ridotto al solo hash) né leggere da essa `draft_id` e impronta.
+- Decisione di progetto: l'Action identifica la bozza dallo stato del core (`GET /drafts/current` per utente e chat), chiede conferma con identificativo breve e impronta e chiama `POST /drafts/{id}/approve`; una nuova bozza fa scadere le precedenti della stessa conversazione. Verifiche e hash restano nel core. Stato dell'ADR invariato (Accettata).

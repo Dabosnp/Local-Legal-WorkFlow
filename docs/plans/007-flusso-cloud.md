@@ -534,24 +534,25 @@ F-16, F-17, F-20, F-21, F-22, F-49; TRD §2.1, §2.4, §2.5, §4.2, §5; ADR 002
 
 ## Log di implementazione
 
-### Passo 1 — prototipo dell'Action (PARZIALE: in attesa del test nel browser)
+### Passo 1 — prototipo dell'Action su Open WebUI v0.13.3 (eseguito dall'owner nel browser, 2026-12-01)
 
-L'implementer non dispone di un browser né delle credenziali admin di Open WebUI (e non deve toccare il volume `webui`): i controlli che richiedono una sessione con socket (eventi, finestre, resa) non sono stati eseguiti. Esito per punto, 2026-12-01, v0.13.3 nel container in esecuzione:
+L'implementer non ha browser né credenziali admin: la Function di prova (non versionata) è stata installata ed eseguita dall'owner, che la rimuove a sua cura. Esito:
 
-| # | Punto | Esito | Base |
-|---|---|---|---|
-| 1 | `body` e contenuto identico | **non verificato a runtime** | Sorgente `utils/actions.py`: `body` è il `form_data` inviato dal browser a `POST /api/chat/actions/{id}` (con `model`, `id`, `chat_id`, `session_id`, `messages`); `__user__` = `user.model_dump()` (ha `id` e `role`). Il contenuto del messaggio è quello dello stato del frontend, non riletto dal DB: da provare con la Function di prova (scelte 1 e 2) |
-| 2 | `status`/`message`/`replace` e persistenza | **verificato sul sorgente, non a runtime** | `socket/main.py` `get_event_emitter`: `message` accoda a `content` nel DB, `replace` sovrascrive `content` nel DB, `status` salvato; la persistenza dopo il ricaricamento è quindi lato server (scelte 1, 2, 6) |
-| 3 | `confirmation` / `input` | **non verificato a runtime** | `get_event_call` ammette i due tipi, solo verso la sessione dell'utente (`session_id` del body) e con timeout `WEBSOCKET_EVENT_CALLER_TIMEOUT` (scelte 4 e menu iniziale) |
-| 4 | Sopravvivenza a 120 s | **non verificato a runtime** | Nessun timeout lato server nel codice dell'Action (`await action(**params)`); il fetch del browser non ha timeout esplicito nel sorgente letto, ma non è provato (scelta 3, 130 s) |
-| 5 | Segreto e `core:8000/health` da `webui` | **OK** | `docker exec` nel container: utente 10001, `/run/secrets/core_internal_key` leggibile e non vuoto = `True`, `GET http://core:8000/health` = 200 |
-| 6 | Abilitazione globale o per modello | non verificato | Il gate in `chat_action` usa `model['actions']` per i non admin: l'Action deve essere associata al modello (o globale) |
-| 7 | Resa markdown | non verificato | richiede il browser (fixture della scelta 1) |
-| 8 | `X-OpenWebUI-Chat-Id` al core | coerente con il sorgente | `utils/headers.py` aggiunge l'header da `metadata['chat_id']`; `ENABLE_FORWARD_USER_INFO_HEADERS=true` nel container; già usato dal piano 004 |
-| 9 | Download di un file | non verificato (opzionale) | |
+| # | Punto | Esito |
+|---|---|---|
+| 1 | `body` e contenuto identico | `body` ha `messages`, `id`, `chat_id`, `session_id`, `model`; `__user__` ha `id` e `role`. **Il contenuto NON è identico**: `hash identico=False`, lunghezza 121 contro 267 attesi. Probabile stato `messages` del client non aggiornato dal `replace`, o messaggio diverso scelto; non indagato oltre (non serve alla progettazione) |
+| 2 | `status`, `message`, `replace` | OK; `replace` resa correttamente e persistita dopo il ricaricamento; `message` accoda |
+| 3 | `input`, `confirmation` | OK (F-12 resta in piano) |
+| 4 | Attesa di 130 s | OK, l'Action non è interrotta (nessuna alternativa R1 necessaria) |
+| 5 | Segreto e `core:8000/health` da `webui` | OK |
+| 7 | Resa markdown | `replace` della fixture resa correttamente (giudizio dell'owner) |
+| 8 | `X-OpenWebUI-Chat-Id` | coerente con il sorgente (`utils/headers.py`); già usato dal piano 004 |
+| 6, 9 | abilitazione per modello, download | non verificati (6: si usa l'abilitazione per modello come da `operations.md`; 9 opzionale, non fatto) |
 
-Stato: nessun punto critico è risultato fallito, ma i punti 1, 2 (lato UI), 3, 4 sono da provare nel browser. Questo è il punto di arresto richiesto: l'esito condiziona D4, D12, D7 e la forma di `approve` (R1). La Function di prova è in `scratchpad/proto/prototipo_action.py` (non versionata); la procedura per l'owner è nel messaggio di consegna.
-
+Conseguenze sul piano (esiti previsti dal passo 1):
+- **D4 ripiega sul solo hash**, ma il contenuto ricevuto dall'Action non è affidabile nemmeno per leggerne `draft_id` e impronta. Quindi l'Action **non legge il testo del messaggio**: identifica la bozza dallo stato del core. Il core espone `GET /drafts/current` (bozza `pending` più recente dell'utente nella chat degli header, `X-OpenWebUI-Chat-Id`), l'Action mostra una finestra `confirmation` con identificativo breve della bozza e impronta (da confrontare col piè di pagina dell'anteprima) e poi chiama `POST /drafts/{id}/approve` con `draft_sha256` ricevuto. Una nuova bozza nella stessa conversazione fa scadere le precedenti `pending` (una sola approvabile). `preview_markdown` esce dal corpo di `approve`.
+- Il rischio residuo (l'utente approva a mano un'anteprima più vecchia di quella corrente) è ridotto dalla finestra di conferma con identificativo e dalla scadenza delle bozze precedenti; resta voce DEBT.
+- Nessuna alternativa R1 necessaria (120 s superati); F-12 e D12 (risposta accodata con `message`) confermati.
 
 ## Esito review
 
