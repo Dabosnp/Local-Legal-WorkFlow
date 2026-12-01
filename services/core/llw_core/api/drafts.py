@@ -10,6 +10,7 @@ from fastapi import APIRouter, Depends, Request
 from pydantic import BaseModel, ConfigDict, Field
 
 from llw_core.auth import UserContext, require_internal_key, require_user
+from llw_core.cloud.approve import Approver
 from llw_core.cloud.drafts import DraftService, DraftView
 from llw_core.cloud.masking import AddItem
 
@@ -31,6 +32,12 @@ class PatchBody(BaseModel):
     expected_sha256: str = Field(min_length=64, max_length=64)
     add: list[AddBody] = Field(default_factory=list, max_length=MAX_ITEMS, repr=False)
     remove: list[str] = Field(default_factory=list, max_length=MAX_ITEMS, repr=False)
+
+
+class ApproveBody(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    draft_sha256: str = Field(min_length=64, max_length=64)
 
 
 def _drafts(request: Request) -> DraftService:
@@ -82,3 +89,19 @@ async def patch_draft(
         body.remove,
     )
     return _view_body(view)
+
+
+@router.post("/{draft_id}/approve")
+async def approve_draft(
+    draft_id: str,
+    body: ApproveBody,
+    user: Annotated[UserContext, Depends(require_user)],
+    request: Request,
+) -> dict[str, Any]:
+    approver: Approver = request.app.state.approver
+    result = await approver.approve(user, draft_id, body.draft_sha256)
+    return {
+        "content": result.content,
+        "warnings": result.warnings,
+        "audit_seq": result.audit_seq,
+    }

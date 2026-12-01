@@ -17,8 +17,10 @@ from llw_core.api import openai_compat
 from llw_core.audit.chain import AuditLog
 from llw_core.auth import key_digest
 from llw_core.cloud.anonymizer_client import AnonymizerClient
+from llw_core.cloud.approve import Approver
 from llw_core.cloud.context import ContextProvider, EmptyContextProvider
 from llw_core.cloud.drafts import DraftService
+from llw_core.cloud.litellm_client import LiteLLMClient
 from llw_core.cloud.preview import render as render_preview
 from llw_core.cloud.store import Store
 from llw_core.errors import CoreError, ErrorCode, error_response
@@ -68,11 +70,20 @@ def create_app(
         render_preview,
     )
 
+    litellm = LiteLLMClient(
+        client_factory(httpx.Timeout(resolved.cloud_timeout_s, connect=5.0)),
+        resolved.litellm_url,
+        resolved.litellm_master_key.get_secret_value(),
+    )
+    audit = AuditLog(cipher)
+    approver = Approver(store, audit, drafts, litellm, resolved)
+
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
         yield
         await ollama.aclose()
         await anonymizer.aclose()
+        await litellm.aclose()
         db.close()
 
     app = FastAPI(
@@ -82,7 +93,8 @@ def create_app(
     app.state.ollama = ollama
     app.state.client_factory = client_factory
     app.state.store = store
-    app.state.audit = AuditLog(cipher)
+    app.state.audit = audit
+    app.state.approver = approver
     app.state.drafts = drafts
     # Only the digest is kept: the plaintext key is not stored in app.state.
     app.state.internal_key_digest = key_digest(

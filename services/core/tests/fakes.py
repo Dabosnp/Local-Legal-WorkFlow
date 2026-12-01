@@ -119,3 +119,34 @@ class HostRouter:
 
     def factory(self, timeout: float | httpx.Timeout) -> httpx.AsyncClient:
         return httpx.AsyncClient(transport=httpx.MockTransport(self), timeout=timeout)
+
+
+class FakeLiteLLM:
+    """Gateway double: records requests, answers an OpenAI-shaped completion."""
+
+    def __init__(
+        self,
+        content: str = "Risposta per [PERSONA_1]",
+        *,
+        status: int = 200,
+        raises: Exception | None = None,
+    ) -> None:
+        self.content = content
+        self.status = status
+        self.raises = raises
+        self.requests: list[httpx.Request] = []
+
+    def __call__(self, request: httpx.Request) -> httpx.Response:
+        self.requests.append(request)
+        if self.raises is not None:
+            raise self.raises
+        if self.status != 200:
+            return httpx.Response(self.status, json={"error": {"message": "x"}})
+        return httpx.Response(
+            200,
+            json={
+                "choices": [{"message": {"role": "assistant", "content": self.content}}],
+                "usage": {"prompt_tokens": 11, "completion_tokens": 5},
+            },
+            headers={"x-litellm-response-cost": "0.0042"},
+        )
