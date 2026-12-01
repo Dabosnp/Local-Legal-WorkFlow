@@ -4,7 +4,7 @@ Loads the model once, runs 3 warm-up and 20 measured ``pipeline.analyze`` calls 
 with counts and timings, never content. Run with:
     uv run --project services/anonymizer python benchmarks/anonymizer_full.py
 Environment: ``ANON_MODEL_DIR`` (default ``.cache/llw-models/current``), ``ANON_NUM_THREADS``
-(default 6).
+(default 12).
 """
 
 import importlib
@@ -55,7 +55,7 @@ def main() -> int:
     gold = load_gold(ROOT / "eval" / "anonymization" / "gold_entities.json")
     text = next(d.text for d in gold.documents if d.doc_id == "bench-2000")
     model_dir = Path(os.environ.get("ANON_MODEL_DIR") or ROOT / ".cache" / "llw-models" / "current")
-    threads = int(os.environ.get("ANON_NUM_THREADS") or "6")
+    threads = int(os.environ.get("ANON_NUM_THREADS") or "12")
     module: Any = importlib.import_module("llw_anonymizer.ner.hf_backend")
     load_start = time.perf_counter()
     backend = _Timed(module.load(model_dir, threads))

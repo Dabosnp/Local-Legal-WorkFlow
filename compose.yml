@@ -114,7 +114,7 @@ services:
     networks: [internal]
     environment:
       # Plan 006 (ADR 010): NER model in the image, no download at runtime (INV-2).
-      ANON_NUM_THREADS: ${ANON_NUM_THREADS:-6}
+      ANON_NUM_THREADS: ${ANON_NUM_THREADS:-12}
       ANON_ANALYZE_TIMEOUT_S: ${ANON_ANALYZE_TIMEOUT_S:-20}
       ANON_MAX_CHARS: ${ANON_MAX_CHARS:-60000}
     healthcheck:

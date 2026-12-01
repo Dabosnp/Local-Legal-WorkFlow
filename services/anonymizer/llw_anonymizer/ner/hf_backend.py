@@ -9,6 +9,7 @@ message or cause; nothing here logs or prints.
 
 from __future__ import annotations
 
+import os
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Any
@@ -87,9 +88,14 @@ def _find(haystack: Sequence[int], needle: Sequence[int]) -> int:
     raise ValueError("token speciali non riconosciuti")
 
 
+def effective_threads(requested: int) -> int:
+    """Never more PyTorch threads than the processors the container sees."""
+    return max(1, min(requested, os.cpu_count() or requested))
+
+
 def load(
     model_dir: str | Path,
-    num_threads: int = 4,
+    num_threads: int = 12,
     lock_path: Path = DEFAULT_LOCK,
     thresholds: Mapping[EntityType, float] = DEFAULT_THRESHOLDS,
 ) -> HfBackend:
@@ -104,7 +110,7 @@ def load(
 
         transformers.utils.logging.set_verbosity_error()  # type: ignore[no-untyped-call]
         transformers.utils.logging.disable_progress_bar()  # type: ignore[no-untyped-call]
-        torch.set_num_threads(num_threads)
+        torch.set_num_threads(effective_threads(num_threads))
         tokenizer = transformers.AutoTokenizer.from_pretrained(directory, local_files_only=True)
         model = transformers.AutoModelForTokenClassification.from_pretrained(
             directory, local_files_only=True, use_safetensors=True, trust_remote_code=False

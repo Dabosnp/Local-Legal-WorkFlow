@@ -12,7 +12,7 @@ def test_defaults() -> None:
     settings = Settings.from_env({})
     assert settings == Settings(
         model_dir="/app/model",
-        num_threads=6,
+        num_threads=12,
         analyze_timeout_s=20.0,
         max_chars=60_000,
         concurrency=1,
@@ -57,3 +57,13 @@ def test_invalid_environment_prevents_app_creation(monkeypatch: pytest.MonkeyPat
 def test_no_field_can_disable_the_model() -> None:
     names = {f.name for f in dataclasses.fields(Settings)}
     assert names == {"model_dir", "num_threads", "analyze_timeout_s", "max_chars", "concurrency"}
+
+
+def test_threads_are_clamped_to_the_available_processors(monkeypatch: pytest.MonkeyPatch) -> None:
+    from llw_anonymizer.ner import hf_backend
+
+    monkeypatch.setattr(hf_backend.os, "cpu_count", lambda: 4)
+    assert hf_backend.effective_threads(12) == 4
+    assert hf_backend.effective_threads(2) == 2
+    monkeypatch.setattr(hf_backend.os, "cpu_count", lambda: None)
+    assert hf_backend.effective_threads(12) == 12

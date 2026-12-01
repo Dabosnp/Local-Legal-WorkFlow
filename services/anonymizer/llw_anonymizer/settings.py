@@ -18,7 +18,7 @@ class SettingsError(Exception):
 @dataclass(frozen=True)
 class Settings:
     model_dir: str = "/app/model"
-    num_threads: int = 6
+    num_threads: int = 12
     analyze_timeout_s: float = 20.0
     max_chars: int = 60_000
     concurrency: int = 1
