@@ -34,7 +34,9 @@ def secrets_dir(tmp_path: Path) -> Path:
 @pytest.fixture
 def settings(secrets_dir: Path) -> Settings:
     return Settings(  # type: ignore[call-arg]
-        _secrets_dir=secrets_dir, audit_db_key_file=secrets_dir / "audit_db_key"
+        _secrets_dir=secrets_dir,
+        audit_db_key_file=secrets_dir / "audit_db_key",
+        core_db_path=secrets_dir / "llw.db",
     )
 
 

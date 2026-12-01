@@ -12,10 +12,6 @@ TEXTS = {
     VirtualModel.ARCHIVIO_LOCALE: (
         "La modalità «Archivio locale» non è ancora disponibile. Usare «studio-locale»."
     ),
-    VirtualModel.STUDIO_CLOUD_ANONIMIZZATO: (
-        "La modalità «Cloud anonimizzato» non è ancora disponibile: nessun dato è stato "
-        "inviato. Usare «studio-locale»."
-    ),
 }
 
 

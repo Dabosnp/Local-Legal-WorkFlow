@@ -7,7 +7,7 @@ from fastapi import APIRouter, Depends, Request
 from fastapi.responses import Response
 
 from llw_core.auth import UserContext, get_user_context, require_internal_key, require_user
-from llw_core.chat import local, placeholder
+from llw_core.chat import cloud, local, placeholder
 from llw_core.chat.schemas import ChatCompletionRequest
 from llw_core.errors import CoreError, ErrorCode
 from llw_core.models_catalog import CREATED, VirtualModel, resolve
@@ -47,6 +47,8 @@ async def chat_completions(
             extra={"user_id": user.user_id, "outcome": "unknown_model", "stream": body.stream},
         )
         raise CoreError(ErrorCode.MODEL_NOT_FOUND)
+    if model is VirtualModel.STUDIO_CLOUD_ANONIMIZZATO:
+        return await cloud.complete(body, user, request.app.state.drafts)
     if model is not VirtualModel.STUDIO_LOCALE:
         _log.info(
             "chat_completion",

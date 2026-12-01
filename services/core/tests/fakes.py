@@ -97,3 +97,25 @@ class FakeAnonymizer:
 
     def client(self, timeout: float = 5.0) -> httpx.AsyncClient:
         return httpx.AsyncClient(transport=httpx.MockTransport(self), timeout=timeout)
+
+
+class HostRouter:
+    """One MockTransport for the whole app: dispatches by host, spies on every request."""
+
+    def __init__(self, handlers: dict[str, Callable[[httpx.Request], httpx.Response]]) -> None:
+        self.handlers = handlers
+        self.hosts: list[str] = []
+
+    def __call__(self, request: httpx.Request) -> httpx.Response:
+        host = request.url.host
+        self.hosts.append(host)
+        handler = self.handlers.get(host)
+        if handler is None:
+            pytest.fail(f"chiamata a host non previsto: {host}")
+        return handler(request)
+
+    def count(self, host: str) -> int:
+        return self.hosts.count(host)
+
+    def factory(self, timeout: float | httpx.Timeout) -> httpx.AsyncClient:
+        return httpx.AsyncClient(transport=httpx.MockTransport(self), timeout=timeout)

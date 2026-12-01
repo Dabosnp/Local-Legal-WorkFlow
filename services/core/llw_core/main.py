@@ -13,18 +13,28 @@ from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from llw_core.api import openai_compat
+from llw_core.audit.chain import AuditLog
 from llw_core.auth import key_digest
+from llw_core.cloud.anonymizer_client import AnonymizerClient
+from llw_core.cloud.context import ContextProvider, EmptyContextProvider
+from llw_core.cloud.drafts import DraftService
+from llw_core.cloud.preview import render as render_preview
+from llw_core.cloud.store import Store
 from llw_core.errors import CoreError, ErrorCode, error_response
 from llw_core.health import ClientFactory, default_client, router
 from llw_core.llm.ollama import OllamaClient
 from llw_core.logging_json import configure_logging
 from llw_core.settings import Settings, load_settings
+from storage.db import open_db
+from storage.field_cipher import FieldCipher, load_key
 
 _log = logging.getLogger("llw_core")
 
 
 def create_app(
-    settings: Settings | None = None, client_factory: ClientFactory = default_client
+    settings: Settings | None = None,
+    client_factory: ClientFactory = default_client,
+    context_provider: ContextProvider | None = None,
 ) -> FastAPI:
     configure_logging()
     resolved = settings if settings is not None else load_settings()
@@ -42,10 +52,27 @@ def create_app(
         resolved.ollama_url,
     )
 
+    cipher = FieldCipher(load_key(resolved.audit_db_key_file))
+    db = open_db(resolved.core_db_path)
+    store = Store(db, cipher)
+    anonymizer = AnonymizerClient(
+        client_factory(httpx.Timeout(resolved.anon_timeout_s, connect=5.0)),
+        resolved.anonymizer_url,
+    )
+    drafts = DraftService(
+        store,
+        anonymizer,
+        context_provider if context_provider is not None else EmptyContextProvider(),
+        resolved,
+        render_preview,
+    )
+
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
         yield
         await ollama.aclose()
+        await anonymizer.aclose()
+        db.close()
 
     app = FastAPI(
         title="llw-core", docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan
@@ -53,6 +80,9 @@ def create_app(
     app.state.settings = resolved
     app.state.ollama = ollama
     app.state.client_factory = client_factory
+    app.state.store = store
+    app.state.audit = AuditLog(cipher)
+    app.state.drafts = drafts
     # Only the digest is kept: the plaintext key is not stored in app.state.
     app.state.internal_key_digest = key_digest(
         app.state.settings.core_internal_key.get_secret_value()

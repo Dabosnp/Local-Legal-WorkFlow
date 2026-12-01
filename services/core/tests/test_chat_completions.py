@@ -56,7 +56,7 @@ def test_content_parts_are_concatenated(
     assert json.loads(fake_ollama.requests[0].content)["messages"][1]["content"] == "uno due"
 
 
-@pytest.mark.parametrize("model", ["archivio-locale", "studio-cloud-anonimizzato"])
+@pytest.mark.parametrize("model", ["archivio-locale"])
 @pytest.mark.parametrize("stream", [False, True])
 def test_placeholders_make_no_calls(
     model: str,
