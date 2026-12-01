@@ -71,6 +71,11 @@ Regole comuni a tutti i passi:
 - Azione: l'owner decide D1–D18 (sezione "Domande aperte") e accetta, modifica o respinge la bozza di ADR 011. Il planner aggiorna il piano con le scelte; lo stato passa ad APPROVATO solo dopo.
 - File: nessuno oltre a questo piano.
 - Verifica: le decisioni sono registrate nella sezione "Decisioni dell'owner" del piano (da aggiungere) con data.
+- **Fatto il 2026-12-01.** L'owner ha approvato tutte le opzioni raccomandate da D1 a D20. Ha approvato in modo esplicito anche i due punti di escalation:
+  - D9: catena HMAC con una chiave derivata via HKDF da `audit_db_key`, senza segreti nuovi (`audit_db_key` va incluso nel backup);
+  - D13: provider finto nei test con una chiave sintetica fuori da `secrets/`; durante i test `litellm` resta solo sulla rete `llm`.
+
+  La bozza di ADR 011, che registra queste scelte, è accettata nella forma di questo piano: al passo 17 diventa `docs/adr/011-*.md` con stato Accettata. Il piano è APPROVATO. Il passo 1 (prototipo) resta un punto di arresto se un controllo critico fallisce.
 
 ### 1. Prototipo E2E dell'Action su Open WebUI v0.13.3 (rinviato da ADR 005) — **STOP se un punto critico fallisce**
 
