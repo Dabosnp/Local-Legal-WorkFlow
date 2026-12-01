@@ -35,7 +35,7 @@ class FailingBackend:
 
 
 class SlowBackend:
-    """Blocks until released (or a safety timeout), to exercise timeout and busy."""
+    """Blocks until released, to exercise timeout and busy (tests release it in a ``finally``)."""
 
     def __init__(self) -> None:
         self.release = threading.Event()
@@ -43,7 +43,7 @@ class SlowBackend:
 
     def predict(self, text: str) -> list[Span]:
         self.started.set()
-        self.release.wait(timeout=10)
+        self.release.wait()
         return []
 
 

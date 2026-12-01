@@ -76,33 +76,47 @@ def test_spans_outside_the_text_are_500() -> None:
 def test_slow_backend_is_504_and_keeps_the_slot_busy() -> None:
     backend = SlowBackend()
     app = make_app(backend, timeout_s=0.5)
-    with TestClient(app) as client:
-        status, body = _post(client, NAME)
-        assert (status, body) == (504, {"error": "timeout"})
-        # The first inference is still running: the next request cannot get the slot.
-        status, body = _post(client, NAME)
-        assert (status, body) == (503, {"error": "busy"})
+    try:
+        with TestClient(app) as client:
+            status, body = _post(client, NAME)
+            assert (status, body) == (504, {"error": "timeout"})
+            # The first inference is still running: the next request cannot get the slot.
+            status, body = _post(client, NAME)
+            assert (status, body) == (503, {"error": "busy"})
+            backend.release.set()
+            # The slot is freed by a callback of the worker thread: poll instead of sleeping.
+            deadline = time.monotonic() + 5.0
+            status = 0
+            while time.monotonic() < deadline:
+                status, _ = _post(client, NAME)
+                if status == 200:
+                    break
+                time.sleep(0.05)
+            assert status == 200
+    finally:
         backend.release.set()
-        time.sleep(0.2)
-        status, _ = _post(client, NAME)
-        assert status == 200
 
 
 def test_concurrent_requests_queue_on_one_slot() -> None:
     backend = SlowBackend()
-    app = make_app(backend, timeout_s=3.0)
+    app = make_app(backend, timeout_s=10.0)
     results: list[int] = []
-    with TestClient(app) as client:
+    timer = threading.Timer(0.3, backend.release.set)
+    try:
+        with TestClient(app) as client:
 
-        def first() -> None:
+            def first() -> None:
+                results.append(_post(client, NAME)[0])
+
+            thread = threading.Thread(target=first)
+            thread.start()
+            assert backend.started.wait(timeout=5)
+            timer.start()
             results.append(_post(client, NAME)[0])
-
-        thread = threading.Thread(target=first)
-        thread.start()
-        assert backend.started.wait(timeout=5)
-        threading.Timer(0.3, backend.release.set).start()
-        results.append(_post(client, NAME)[0])
-        thread.join(timeout=10)
+            thread.join(timeout=15)
+    finally:
+        timer.cancel()
+        backend.release.set()
     assert sorted(results) == [200, 200]
 
 
