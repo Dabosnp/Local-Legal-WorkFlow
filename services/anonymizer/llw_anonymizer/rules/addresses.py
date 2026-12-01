@@ -73,13 +73,16 @@ _EVIDENCE = re.compile(
 
 # Foreign addresses: street word + number, then pieces ("Suite 310", "1204 Genève", "Leeds
 # LS12 1DR", "FL 33602") and the country.
-_F_NAME = r"[A-ZÀ-ÝĀ-Ž][A-Za-zÀ-ÿĀ-ž'’-]*"
+# Hyphenated parts are explicit and each starts with the hyphen, so the word classes never overlap
+# with the separators and are bounded (plan 006 review: cubic on "A-" * n). A trailing hyphen is
+# a line break.
+_F_NAME = r"[A-ZÀ-ÝĀ-Ž][A-Za-zÀ-ÿĀ-ž'’]{0,40}(?:-[A-Za-zÀ-ÿĀ-ž'’]{1,40}){0,4}-?"
 _F_LEAD = r"(?:de|du|des|la|le|les|del|de la|der|van|von)"
 _F_STREET = (
     r"(?:(?:[0-9]{1,4}[A-Za-z]?[ ])?(?i:rue|avenue|boulevard|bd\.?|chemin|allée|calle|avenida|rua"
     rf"|plaza|paseo)[ ]+(?:{_F_LEAD}[ ])?{_F_NAME}(?:[ ]{_F_NAME}){{0,2}}"
     r"(?:[ ,]+[0-9]{1,4}[A-Za-z]?(?![0-9A-Za-z]))?"
-    rf"|{_F_NAME}(?:[ -]{_F_NAME}){{0,1}}"
+    rf"|{_F_NAME}(?:[ ]{_F_NAME}){{0,1}}"
     r"(?:straße|strasse|gasse|weg|platz|allee|laan|straat|gatan|gata|vägen)[ ]"
     r"[0-9]{1,4}[a-z]?"
     rf"|(?i:ul\.|ulica)[ ]+{_F_NAME}(?:[ ]{_F_NAME}){{0,2}}[ ][0-9]{{1,4}}(?:/[0-9]{{1,3}})?"

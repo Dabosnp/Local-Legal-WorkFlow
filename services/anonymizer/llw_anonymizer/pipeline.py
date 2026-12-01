@@ -71,7 +71,7 @@ _COMPANY_WORDS = re.compile(
 )
 _BLANK_GAP = re.compile(r"[ \t]{0,2}")
 # A company named after its owner: "... di Lo Bue" (the owner's first name may follow).
-_OWNED_BY = re.compile(r"[ ]di[ ](?:[A-ZÀ-Ý][\w'’.-]*[ ]?){1,3}$")
+_OWNED_BY = re.compile(r"[ ]di[ ][A-ZÀ-Ý][\w'’.-]*(?:[ ][A-ZÀ-Ý][\w'’.-]*){0,2}[ ]?$")
 _WORD = re.compile(r"[^\W\d_]+")
 _LONG_WORD = re.compile(r"[^\W\d_]{3,}")
 _EMAIL_LOCAL = re.compile(r"(?<![\w.%+-])([A-Za-z][\w.+-]{2,40})@")

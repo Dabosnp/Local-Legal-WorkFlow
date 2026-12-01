@@ -9,8 +9,11 @@ import re
 
 from llw_anonymizer.entities import EntityType, Span
 
+# Words are bounded (40 characters after the first): a word class that contains ".'’-" would
+# otherwise start a scan to the end of the text at every position of "A." * n (plan 006 review,
+# quadratic).
 # A capitalized word may be split by a hyphen at a line break ("Agri-\ncola").
-_CAPITAL = r"[A-ZÀ-Ý0-9][A-Za-zÀ-ÿ0-9'’.-]*(?:-\n[a-zà-ÿ][A-Za-zÀ-ÿ0-9'’.-]*)?"
+_CAPITAL = r"[A-ZÀ-Ý0-9][A-Za-zÀ-ÿ0-9'’.-]{0,40}(?:-\n[a-zà-ÿ][A-Za-zÀ-ÿ0-9'’.-]{0,40})?"
 # Connectors inside a name (Italian, French, German, Dutch, Portuguese).
 _WORD = rf"(?:{_CAPITAL}|&|e|di|del|della|delle|dei|degli|d'|in|des|du|de|von|der|van|zu|dos|das)"
 _FORM = (
@@ -64,7 +67,7 @@ _KEYWORD_BODY = re.compile(
 )
 # Banks are private bodies (D7): "Banca Esempio", "Cassa di Risparmio Fittizia", "Cassa Rurale
 # di Prova", "Istituto di Credito Generico".
-_BANK_WORD = r"[A-ZÀ-Ý][A-Za-zÀ-ÿ0-9'’-]*"
+_BANK_WORD = r"[A-ZÀ-Ý][A-Za-zÀ-ÿ0-9'’-]{0,40}"
 _BANK = re.compile(
     r"(?<![A-Za-zÀ-ÿ])(?:Banca|Banco|Cassa[ ]+(?:di[ ]+Risparmio|Rurale)|Istituto[ ]+di[ ]+Credito"
     rf"|Credito)(?:[ ](?:(?:di|del|della|dei|delle|e)[ ])?{_BANK_WORD}){{1,3}}"
