@@ -43,3 +43,7 @@ Fonte: `https://github.com/open-webui/open-webui/blob/v0.13.3/backend/open_webui
 ## Invarianti/requisiti toccati
 
 INV-1 (l'approvazione è verificata dal core), F-11, F-12, F-13, F-47; TRD §2.1, §2.5.
+
+## Esito del prototipo (piano 007, passo 1, parziale)
+
+Data: 2026-12-01. Il prototipo E2E nel browser non è ancora stato eseguito (nessun browser disponibile all'implementer). Verificato: la Function di Open WebUI v0.13.3 legge `/run/secrets/core_internal_key` e raggiunge `http://core:8000/health`; sul sorgente, `replace` e `message` sono persistiti lato server e `body` è il `form_data` inviato dal browser. Da verificare nel browser: contenuto identico del messaggio (D4), finestre `input`/`confirmation` (D7), attesa di 120 s, resa markdown (D19). Lo stato dell'ADR resta Accettata; l'esito completo sarà aggiunto dopo la prova. Dettaglio nel Log del piano 007.
