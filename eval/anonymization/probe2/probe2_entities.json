@@ -445,6 +445,7 @@
    "file": "corpus/probe2-013.txt",
    "sha256": "413e2f63b6658dd90b61de54f8f14f6ebf74d9ad6261c307cb9bf7b6d16eaa3d",
    "entities": [
+    {"type": "RG", "start": 133, "end": 140, "value": "2290/26", "variant": "trailing"},
     {"type": "PERSONA", "start": 257, "end": 271, "value": "Tullio Delfino", "variant": "title"},
     {"type": "PERSONA", "start": 287, "end": 301, "value": "Nicolò Revello", "variant": "title"},
     {"type": "PERSONA", "start": 314, "end": 332, "value": "CANEPA Rita Agnese", "variant": "inverted"},
@@ -467,7 +468,6 @@
    "decoys": [
     {"kind": "institution", "start": 0, "end": 54},
     {"kind": "norm", "start": 102, "end": 117},
-    {"kind": "protocol_number", "start": 119, "end": 149},
     {"kind": "date_non_birth", "start": 174, "end": 196},
     {"kind": "institution", "start": 208, "end": 239},
     {"kind": "place", "start": 341, "end": 347},

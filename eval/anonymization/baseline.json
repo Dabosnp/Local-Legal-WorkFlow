@@ -185,7 +185,7 @@
   "docs_with_leak_evaluated_pct": 7.4074
  },
  "probe2": {
-  "corpus_digest": "1740ad49ad2ac85cf7b9970380301a5775d7aaf5fac09c0a770117b63b5de64b",
+  "corpus_digest": "568c70f6cc01abd801920032e9176588ac491f9e050fe85e4c2a05cab79c577b",
   "types": {
    "CF": {
     "support": 8,
@@ -223,9 +223,9 @@
     "precision": 1.0
    },
    "RG": {
-    "support": 5,
+    "support": 6,
     "recall": 1.0,
-    "precision": 0.8333333333333334
+    "precision": 1.0
    },
    "SOCIETA": {
     "support": 137,
