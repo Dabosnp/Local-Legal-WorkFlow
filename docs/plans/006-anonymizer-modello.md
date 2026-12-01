@@ -1,6 +1,6 @@
 # 006 — Anonymizer: modello NER per persone, società e indirizzi, unione con le regole, `/analyze` operativo (fase 4b)
 
-Stato: APPROVATO
+Stato: IN REVIEW
 Requisiti: F-10 (persone, società, indirizzi), F-14 (coerenza nella conversazione tramite `known_entities`), F-17, NF-02, NF-03, NF-04, NF-05, NF-07 (PRD) · Sezioni TRD: 2.2, 3.3, 3.4, 5, 7, 8
 Criticità: critica (anonymizer; INV-1 per il passaggio di `/analyze` a 200, INV-2 per i pesi scaricati in build e il runtime senza egress, INV-4, INV-5, INV-6, INV-7; nuove dipendenze pesanti)
 Branch: `feat/006-anonymizer-modello`, da `main` (merge del piano 005, `53dc1d8`)
@@ -807,6 +807,12 @@ Commit: `8e79c4f` (lavoro lasciato dall'implementer in pausa, rivisto), `f9189cb
 - `.un.ps1 eval-anon` completo: **exit 0** (test eval 71, `tests_model` 9, tutti i set). Recall / precision per PERSONA, SOCIETA, INDIRIZZO: dev 0,9875 / 0,9975, 1,0 / 0,9769, 1,0 / 0,9960 (153 doc, fughe 1,96%); probe 0,9878 / 0,9762, 0,9821 / 0,9483, 1,0 / 1,0 (27 doc, 7,41%); probe2 0,9717 / 0,9720, 0,9708 / 0,9853, 0,9902 / 0,9806 (32 doc, 25,0%, RG precision 1,0); holdout v1 (non-regressione) 0,9530 / 0,9614, 0,8837 / 0,8878, 0,9310 / 1,0 (47 doc, 40,43%); holdout v2 (non-regressione, pavimenti = misure di `fd53026`) 0,9535 / 0,9686, 0,9328 / 0,8788, 0,9310 / 0,9664 (57 doc, 40,35%). Le tabelle per variante sono nell'output del comando (solo numeri e posizioni).
 - Controllo a campione: 10 documenti del dev (uno ogni 15: `atti`, `contratti`, `email`, `verbali`, `varianti`), `pipeline.analyze` con il modello reale; **nessun** valore gold di PERSONA, SOCIETA o INDIRIZZO (84 in tutto) compare in `pseudonymized_text` (0 residui). Deviazione: eseguito **in-process** sull'host e non nel container, perche' il demone Docker era spento (vedi passo 15); da ripetere via HTTP nel container quando lo stack e' attivo.
 - `.un.ps1 test` verde (anonymizer 315); `test-security` 117 passati, 17 saltati (runtime, stack spento).
+
+### Passo 17 (documentazione e Stato)
+
+- `docs/TRD.md` §2.2 (modello e revisione esatti, runtime PyTorch CPU, thread, hash, codici d'errore di `/analyze`, `/health` come readiness); `docs/operations.md` (errori di `/analyze`, `eval-anon` con download del modello, set e regole d'indipendenza, holdout v1 e v2 come non-regressione, limite noto di PERSONA e P.IVA con l'anteprima obbligatoria, limiti del modello, benchmark); memoria e disco dell'anonymizer erano gia' nel documento (3 GB, circa 2,7 GB); `docs/licenses.md` gia' aggiornata nei passi 1 e 6 (nessuna dipendenza nuova dopo); `CLAUDE.md` (Stato: piano 006 completato in attesa di review, ADR 010 accettata, servizi implementati).
+- Gate finali: `run.ps1 test` (anonymizer 315), `test-security` 117 passati e 17 saltati (runtime, stack spento), `eval-anon` exit 0, `check_secrets` e `check_image_pins` ok. Una esecuzione intermedia di `run.ps1 test` ha riportato 1 test fallito su 315 con tempo totale anomalo (1.786 s, un log di timeout dell'anonymizer): il test non e' stato identificato (output troncato dal filtro) e due riesecuzioni consecutive sono passate (315/315, 11 s); verosimile effetto di una sospensione della macchina su un test a tempo, da tenere d'occhio in review.
+- Stato del piano: **IN REVIEW**. Da fare quando lo stack e' attivo: misura del benchmark nel container (passo 15), controllo a campione via HTTP nel container (passo 16), test di sicurezza runtime.
 
 ## Esito review
 

@@ -108,13 +108,13 @@ Misure sulla macchina di sviluppo con `qwen3:1.7b`, `think` disattivato, `max_to
 
 ## Valutazione dell'anonymizer (`eval-anon`)
 
-Piano 005. Le regole deterministiche dell'anonymizer (codice fiscale, P.IVA, IBAN, numeri di RG, targhe, telefoni, email, date di nascita) sono una libreria Python (`services/anonymizer/llw_anonymizer/rules/`) e la pseudonimizzazione stabile nel singolo testo è in `pseudonymize.py`. `POST /analyze` resta in errore esplicito (501) fino al piano 006 (modello `rizzo-pii`): senza il modello i nomi di persona non sarebbero mascherati.
+Piano 005. Le regole deterministiche dell'anonymizer (codice fiscale, P.IVA, IBAN, numeri di RG, targhe, telefoni, email, date di nascita) sono una libreria Python (`services/anonymizer/llw_anonymizer/rules/`) e la pseudonimizzazione stabile nel singolo testo è in `pseudonymize.py`. `POST /analyze` e' operativo dal piano 006 (modello `rizzo-pii`, ADR 010): senza il modello pronto risponde 503 `model_unavailable`, perche' i nomi di persona non sarebbero mascherati. Errori: 413 `text_too_large` (oltre 60.000 caratteri), 503 `model_unavailable` o `busy`, 504 `timeout` (20 s), 500 `analysis_failed`; `GET /health` e' la readiness (200 solo a modello pronto).
 
 ```powershell
 .\run.ps1 eval-anon
 ```
 
-Il comando esegue i test dell'eval e poi la valutazione sul gold set **sintetico** (`eval/anonymization/`), in-process e senza rete. Stampa una tabella per tipo:
+Il comando scarica il modello se manca (`fetch_model.py` verso `.cache/llw-models/current`, rete dell'host, verifica degli hash di `model.lock.json`), esegue i test dell'eval e `tests_model`, poi la valutazione sul gold set **sintetico** (`eval/anonymization/`), in-process, con il backend reale (`ANON_MODEL_DIR`). Stampa una tabella per tipo:
 
 - `support`, `TP`, `FN`, `FP`, `FPdecoy` (falsi positivi caduti su sequenze che non vanno mascherate), `precision`, `recall`;
 - `gated`: `si` se il tipo è soggetto a gate (`thresholds.json`, `gated_types`). Per questi tipi il comando esce con codice 1 se la recall scende sotto la baseline (`baseline.json`), sotto i minimi NF-04 (CF, P.IVA e IBAN: 0,99), se la precision è sotto 0,85 o se il corpus non coincide con la baseline;
@@ -123,6 +123,13 @@ Il comando esegue i test dell'eval e poi la valutazione sul gold set **sintetico
 Per i falsi negativi e positivi dei tipi soggetti a gate si stampano solo `doc_id:inizio-fine:tipo`, mai il testo. `--verbose` li stampa per tutti i tipi, `--json <file>` scrive il report completo (senza valori).
 
 Il comando controlla anche la stabilità dei pseudonimi: valori uguali (anche scritti in forme diverse, per esempio CF maiuscolo e minuscolo, IBAN con e senza spazi) devono avere lo stesso `[TIPO_n]` e valori diversi pseudonimi diversi.
+
+### Set della valutazione e regole d'indipendenza (piano 006)
+
+- **Lato dev** (`dev`, `probe`, `probe2`): sono aperti e si possono usare per tarare; gate con baseline e minimi (PERSONA 0,97; SOCIETA e INDIRIZZO 0,95; CF, P.IVA e IBAN 0,99; precision 0,85).
+- **Set tenuti da parte** (`holdout` v1 e `holdout_v2`): scritti da agenti indipendenti, **non si aprono mai** e non si tara su di essi; `eval-anon` ne stampa solo metriche aggregate e posizioni. Sono set di **non-regressione**: i pavimenti in `thresholds.json` sono le misure registrate nel piano 006 (v1 `b9a90c8`; v2 `fd53026`, con `precision_floor_by_type`) e non si abbassano. Il digest del corpus e' fissato in `thresholds.json` e da un test.
+- **Limite noto, accettato dall'owner (2026-12-01):** sul holdout v2 PERSONA ha recall 0,9535 (iniziali 0/6, ordine invertito 0,88) e P.IVA 0,9688 (1 su 32), sotto i minimi NF-04. NF-04 non cambia: la mitigazione e' l'anteprima obbligatoria con approvazione esplicita prima di ogni invio al cloud (F-11, INV-1; fase cloud). Documenti con almeno una fuga: circa 40% sui set tenuti da parte.
+- Le metriche del sintetico **sovrastimano** quelle reali (vedi sotto): vanno rifatte su documenti reali dello studio.
 
 ### Aggiornare la baseline
 
@@ -155,6 +162,7 @@ Le metriche sul sintetico **sovrastimano** quelle reali: generatore e regole nas
 - il contesto "nato/nata" usato fuori dal senso di nascita ("nata la questione...; 10/10/2010") produce un falso positivo DATA_NASCITA;
 - abbreviazioni di tre lettere nei luoghi di nascita diverse da "Mte.", "Sta.", "Sto.", "Bgo." chiudono il contesto della data di nascita (dal piano 006 "utenza" seguita da elettrica, gas, luce, acqua, POD o PDR non è più una parola chiave telefonica; "numero X del ruolo generale" e le date notarili "12 (dodici) maggio 1968" sono riconosciuti);
 - CF spezzati e IBAN spezzati da spazi o trattini in posizioni diverse dai gruppi di quattro (R6) non sono riconosciuti; un IBAN spezzato da un a capo (anche con trattino) è riconosciuto in qualunque posizione;
+- limiti del modello (piano 006): quasi-identificatori (ruolo, professione, fatti che identificano senza nome) non mascherati; citta', province e CAP da soli restano in chiaro; forme ridotte ambigue (cognome da solo, nome minuscolo in un testo informale senza indizi) possono sfuggire o produrre falsi positivi; enti pubblici (tribunali, agenzie) lasciati in chiaro; le persone con sole iniziali e l'ordine invertito sono i casi piu' deboli; i numeri di decreto ingiuntivo e di procedimento con sigla sono mascherati come RG; CF e IBAN spezzati in posizioni diverse dai gruppi di quattro non sono riconosciuti (IBAN italiani per parti con checksum si);
 - gli offset sono indici di code point Python: il core e Open WebUI potrebbero usare UTF-16 o byte (conversione nella fase 5).
 
 ### Benchmark (NF-05, solo regole)
