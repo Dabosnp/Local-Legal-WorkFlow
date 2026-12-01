@@ -26,6 +26,8 @@ class Settings(BaseSettings):
     ollama_url: str = "http://ollama:11434"
     litellm_url: str = "http://litellm:4000"
     ready_timeout_s: float = 2.0
+    # Greater than the 20 s analysis limit of the anonymizer (plan 007, step 6).
+    anon_timeout_s: float = 25.0
     # Required (TRD 5): without it the service does not start. Read from LOCAL_MODEL.
     local_model: str = Field(min_length=1)
     ollama_connect_timeout_s: float = 5.0
