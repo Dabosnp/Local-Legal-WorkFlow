@@ -11,6 +11,11 @@ from llw_core.main import create_app
 from llw_core.settings import Settings
 
 
+@pytest.fixture
+def anyio_backend() -> str:
+    return "asyncio"
+
+
 @pytest.fixture(autouse=True)
 def _local_model(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("LOCAL_MODEL", "test-model:1b")

@@ -24,6 +24,19 @@ class ErrorCode(StrEnum):
     LOCAL_MODEL_TIMEOUT = "local_model_timeout"
     LOCAL_MODEL_ERROR = "local_model_error"
     INTERNAL_ERROR = "internal_error"
+    ANON_BLOCKED = "anon_blocked"
+    ANON_TEXT_TOO_LARGE = "anon_text_too_large"
+    CHAT_ID_MISSING = "chat_id_missing"
+    CONVERSATION_FORBIDDEN = "conversation_forbidden"
+    DRAFT_NOT_FOUND = "draft_not_found"
+    DRAFT_FORBIDDEN = "draft_forbidden"
+    DRAFT_EXPIRED = "draft_expired"
+    DRAFT_ALREADY_USED = "draft_already_used"
+    DRAFT_CHANGED = "draft_changed"
+    AUDIT_UNAVAILABLE = "audit_unavailable"
+    CLOUD_UNAVAILABLE = "cloud_unavailable"
+    CLOUD_TIMEOUT = "cloud_timeout"
+    CLOUD_ERROR = "cloud_error"
 
 
 @dataclass(frozen=True)
@@ -78,6 +91,62 @@ CATALOG: Final[Mapping[ErrorCode, ErrorSpec]] = {
         502, "api_error", "Errore del modello locale. Riprovare."
     ),
     ErrorCode.INTERNAL_ERROR: ErrorSpec(500, "api_error", "Errore interno del servizio."),
+    ErrorCode.ANON_BLOCKED: ErrorSpec(
+        503,
+        "api_error",
+        "Nessun invio: l'anonimizzazione non è riuscita. Nessun dato è uscito dallo studio. "
+        "Riprovare; se il problema persiste usare «studio-locale».",
+    ),
+    ErrorCode.ANON_TEXT_TOO_LARGE: ErrorSpec(
+        413,
+        "invalid_request_error",
+        "Nessun invio: il testo è troppo lungo per l'anonimizzazione. Ridurlo o dividerlo.",
+    ),
+    ErrorCode.CHAT_ID_MISSING: ErrorSpec(
+        400,
+        "invalid_request_error",
+        "Nessun invio: conversazione non identificata. Aprire una nuova chat e riprovare.",
+    ),
+    ErrorCode.CONVERSATION_FORBIDDEN: ErrorSpec(
+        403, "permission_error", "Questa conversazione appartiene a un altro utente."
+    ),
+    ErrorCode.DRAFT_NOT_FOUND: ErrorSpec(404, "not_found_error", "Bozza non trovata."),
+    ErrorCode.DRAFT_FORBIDDEN: ErrorSpec(
+        403, "permission_error", "Solo l'autore della bozza può approvarla o modificarla."
+    ),
+    ErrorCode.DRAFT_EXPIRED: ErrorSpec(
+        410,
+        "invalid_request_error",
+        "La bozza è scaduta: nessun dato è stato inviato. Inviare di nuovo il messaggio.",
+    ),
+    ErrorCode.DRAFT_ALREADY_USED: ErrorSpec(
+        409,
+        "invalid_request_error",
+        "Questa bozza è già stata approvata: nessun nuovo invio.",
+    ),
+    ErrorCode.DRAFT_CHANGED: ErrorSpec(
+        409,
+        "invalid_request_error",
+        "L'anteprima non corrisponde più alla bozza: nessun dato è stato inviato. "
+        "Usare l'anteprima più recente.",
+    ),
+    ErrorCode.AUDIT_UNAVAILABLE: ErrorSpec(
+        503, "api_error", "Nessun invio: il registro degli invii non è scrivibile."
+    ),
+    ErrorCode.CLOUD_UNAVAILABLE: ErrorSpec(
+        503,
+        "api_error",
+        "Il servizio cloud non è raggiungibile: nessun dato è stato inviato.",
+    ),
+    ErrorCode.CLOUD_TIMEOUT: ErrorSpec(
+        504,
+        "api_error",
+        "Il servizio cloud non ha risposto in tempo. Il testo approvato potrebbe essere stato "
+        "ricevuto: l'invio è annotato nel registro.",
+    ),
+    ErrorCode.CLOUD_ERROR: ErrorSpec(
+        502, "api_error", "Errore del servizio cloud. L'invio è annotato nel registro."
+    ),
 }
 
 

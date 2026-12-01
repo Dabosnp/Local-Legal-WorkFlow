@@ -11,11 +11,14 @@ from storage.field_cipher import FieldCipher
 from storage.schema import SENSITIVE_COLUMNS
 
 
+pytestmark = pytest.mark.anyio
+
+
 def _contains(raw: bytes, marker: str) -> bool:
     return marker.encode("utf-8") in raw or marker.encode("utf-16-le") in raw
 
 
-def test_sensitive_columns_are_not_in_the_files(tmp_path: Path) -> None:
+async def test_sensitive_columns_are_not_in_the_files(tmp_path: Path) -> None:
     cipher = FieldCipher(bytes(range(32)))
     path = tmp_path / "llw.db"
     db = open_db(path)
@@ -57,3 +60,34 @@ def test_sensitive_columns_are_not_in_the_files(tmp_path: Path) -> None:
         if _contains(raw, marker):
             pytest.fail("valore sensibile in chiaro nei file del database")
     db.close()
+
+
+async def test_store_writes_no_plaintext_to_the_files(tmp_path: Path) -> None:
+    from llw_core.cloud.store import MappingRow, NewDraft, Store
+
+    path = tmp_path / "llw.db"
+    store = Store(open_db(path), FieldCipher(bytes(range(32))))
+    markers = [f"MARKER-PII-{uuid.uuid4()}" for _ in range(4)]
+    conv = await store.conversation("chat-1", "u1")
+    await store.add_mappings(conv.id, [MappingRow("[PERSONA_1]", "PERSONA", markers[0])])
+    await store.create_draft(
+        NewDraft(
+            conversation_id=conv.id,
+            user_id="u1",
+            chat_id="chat-1",
+            payload=markers[1].encode(),
+            payload_sha256="h",
+            preview_sha256="p",
+            entity_counts={"PERSONA": 1},
+            now=1.0,
+            ttl_s=10.0,
+        )
+    )
+    await store.add_turns(conv.id, [("user", markers[2]), ("assistant", markers[3])], 1.0)
+    store.db.connection.execute("PRAGMA wal_checkpoint(FULL)")
+    raw = b"".join(
+        p.read_bytes() for p in (path, Path(f"{path}-wal"), Path(f"{path}-shm")) if p.exists()
+    )
+    for marker in markers:
+        if _contains(raw, marker):
+            pytest.fail("valore sensibile in chiaro nei file del database")

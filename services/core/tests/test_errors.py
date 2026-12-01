@@ -119,3 +119,24 @@ def test_unhandled_exception_is_500_without_details(settings: Settings) -> None:
     if marker in response.text or marker in stream.getvalue():
         pytest.fail("marker presente nella risposta o nei log")
     assert '"error_type": "RuntimeError"' in stream.getvalue()
+
+
+def test_cloud_codes_match_the_plan_catalog() -> None:
+    expected = {
+        "anon_blocked": 503,
+        "anon_text_too_large": 413,
+        "chat_id_missing": 400,
+        "conversation_forbidden": 403,
+        "draft_not_found": 404,
+        "draft_forbidden": 403,
+        "draft_expired": 410,
+        "draft_already_used": 409,
+        "draft_changed": 409,
+        "audit_unavailable": 503,
+        "cloud_unavailable": 503,
+        "cloud_timeout": 504,
+        "cloud_error": 502,
+    }
+    for code, status in expected.items():
+        assert CATALOG[ErrorCode(code)].status == status
+    assert "Nessun invio" in CATALOG[ErrorCode.ANON_BLOCKED].message
