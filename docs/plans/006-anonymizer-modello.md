@@ -783,6 +783,12 @@ Commit: `8e79c4f` (lavoro lasciato dall'implementer in pausa, rivisto), `f9189cb
   Le soglie di SOCIETA (0,90) e INDIRIZZO (0,90) sono superate; i due tipi che le violano sono PERSONA e PIVA (1 FN su 32, variante `checksum_invalid` 1 su 2). Varianti deboli (recall, support): PERSONA initials 0,0 (6), inverted 0,8824 (17), plain 0,9518 (166), uppercase 0,95 (20); INDIRIZZO uppercase 0,6667 (9), rural 0,8947 (19), foreign 0,8571 (7); SOCIETA uppercase 0,7778 (18); RG undotted 0,3636 (11), trailing 0,7778 (9); DATA_NASCITA textual 0,75 (12), ordinal 0,75 (4); TELEFONO split_line 0,5 (2), foreign 0,8571 (7); TARGA keyword_other_format 0,6667 (3). Documenti con almeno una fuga: 40,35% su 57.
 - Come da decisione del 2026-12-01: **fermato**, passi 15-17 non eseguiti. Decide l'owner.
 
+### Decisioni dell'owner del 2026-12-01 (dopo l'holdout v2)
+
+- **Anteprima obbligatoria (PRD F-11, O2, rischio "falsi negativi").** I valori misurati sull'holdout v2 si accettano come limite noto dell'MVP: PERSONA R 0,9535 (iniziali 0/6, ordine invertito 0,88) e PIVA R 0,9688 (1 su 32). La mitigazione è l'anteprima obbligatoria con approvazione esplicita prima di ogni invio al cloud, già richiesta da INV-1 e da implementare nella fase cloud. NF-04 non cambia. L'holdout v2 diventa un set di non-regressione come il v1: i valori di `fd53026` fanno da pavimento. Non si tara su di esso e i suoi file non si aprono. I limiti vanno in `docs/DEBT.md`.
+- **R.G.N.R.:** il numero di procedimento penale di probe2-013 si rietichetta come gold RG (coerente con `LABELING.md` e con F-01); poi si riscrive la baseline di `probe2`.
+- Si prosegue con i passi 15-17, poi review Opus.
+
 ## Esito review
 
 (compilato dal reviewer)

@@ -143,6 +143,12 @@ Stato: `aperta`, `in corso`, `decisa` (con data e scelta). Le voci decise restan
 - Da fare: il set sonda 2 e l'holdout v2 dovrebbero ridurre la distanza.
 - Origine: piano 006 passo 9.
 
+**T-15. Recall dell'anonimizzatore sotto NF-04 sull'holdout v2** — accettata per l'MVP (owner, 2026-12-01)
+- Oggi: sull'holdout v2 la recall di PERSONA è 0,9535 (minimo 0,97). Le persone indicate con le sole iniziali non sono riconosciute (0 su 6), quelle con cognome e nome invertiti arrivano a 0,88. La recall di PIVA è 0,9688 (minimo 0,99, una partita IVA mancata su 32). Il 40% dei documenti ha almeno un dato non mascherato.
+- Mitigazione: anteprima obbligatoria con approvazione esplicita prima di ogni invio al cloud (PRD F-11, INV-1). L'holdout v2 resta come set di non-regressione.
+- Da fare: un nuovo giro sulle iniziali e sui nomi invertiti, con un holdout v3 indipendente, quando ci sarà tempo. Con i clienti: le iniziali sono frequenti nei vostri atti? L'anteprima obbligatoria è accettabile nell'uso quotidiano?
+- Origine: piano 006 passo 14.
+
 **T-05. Contesto "nato/nata" fuori dal senso di nascita** — aperta
 - Oggi: "nata la questione…; 10/10/2010" produce una data di nascita falsa positiva.
 - Da fare: nessuna correzione prevista. È un limite noto.
