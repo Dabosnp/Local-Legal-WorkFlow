@@ -569,6 +569,19 @@ Conseguenze sul piano (esiti previsti dal passo 1):
 - Deviazioni dal piano (riepilogo): D4 ridotto al solo hash e Action che non legge il messaggio (`GET /drafts/current`, ADR 005 e 011); override di test in `tests/integration/compose.test-cloud.yml` invece che alla radice (altrimenti i test statici lo fonderebbero in `compose.yml`); test di sicurezza core in file nuovi `test_*_core.py`; `test_core_auth.py` e `test_logs_no_pii.py` ricevono solo `core_db_path`; `test_chat_completions.py` non tratta più il cloud come segnaposto; `anyio` come plugin pytest (già dipendenza transitiva); `mock_response` usa `[CF_1]`/`[CF_99]` invece di `[PERSONA_*]`; `docs/adr/003-cifratura-sqlite.md` non toccato.
 - Aperto: test manuale nel browser del passo 16, da eseguire dall'owner con lo stack in modalità di prova (`docs/operations.md`), esito da annotare qui.
 
+### Fix round 1 (2026-12-04)
+
+Commit e test:
+- Findings 1-2 (`9f8572e`): `repseudonymize` in `cloud/masking.py`; il turno utente è salvato in `turns` pseudonimizzato, anche per i valori sbloccati nella bozza (opzione a). Nuovo `ErrorCode.CLOUD_UNCERTAIN` (502, "Esito dell'invio non noto..."); in `approve.py` ogni eccezione dopo il commit write-ahead diventa `result` `uncertain` (error_type `internal`) con log `cloud_send` uncertain; `CancelledError` scrive il record sotto `asyncio.shield` e viene rilanciata. Test: `test_turn_after_remove_does_not_carry_the_unmasked_value_into_the_next_draft` (chat, PATCH remove, approve, secondo turno, approve = 200, valore reale assente dal secondo payload; verificato che fallisce senza fix), `test_unexpected_error_after_commit_is_recorded_as_uncertain`, `test_cancellation_after_commit_writes_uncertain_and_is_not_swallowed`.
+- Finding 3 (`c6f368e`): messaggio "Esito dell'invio non noto..." solo per la POST approve dell'Action (anche con corpo di errore assente). Test in `test_owui_actions.py` con `TimeoutError`.
+- Finding 4 (`b277d3b`): `AuditLog._decrypt_or_placeholder`, segnaposto "[non decifrabile]" per riga; test `test_damaged_blob_does_not_break_the_export` (200, `ALTERATO`).
+- Finding 5 (`31709a8`): `proposed_mapping` validata (`TOKEN.fullmatch`, tipo coerente, pseudonimi unici, altrimenti blocco `contract`); test parametrico.
+- Findings 6-8 (`219f6b7`): DEBT T-26 corretta; docstring di `test_fail_closed.py` e `test_mapping_leak.py` aggiornate (tabelle invarianti di TRD §3.3 e CLAUDE.md NON toccate: serve l'owner); `assert valore not in testo` sostituiti da `pytest.fail` con messaggio fisso.
+- Fix round 1, finding 10 (owner browser test) (`0f007bc`): il payload cloud non contiene più `temperature` (il provider usa il default; `litellm.drop_params` non attivato, i byte inviati restano quelli approvati). Test `test_payload_has_no_temperature`; nessun altro test né la fixture di smoke facevano asserzioni su temperature. Nota: la descrizione del payload nel piano (passo 11) cita ancora `temperature`, superata da questa correzione.
+- Finding 9: lavoro dell'owner, non toccato.
+
+Gate: `.un.ps1 test` 325 passed (core 260); `.un.ps1 test-security` 161 passed, 17 skipped (statici/unit) + 17 runtime passed + `test_egress.ps1` conforme; `check_secrets.py` e `check_image_pins.py` OK; ruff e `mypy --strict` verdi.
+
 ## Esito review
 
 ### Round 1 (2026-12-04, reviewer Opus): CHANGES REQUESTED
