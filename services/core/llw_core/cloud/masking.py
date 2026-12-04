@@ -150,3 +150,17 @@ def apply_masking(
         added += 1
 
     return MaskResult(out, new, free, count_tokens(out, known), added, removed)
+
+
+def repseudonymize(text: str, mapping: list[MappingRow], unmasked: list[str]) -> str:
+    """Put back the pseudonym of every value the author unmasked (F-12 remove).
+
+    Used before a turn is stored in the history, so that a later draft never carries a value
+    the author consented to send only in an earlier draft (INV-1).
+    """
+    free = {v.casefold() for v in unmasked}
+    rows = sorted((m for m in mapping if m.value.casefold() in free), key=lambda m: -len(m.value))
+    for row in rows:
+        pattern = re.compile(r"(?<!\w)" + re.escape(row.value) + r"(?!\w)", re.IGNORECASE)
+        text, _ = _replace_outside_tokens(text, pattern, row.pseudonym)
+    return text

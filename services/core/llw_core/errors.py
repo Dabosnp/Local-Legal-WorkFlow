@@ -37,6 +37,7 @@ class ErrorCode(StrEnum):
     CLOUD_UNAVAILABLE = "cloud_unavailable"
     CLOUD_TIMEOUT = "cloud_timeout"
     CLOUD_ERROR = "cloud_error"
+    CLOUD_UNCERTAIN = "cloud_uncertain"
 
 
 @dataclass(frozen=True)
@@ -146,6 +147,12 @@ CATALOG: Final[Mapping[ErrorCode, ErrorSpec]] = {
     ),
     ErrorCode.CLOUD_ERROR: ErrorSpec(
         502, "api_error", "Errore del servizio cloud. L'invio è annotato nel registro."
+    ),
+    ErrorCode.CLOUD_UNCERTAIN: ErrorSpec(
+        502,
+        "api_error",
+        "Esito dell'invio non noto: il testo approvato potrebbe essere stato inviato. "
+        "L'evento è annotato nel registro: controllarlo prima di riprovare.",
     ),
 }
 

@@ -7,6 +7,7 @@ transaction that moves `pending -> approved` and appends the `send` audit record
 (write-ahead). Only after the commit the gateway is called. Logs: ids, outcomes, durations.
 """
 
+import asyncio
 import logging
 import sqlite3
 import time
@@ -22,6 +23,7 @@ from llw_core.cloud import payload as payload_mod
 from llw_core.cloud.anonymizer_client import check_no_leftover
 from llw_core.cloud.drafts import DraftService
 from llw_core.cloud.litellm_client import CloudSendError, LiteLLMClient
+from llw_core.cloud.masking import repseudonymize
 from llw_core.cloud.reidentify import reidentify
 from llw_core.cloud.store import Draft, Store
 from llw_core.errors import CoreError, ErrorCode
@@ -111,15 +113,32 @@ class Approver:
 
         # Past this line the text may leave the studio: the audit record already exists.
         try:
-            result = await self._litellm.send(draft.payload)
-        except CloudSendError as exc:
-            await self._finish(draft, user, "failed", exc.outcome, error_type=exc.code.value)
-            self._log_send(draft, user, exc.outcome, started)
-            raise CoreError(exc.code) from None
-
-        reid = reidentify(result.content, mapping)
-        messages = payload_mod.messages_of(draft.payload)
-        turns = [("user", messages[-1]["content"]), ("assistant", result.content)]
+            try:
+                result = await self._litellm.send(draft.payload)
+            except CloudSendError as exc:
+                await self._finish(draft, user, "failed", exc.outcome, error_type=exc.code.value)
+                self._log_send(draft, user, exc.outcome, started)
+                raise CoreError(exc.code) from None
+            reid = reidentify(result.content, mapping)
+            messages = payload_mod.messages_of(draft.payload)
+            # The user turn is kept pseudonymized, also for values unmasked in this draft: a
+            # later draft must not carry a value consented to only here (INV-1).
+            user_turn = repseudonymize(messages[-1]["content"], mapping, list(draft.unmasked))
+            turns = [("user", user_turn), ("assistant", result.content)]
+        except CoreError:
+            raise
+        except BaseException as exc:
+            # The text may already have left: record an uncertain outcome, never a silent 500.
+            # Cancellation is not swallowed: the record is written under shield, then re-raised.
+            await asyncio.shield(
+                self._finish(draft, user, "failed", "uncertain", error_type="internal")
+            )
+            self._log_send(draft, user, "uncertain", started)
+            if isinstance(exc, asyncio.CancelledError):
+                raise
+            if not isinstance(exc, Exception):
+                raise
+            raise CoreError(ErrorCode.CLOUD_UNCERTAIN) from None
         warnings = list(reid.warnings)
         result_seq = await self._finish(
             draft,

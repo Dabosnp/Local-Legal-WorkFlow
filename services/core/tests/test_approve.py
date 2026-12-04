@@ -226,3 +226,74 @@ def test_logs_have_ids_and_outcomes_only(
     for value in (marker, NAME, CF, draft["payload_sha256"]):
         if value in out:
             pytest.fail("contenuto nei log")
+
+
+def test_turn_after_remove_does_not_carry_the_unmasked_value_into_the_next_draft(
+    settings: Settings, auth_headers: dict[str, str]
+) -> None:
+    # Review round 1, finding 1: chat -> remove -> approve -> second turn -> approve.
+    client, _, lite, draft = _setup(settings, auth_headers)
+    patched = client.patch(
+        f"/drafts/{draft['draft_id']}",
+        json={"expected_sha256": draft["payload_sha256"], "remove": ["[PERSONA_1]"]},
+        headers=headers(auth_headers),
+    )
+    assert patched.status_code == 200
+    first = _approve(
+        client, auth_headers, {**draft, "payload_sha256": patched.json()["payload_sha256"]}
+    )
+    assert first.status_code == 200
+    if NAME.encode() not in lite.requests[0].content:
+        pytest.fail("il valore sbloccato doveva essere nel primo invio")
+    r = client.post(
+        "/v1/chat/completions", json=chat_body("Un'altra domanda"), headers=headers(auth_headers)
+    )
+    assert r.status_code == 200
+    second_draft = client.get("/drafts/current", headers=headers(auth_headers)).json()
+    second = _approve(client, auth_headers, second_draft)
+    assert second.status_code == 200
+    assert len(lite.requests) == 2
+    if NAME.encode() in lite.requests[1].content:
+        pytest.fail("valore reale nel secondo payload")
+
+
+def test_unexpected_error_after_commit_is_recorded_as_uncertain(
+    settings: Settings, auth_headers: dict[str, str]
+) -> None:
+    # Review round 1, finding 2.
+    client, _, lite, draft = _setup(settings, auth_headers, FakeLiteLLM(raises=RuntimeError("x")))
+    r = _approve(client, auth_headers, draft)
+    assert r.status_code == 502 and r.json()["error"]["code"] == "cloud_uncertain"
+    assert "non noto" in r.json()["error"]["message"]
+    conn = _conn(client)
+    rows = conn.execute("SELECT event, outcome, error_type FROM audit_log ORDER BY seq").fetchall()
+    assert [tuple(x) for x in rows] == [
+        ("send", "pending", ""),
+        ("result", "uncertain", "internal"),
+    ]
+    assert conn.execute("SELECT state FROM drafts").fetchone()[0] == "failed"
+    assert len(lite.requests) == 1
+
+
+def test_cancellation_after_commit_writes_uncertain_and_is_not_swallowed(
+    settings: Settings, auth_headers: dict[str, str]
+) -> None:
+    client, _, _, draft = _setup(settings, auth_headers)
+    approver = client.app.state.approver  # type: ignore[attr-defined]
+    from llw_core.auth import UserContext
+
+    async def cancelled(_body: bytes) -> None:
+        raise asyncio.CancelledError
+
+    approver._litellm.send = cancelled
+
+    async def run() -> None:
+        ctx = UserContext(user_id="u-test", role="user", name="x", chat_id="chat-1")
+        await approver.approve(ctx, draft["draft_id"], draft["payload_sha256"])
+
+    with pytest.raises(asyncio.CancelledError):
+        asyncio.run(run())
+    conn = _conn(client)
+    rows = conn.execute("SELECT event, outcome FROM audit_log ORDER BY seq").fetchall()
+    assert [tuple(x) for x in rows] == [("send", "pending"), ("result", "uncertain")]
+    assert conn.execute("SELECT state FROM drafts").fetchone()[0] == "failed"
