@@ -571,4 +571,18 @@ Conseguenze sul piano (esiti previsti dal passo 1):
 
 ## Esito review
 
-(compilato dal reviewer)
+### Round 1 (2026-12-04, reviewer Opus): CHANGES REQUESTED
+
+Nessuna invariante violata. Verificati: unico percorso verso litellm (`approve`), ordine dei controlli, transazione write-ahead, nessun retry, gara tra approvazioni concorrenti, AES-GCM con AAD, HKDF, trigger, export solo admin, log in whitelist, Action come solo codice di collegamento, override di test senza egress. Deviazioni dichiarate accettate (D4 solo hash con `GET /drafts/current`, override in `tests/integration/`, file `test_*_core.py`, `mock_response` con `[CF_*]`).
+
+1. **MEDIA** — `cloud/approve.py:83-92`, `cloud/drafts.py:89`, `approve.py:121-122`: dopo una `remove` (F-12) il turno utente è salvato in `turns` con il valore reale; al turno successivo il controllo anti-fuga fallisce e ogni approvazione della chat dà 503 `anon_blocked`. Fix: (a) salvare i turni in forma pseudonimizzata (prima dello smascheramento) oppure (b) valori consentiti a livello di conversazione (cifrati), ereditati nelle nuove bozze e segnalati nell'anteprima. Test di regressione con la sequenza chat → remove → approve → secondo turno → approve.
+2. **MEDIA** — `cloud/approve.py:113-118`: solo `CloudSendError` è gestita dopo il commit write-ahead; altre eccezioni (anche `CancelledError`, parsing, `reidentify`) lasciano la bozza `approved` con solo il record `send` e un 500 generico. Fix: `except Exception` → `_finish(..., "failed", "uncertain", error_type="internal")`, log `cloud_send` `uncertain`, `CoreError(CLOUD_ERROR)` o codice "esito incerto"; considerare `try/finally`/`asyncio.shield` per `CancelledError`. Test.
+3. **MEDIA** — `config/openwebui/functions/approva_e_invia.py:53-57`, `:100-102`: su errore di trasporto/timeout della POST approve l'Action dice "Nessun dato è stato inviato", possibilmente falso. Fix: messaggio specifico per l'approve ("Esito dell'invio non noto: il testo potrebbe essere stato inviato. Controllare il registro prima di riprovare."). Test in `services/core/tests/test_owui_actions.py` con `urlopen` che solleva `TimeoutError`.
+4. **BASSA** — `audit/chain.py:186-202`, `api/admin.py:44-48`: un blob alterato nel registro fa fallire l'export (500). Fix: per riga, su `DecryptionError` segnaposto "[non decifrabile]" e continuare; `verify()` segna già `ALTERATO`. Test: 200 e `ALTERATO`.
+5. **BASSA** — `cloud/anonymizer_client.py:102-108`: `proposed_mapping` non validata (pseudonimo arbitrario, tipo incoerente col token). Fix: `TOKEN.fullmatch`, tipo coerente, pseudonimi unici, altrimenti `_block("contract")`. Test.
+6. **BASSA** — `docs/DEBT.md` T-26 descrive un comportamento errato: un `[PERSONA_1]` scritto a mano è bloccato (`anon_blocked`), non ri-identificato. Correggere; facoltativo messaggio dedicato o voce di debito UX.
+7. **BASSA** — `tests/security/test_fail_closed.py:12`, `test_mapping_leak.py:5-6`: docstring superate ("arriva con la fase 5"); puntare ai file `*_core.py`. (Tabella invarianti di TRD §3.3 e CLAUDE.md: solo con conferma dell'owner.)
+8. **BASSA** — `tests/security/test_fail_closed_core.py:269`, `services/core/tests/test_approve.py:57`, `:147`: `assert valore not in testo`; usare `if ...: pytest.fail("<messaggio fisso>")`.
+9. **DoD** (blocca la chiusura, non la review del codice): criteri di accettazione da spuntare; test nel browser del passo 16 dell'owner da annotare nel Log.
+
+Round 2: verifica di 1–8 e dei nuovi test; un secondo CHANGES REQUESTED va all'owner (WORKFLOW §7).
