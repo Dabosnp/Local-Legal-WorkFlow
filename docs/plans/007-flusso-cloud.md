@@ -599,3 +599,11 @@ Nessuna invariante violata. Verificati: unico percorso verso litellm (`approve`)
 9. **DoD** (blocca la chiusura, non la review del codice): criteri di accettazione da spuntare; test nel browser del passo 16 dell'owner da annotare nel Log.
 
 Round 2: verifica di 1–8 e dei nuovi test; un secondo CHANGES REQUESTED va all'owner (WORKFLOW §7).
+
+### Round 2 (2026-12-04, reviewer Opus): CHANGES REQUESTED — escalation all'owner (WORKFLOW §7)
+
+Nessuna invariante violata (INV-1, INV-4, INV-5, INV-11 verificate sul diff `a9a1538..HEAD`; nessun test indebolito; prove avversariali del round 1 rieseguite). Finding 2, 3, 4, 5, 6, 7, 8 e 10 (temperature, dal test dell'owner) risolti. Finding 9 aperto (lavoro dell'owner: criteri di accettazione, esito del test nel browser nel Log).
+
+1. **MEDIA** — `cloud/approve.py:126-127`: `repseudonymize` è applicata solo al turno utente; il turno `assistant` è salvato grezzo. Se il cloud ripete il valore sbloccato con `remove`, il valore reale entra in `turns` e il turno successivo è bloccato (503 `anon_blocked`), lo stesso sintomo del round 1. Fail-closed, nessuna fuga. Fix: `("assistant", repseudonymize(result.content, mapping, list(draft.unmasked)))` (all'utente resta `reid.text`); test di regressione con `FakeLiteLLM` che ripete il nome.
+
+Note non bloccanti: `cloud/masking.py:164` confini di parola in `repseudonymize` (valore attaccato a un carattere di parola non ri-mascherato; preesistente, si possono togliere i confini); documentazione superata: `temperature` nel passo 7 (riga 195), `cloud_uncertain` mancante in `docs/TRD.md:86` e nella tabella errori di `docs/operations.md`; `api/admin.py:46` ramo `AuditReadError` ora morto.
