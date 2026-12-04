@@ -577,7 +577,7 @@ Commit e test:
 - Finding 4 (`b277d3b`): `AuditLog._decrypt_or_placeholder`, segnaposto "[non decifrabile]" per riga; test `test_damaged_blob_does_not_break_the_export` (200, `ALTERATO`).
 - Finding 5 (`31709a8`): `proposed_mapping` validata (`TOKEN.fullmatch`, tipo coerente, pseudonimi unici, altrimenti blocco `contract`); test parametrico.
 - Findings 6-8 (`219f6b7`): DEBT T-26 corretta; docstring di `test_fail_closed.py` e `test_mapping_leak.py` aggiornate (tabelle invarianti di TRD §3.3 e CLAUDE.md NON toccate: serve l'owner); `assert valore not in testo` sostituiti da `pytest.fail` con messaggio fisso.
-- Fix round 1, finding 10 (owner browser test) (`0f007bc`): il payload cloud non contiene più `temperature` (il provider usa il default; `litellm.drop_params` non attivato, i byte inviati restano quelli approvati). Test `test_payload_has_no_temperature`; nessun altro test né la fixture di smoke facevano asserzioni su temperature. Nota: la descrizione del payload nel piano (passo 11) cita ancora `temperature`, superata da questa correzione.
+- Fix round 1, finding 10 (owner browser test; testo superato nel passo 7) (`0f007bc`): il payload cloud non contiene più `temperature` (il provider usa il default; `litellm.drop_params` non attivato, i byte inviati restano quelli approvati). Test `test_payload_has_no_temperature`; nessun altro test né la fixture di smoke facevano asserzioni su temperature. Nota: la descrizione del payload nel piano (passo 11) cita ancora `temperature`, superata da questa correzione.
 - Finding 9: lavoro dell'owner, non toccato.
 
 Gate: `.un.ps1 test` 325 passed (core 260); `.un.ps1 test-security` 161 passed, 17 skipped (statici/unit) + 17 runtime passed + `test_egress.ps1` conforme; `check_secrets.py` e `check_image_pins.py` OK; ruff e `mypy --strict` verdi.
@@ -615,3 +615,16 @@ Nessuna invariante violata (INV-1, INV-4, INV-5, INV-11 verificate sul diff `a9a
 1. **MEDIA** — `cloud/approve.py:126-127`: `repseudonymize` è applicata solo al turno utente; il turno `assistant` è salvato grezzo. Se il cloud ripete il valore sbloccato con `remove`, il valore reale entra in `turns` e il turno successivo è bloccato (503 `anon_blocked`), lo stesso sintomo del round 1. Fail-closed, nessuna fuga. Fix: `("assistant", repseudonymize(result.content, mapping, list(draft.unmasked)))` (all'utente resta `reid.text`); test di regressione con `FakeLiteLLM` che ripete il nome.
 
 Note non bloccanti: `cloud/masking.py:164` confini di parola in `repseudonymize` (valore attaccato a un carattere di parola non ri-mascherato; preesistente, si possono togliere i confini); documentazione superata: `temperature` nel passo 7 (riga 195), `cloud_uncertain` mancante in `docs/TRD.md:86` e nella tabella errori di `docs/operations.md`; `api/admin.py:46` ramo `AuditReadError` ora morto.
+
+### Round 3 (2026-12-04, reviewer Opus, round limitato autorizzato dall'owner): APPROVED
+
+Diff `cbc616d..HEAD` (`d524f1b` codice, `f629822` documentazione). Nessuna invariante violata; INV-1, INV-4, INV-5, INV-11 invariate (nessun nuovo log, nessun nuovo percorso verso litellm, `check_no_leftover` e payload approvato invariati). Nessun test rimosso, saltato o indebolito.
+
+1. Finding 1 risolto: `cloud/approve.py:127-129` salva il turno `assistant` ri-pseudonimizzato (all'utente resta `reid.text`); il test di regressione fallisce senza il fix; la prova avversariale del round 2 ora dà 200 sulla seconda approvazione.
+2. `repseudonymize` senza confini di parola (`cloud/masking.py:164-166`): sostituisce solo fuori dai token e solo i valori in `draft.unmasked`, quindi può solo aggiungere pseudonimi; `"Ottorino Bergamaschi2"` diventa `"[PERSONA_1]2"`. `test_repseudonymize.py` adeguato.
+3. `api/admin.py`: il ramo `AuditReadError` era morto; rimozione senza effetti.
+4. Documentazione: nota su `temperature` nel passo 7, `cloud_uncertain` in TRD §2.1 e `operations.md`; tabelle delle invarianti cambiate solo nella colonna Test, i tre file `*_core.py` esistono.
+
+Gate rieseguiti: core 264 passati; file `*_core.py`, `test_approve.py`, `test_repseudonymize.py` 63 passati; ruff e `mypy --strict` ok; prova avversariale 2 passati.
+
+Note non bloccanti: un valore sbloccato molto corto viene mascherato anche dentro altre parole nella storia salvata (solo funzionale). Finding 9 aperto (DoD, owner): criteri di accettazione da spuntare ed esito completo del test nel browser del passo 16 da annotare nel Log; blocca la chiusura del piano, non la review.
