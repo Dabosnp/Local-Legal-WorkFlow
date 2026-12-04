@@ -124,7 +124,9 @@ class Approver:
             # The user turn is kept pseudonymized, also for values unmasked in this draft: a
             # later draft must not carry a value consented to only here (INV-1).
             user_turn = repseudonymize(messages[-1]["content"], mapping, list(draft.unmasked))
-            turns = [("user", user_turn), ("assistant", result.content)]
+            # Same for the assistant turn: the cloud may repeat a value unmasked in this draft.
+            assistant_turn = repseudonymize(result.content, mapping, list(draft.unmasked))
+            turns = [("user", user_turn), ("assistant", assistant_turn)]
         except CoreError:
             raise
         except BaseException as exc:

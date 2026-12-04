@@ -11,11 +11,10 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, Query, Request
 from fastapi.responses import Response
 
-from llw_core.audit.chain import AuditLog, AuditReadError, AuditRow, VerifyResult
+from llw_core.audit.chain import AuditLog, AuditRow, VerifyResult
 from llw_core.audit.export import build_csv
 from llw_core.auth import UserContext, require_admin, require_internal_key
 from llw_core.cloud.store import Store
-from llw_core.errors import CoreError, ErrorCode
 
 _log = logging.getLogger("llw_core.audit")
 
@@ -41,11 +40,7 @@ async def audit_export(
     def work(conn: sqlite3.Connection) -> tuple[list[AuditRow], VerifyResult]:
         return audit.rows(conn), audit.verify(conn)
 
-    try:
-        rows, verification = await store.db.run(work)
-    except AuditReadError:
-        _log.error("audit_export", extra={"user_id": user.user_id, "outcome": "read_failed"})
-        raise CoreError(ErrorCode.INTERNAL_ERROR) from None
+    rows, verification = await store.db.run(work)
     _log.info(
         "audit_export",
         extra={

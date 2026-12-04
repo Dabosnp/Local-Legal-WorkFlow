@@ -161,6 +161,8 @@ def repseudonymize(text: str, mapping: list[MappingRow], unmasked: list[str]) ->
     free = {v.casefold() for v in unmasked}
     rows = sorted((m for m in mapping if m.value.casefold() in free), key=lambda m: -len(m.value))
     for row in rows:
-        pattern = re.compile(r"(?<!\w)" + re.escape(row.value) + r"(?!\w)", re.IGNORECASE)
+        # No word boundaries on purpose: a value glued to word characters is still re-masked
+        # (over-masking is harmless here; check_no_leftover keeps its own matching).
+        pattern = re.compile(re.escape(row.value), re.IGNORECASE)
         text, _ = _replace_outside_tokens(text, pattern, row.pseudonym)
     return text

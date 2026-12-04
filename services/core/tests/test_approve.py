@@ -259,6 +259,34 @@ def test_turn_after_remove_does_not_carry_the_unmasked_value_into_the_next_draft
         pytest.fail("valore reale nel secondo payload")
 
 
+def test_assistant_turn_repeating_the_unmasked_value_does_not_block_the_next_draft(
+    settings: Settings, auth_headers: dict[str, str]
+) -> None:
+    # Review round 2, finding 1: the cloud repeats the value unmasked with remove.
+    client, _, lite, draft = _setup(settings, auth_headers, FakeLiteLLM(f"Certo, {NAME}."))
+    patched = client.patch(
+        f"/drafts/{draft['draft_id']}",
+        json={"expected_sha256": draft["payload_sha256"], "remove": ["[PERSONA_1]"]},
+        headers=headers(auth_headers),
+    )
+    assert patched.status_code == 200
+    first = _approve(
+        client, auth_headers, {**draft, "payload_sha256": patched.json()["payload_sha256"]}
+    )
+    assert first.status_code == 200
+    if NAME not in first.json()["content"]:
+        pytest.fail("la risposta all'utente doveva contenere il valore")
+    r = client.post(
+        "/v1/chat/completions", json=chat_body("Un'altra domanda"), headers=headers(auth_headers)
+    )
+    assert r.status_code == 200
+    second_draft = client.get("/drafts/current", headers=headers(auth_headers)).json()
+    second = _approve(client, auth_headers, second_draft)
+    assert second.status_code == 200
+    if NAME.encode() in lite.requests[1].content:
+        pytest.fail("valore reale nel secondo payload")
+
+
 def test_unexpected_error_after_commit_is_recorded_as_uncertain(
     settings: Settings, auth_headers: dict[str, str]
 ) -> None:
