@@ -102,6 +102,12 @@ class AnonymizerClient:
     def _verify(parsed: _Response, known: list[MappingRow]) -> Analysis:
         mapping = [MappingRow(m.pseudonym, m.type, m.value) for m in parsed.proposed_mapping]
         by_pseudonym = {m.pseudonym: m for m in mapping}
+        if len(by_pseudonym) != len(mapping):
+            raise _block("contract")
+        for m in mapping:
+            shape = TOKEN.fullmatch(m.pseudonym)
+            if shape is None or shape.group(1) != m.type:
+                raise _block("contract")
         text = parsed.pseudonymized_text
         tokens = {m.group(0) for m in TOKEN.finditer(text)}
         if not tokens <= set(by_pseudonym):

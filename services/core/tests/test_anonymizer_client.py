@@ -142,3 +142,17 @@ async def test_short_values_are_not_checked_inside_words() -> None:
     )
     result = await _client(_json(body)).analyze("testo", "c", [])
     assert result.text.startswith("[PERSONA_1]")
+
+
+@pytest.mark.parametrize(
+    "mapping",
+    [
+        [{"pseudonym": "Ciao", "type": "PERSONA", "value": "Ottorino Bergamaschi"}],
+        [{"pseudonym": "[PERSONA_1]", "type": "CF", "value": "Ottorino Bergamaschi"}],
+        [{"pseudonym": "[PERSONA_1]", "type": "PERSONA", "value": "Ottorino Bergamaschi"}] * 2,
+    ],
+)
+async def test_invalid_proposed_mapping_blocks(mapping: list[dict[str, str]]) -> None:
+    with pytest.raises(CoreError) as info:
+        await _client(_json(_ok(mapping=mapping))).analyze("testo", "c", [])
+    assert info.value.code is ErrorCode.ANON_BLOCKED
