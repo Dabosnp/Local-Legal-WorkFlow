@@ -266,4 +266,6 @@ def test_inv11_context_passages_reach_litellm_only_pseudonymized_after_approval(
     draft = env.current()
     assert env.approve(draft).status_code == 200
     sent = lite.requests[0].content.decode()
-    assert "Verbale" in sent and other not in sent and name not in sent
+    assert "Verbale" in sent
+    if other in sent or name in sent:
+        pytest.fail("valore non pseudonimizzato nel payload")

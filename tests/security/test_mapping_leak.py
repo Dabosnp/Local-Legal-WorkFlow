@@ -3,7 +3,7 @@
 Checked here: repr/str/format of the objects that hold values, logs and output produced while
 running the rules over the whole synthetic corpus, exception messages, and (by AST) the absence
 of `logging` and `print` in the rule and pseudonymization modules. The core and the registry
-parts of INV-4 arrive with phase 5.
+parts of INV-4 are in ``test_mapping_leak_core.py``.
 """
 
 import ast

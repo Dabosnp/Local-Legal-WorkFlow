@@ -235,5 +235,5 @@ Stato: `aperta`, `in corso`, `decisa` (con data e scelta). Le voci decise restan
 - Origine: piano 007.
 
 **T-26. Segnaposto scritti a mano e residui non mascherati (R3, R5)** — aperta
-- Oggi: un testo che contiene già `[PERSONA_1]` scritto a mano viene trattato come segnaposto e ri-identificato nella risposta.
+- Oggi: un testo che contiene già `[PERSONA_1]` scritto a mano è bloccato dall'anonimizzatore (`anon_blocked`, token sconosciuto), non ri-identificato. Il messaggio d'errore è generico: un messaggio dedicato sarebbe un miglioramento UX.
 - Origine: piano 007.

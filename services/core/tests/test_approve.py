@@ -54,7 +54,8 @@ def test_happy_path_sends_exact_bytes_and_reidentifies(
     import hashlib
 
     assert hashlib.sha256(sent).hexdigest() == stored == draft["payload_sha256"]
-    assert NAME.encode() not in sent and CF.encode() not in sent
+    if NAME.encode() in sent or CF.encode() in sent:
+        pytest.fail("valore reale nel payload inviato")
     conn = _conn(client)
     assert conn.execute("SELECT state FROM drafts").fetchone()[0] == "sent"
     rows = conn.execute(
@@ -144,7 +145,8 @@ def test_real_value_in_payload_is_blocked_unless_unmasked_by_the_user(
     )
     r = _approve(client, auth_headers, draft, sha=pm.sha256_hex(leaked))
     assert r.status_code == 503 and lite.requests == []
-    assert NAME not in r.text
+    if NAME in r.text:
+        pytest.fail("valore reale nella risposta")
     # With the same value recorded as unmasked by the author (F-12 remove) it is accepted.
     conn.execute(
         "UPDATE drafts SET unmasked_enc=?",
