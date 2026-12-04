@@ -192,7 +192,7 @@ Regole comuni a tutti i passi:
 ### 7. Costruzione del payload, hash canonico e servizio bozze (con punto di estensione F-49/INV-11)
 
 - Test prima (`services/core/tests/test_drafts_service.py`):
-  - il payload è `{"model": <alias>, "messages": [system cloud, …contesto D1…, user pseudonimizzato], "max_tokens": …, "temperature": …}` serializzato in forma canonica (`json.dumps(sort_keys=True, separators=(",",":"), ensure_ascii=False).encode("utf-8")`); `payload_sha256` = SHA-256 di **quei byte**, che sono esattamente il corpo HTTP inviato al passo 11 (D17);
+  - il payload è `{"model": <alias>, "messages": [system cloud, …contesto D1…, user pseudonimizzato], "max_tokens": …, "temperature": …}` (SUPERATO: `temperature` è stato rimosso dal payload nel fix round 1, finding 10, `0f007bc`; qui resta il testo originale) serializzato in forma canonica (`json.dumps(sort_keys=True, separators=(",",":"), ensure_ascii=False).encode("utf-8")`); `payload_sha256` = SHA-256 di **quei byte**, che sono esattamente il corpo HTTP inviato al passo 11 (D17);
   - si pseudonimizza solo l'ultimo messaggio `user` del client; i `system` del client e i messaggi precedenti di Open WebUI non entrano nel payload (D1, D6); contenuto a parti → concatenazione delle parti testuali come nel locale;
   - con D1 = B: i turni precedenti (pseudonimizzati, letti da `turns`) entrano nel payload; i pseudonimi restano stabili tra i turni (F-14) tramite `known_entities`;
   - fornitore di contesto (`cloud/context.py`, `ContextProvider` con `passages(user, query) -> list[Passage]`): oggi `EmptyContextProvider`. Con un fornitore finto che restituisce un brano con marker, il brano passa dall'anonymizer **nella stessa chiamata** della domanda, compare nel payload solo pseudonimizzato e nella bozza; nessuna chiamata a `litellm` (INV-11);
@@ -581,6 +581,14 @@ Commit e test:
 - Finding 9: lavoro dell'owner, non toccato.
 
 Gate: `.un.ps1 test` 325 passed (core 260); `.un.ps1 test-security` 161 passed, 17 skipped (statici/unit) + 17 runtime passed + `test_egress.ps1` conforme; `check_secrets.py` e `check_image_pins.py` OK; ruff e `mypy --strict` verdi.
+
+### Fix round 2 (2026-12-04, round 3 limitato deciso dall'owner)
+
+Commit:
+- Codice (`d524f1b`): il turno `assistant` è salvato in `turns` ri-pseudonimizzato (`repseudonymize(result.content, mapping, list(draft.unmasked))`), all'utente resta `reid.text`; test `test_assistant_turn_repeating_the_unmasked_value_does_not_block_the_next_draft` (chat, PATCH remove, approve, secondo turno, approve = 200, nome assente dal secondo payload; verificato che fallisce senza fix). `repseudonymize` senza confini di parola (`check_no_leftover` invariato), test in `services/core/tests/test_repseudonymize.py`. Rimosso il ramo morto `AuditReadError` (e gli import inutilizzati) in `api/admin.py`; la classe resta in `audit/chain.py`.
+- Documentazione (commit docs di questo round): nota di superamento su `temperature` nel passo 7 (storia non riscritta); `cloud_uncertain` in `docs/TRD.md` §2.1 e nella tabella errori di `docs/operations.md`; tabelle invarianti di `CLAUDE.md` e `docs/TRD.md` §3.3: aggiunti `test_fail_closed_core.py` (INV-1, INV-11), `test_mapping_leak_core.py` (INV-4), `test_logs_no_pii_core.py` (INV-5), tutti esistenti; testo delle invarianti invariato.
+
+Gate: `.\run.ps1 test` verde (core 264 passed, anonymizer 325 passed, ruff e `mypy --strict` ok); `.\run.ps1 test-security` 161 passed, 17 skipped + 17 runtime passed + `test_egress.ps1` conforme; `check_secrets.py` e `check_image_pins.py` rc=0.
 
 ## Esito review
 

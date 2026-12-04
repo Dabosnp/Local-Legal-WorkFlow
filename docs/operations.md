@@ -145,6 +145,7 @@ L'anonymizer puo non mascherare iniziali ("M. Rossi"), nomi in ordine inverso o 
 | `cloud_unavailable` | `litellm` non raggiungibile: nessun invio | riprovare piu tardi |
 | `cloud_timeout` | nessuna risposta entro 120 s: **esito incerto**, il testo puo essere arrivato; il registro ha `uncertain` | non reinviare in automatico; verificare il registro prima di riprovare |
 | `cloud_error` | errore del provider; annotato nel registro | riprovare con una nuova bozza |
+| `cloud_uncertain` | esito dell'invio non noto | esito incerto, controllare il registro prima di riprovare |
 
 ### Registro degli invii (solo admin)
 

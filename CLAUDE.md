@@ -26,17 +26,17 @@ Regole operative del progetto "AI privata per lo studio legale". Il cosa è in [
 
 | ID | Invariante | Test |
 |---|---|---|
-| INV-1 | Nessun invio al cloud senza: pseudonimizzazione riuscita, bozza, approvazione, hash coerente | `tests/security/test_fail_closed.py` |
+| INV-1 | Nessun invio al cloud senza: pseudonimizzazione riuscita, bozza, approvazione, hash coerente | `tests/security/test_fail_closed.py`, `tests/security/test_fail_closed_core.py` |
 | INV-2 | Solo `litellm` e `webui` hanno una rete con accesso a internet; `core`, `anonymizer` e `ollama` non lo hanno (tranne `models-pull`). `webui` ha telemetria, aggiornamenti e download disattivati, verificati da test (ADR 004). `webui` non raggiunge `litellm` (rete `llm`) | `tests/security/test_egress.ps1` |
 | INV-3 | Chiavi provider solo in `litellm` | `tests/security/test_secrets.py` |
-| INV-4 | Tabella di corrispondenza mai nei log, nel registro, nel payload verso litellm | `tests/security/test_mapping_leak.py` |
-| INV-5 | Nessun testo in chiaro nei log | `tests/security/test_logs_no_pii.py` |
+| INV-4 | Tabella di corrispondenza mai nei log, nel registro, nel payload verso litellm | `tests/security/test_mapping_leak.py`, `tests/security/test_mapping_leak_core.py` |
+| INV-5 | Nessun testo in chiaro nei log | `tests/security/test_logs_no_pii.py`, `tests/security/test_logs_no_pii_core.py` |
 | INV-6 | Immagini fissate per versione/digest, mai `latest` | check in CI (`tests/security/check_image_pins.py`) |
 | INV-7 | Nessun dato reale di clienti nel repository | review + scan (`tests/security/check_secrets.py`) |
 | INV-8 | Il retrieval applica sempre il pre-filtro di accesso configurato nella query sull'indice, mai a posteriori; nell'MVP il filtro consente tutto (ADR 009). Gli endpoint amministrativi rispondono solo con chiave interna valida e ruolo admin Open WebUI | `tests/security/test_rag_permissions.py` (specifica in ADR 009) |
 | INV-9 | Nessuna citazione mostrata senza brano recuperato corrispondente | `tests/integration/test_citations.py` |
 | INV-10 | L'archivio è montato read-only e il core non vi scrive | `tests/security/test_archive_readonly.py` |
-| INV-11 | In modalità cloud nessun brano dell'archivio raggiunge litellm senza pseudonimizzazione e approvazione | `tests/security/test_fail_closed.py` |
+| INV-11 | In modalità cloud nessun brano dell'archivio raggiunge litellm senza pseudonimizzazione e approvazione | `tests/security/test_fail_closed.py`, `tests/security/test_fail_closed_core.py` |
 
 ## Decisioni dell'owner per l'MVP
 

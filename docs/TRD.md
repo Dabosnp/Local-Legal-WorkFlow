@@ -83,7 +83,7 @@ La logica sensibile (pseudonimizzazione, bozze, approvazione, ri-identificazione
   - `GET /drafts/current` → la bozza `pending` più recente dell'utente nella chat degli header (usata dall'Action, ADR 011).
   - `GET /drafts/{id}` → `{draft_id, state, expires_at, payload_sha256, preview_markdown, pseudonymized_messages, entity_counts}`; solo l'autore.
   - `PATCH /drafts/{id}` con `{expected_sha256, add:[{text,type}], remove:[pseudonimo]}` → aggiunta/rimozione mascherature (F-12); ricalcola impronta e anteprima; 409 `draft_changed` se l'impronta attesa non coincide, 422 se il valore non compare nel testo o il pseudonimo è sconosciuto.
-  - `POST /drafts/{id}/approve` con `{draft_sha256}` → `{content, warnings, audit_seq}`; vedi flusso 4.2. Codici: 404 `draft_not_found`, 403 `draft_forbidden` (solo autore, stessa chat), 409 `draft_already_used` o `draft_changed`, 410 `draft_expired`, 503 `audit_unavailable`, `cloud_unavailable`, 504 `cloud_timeout`, 502 `cloud_error`.
+  - `POST /drafts/{id}/approve` con `{draft_sha256}` → `{content, warnings, audit_seq}`; vedi flusso 4.2. Codici: 404 `draft_not_found`, 403 `draft_forbidden` (solo autore, stessa chat), 409 `draft_already_used` o `draft_changed`, 410 `draft_expired`, 503 `audit_unavailable`, `cloud_unavailable`, 504 `cloud_timeout`, 502 `cloud_error`, 502 `cloud_uncertain` (esito incerto dopo la scrittura nel registro).
   - Una nuova bozza nella stessa conversazione fa scadere le precedenti `pending`; scadenza `DRAFT_TTL_S` (24 ore), payload delle bozze non approvate cancellati dopo 7 giorni.
 - **Database (ADR 003, 011)**: SQLite `llw.db` nel volume `core-data` (`/data/core`), WAL, un solo worker; tabelle `conversations`, `mappings`, `drafts`, `turns`, `audit_log`; ogni colonna sensibile è un BLOB cifrato AES-GCM con AAD `tabella.colonna:<id>` e il registro delle colonne è verificato da test.
 - **Accesso e identità (ADR 009)**: il core accetta richieste solo con una chiave interna posseduta da `webui` (solo `webui` e `core`); l'identità dell'utente viene dagli header inoltrati da Open WebUI (`X-OpenWebUI-User-Id`, `-Name`, `-Email`, `-Role`, `X-OpenWebUI-Chat-Id`) e serve al registro (F-20). Gli endpoint admin (`/rag/status`, `/rag/reindex`, `/audit/export`) richiedono il ruolo `admin`.
@@ -188,17 +188,17 @@ I container solo su rete `internal: true` non possono pubblicare porte. `webui` 
 
 | ID | Invariante | Test |
 |---|---|---|
-| INV-1 | Nessun invio al cloud senza: pseudonimizzazione riuscita → bozza → approvazione → hash coerente | `tests/security/test_fail_closed.py` |
+| INV-1 | Nessun invio al cloud senza: pseudonimizzazione riuscita → bozza → approvazione → hash coerente | `tests/security/test_fail_closed.py`, `tests/security/test_fail_closed_core.py` |
 | INV-2 | Solo `litellm` e `webui` hanno una rete con accesso a internet; `core`, `anonymizer` e `ollama` non lo hanno (tranne il job `models-pull`). `webui` ha telemetria, aggiornamenti e download disattivati, verificati da test di configurazione (ADR 004). `webui` non raggiunge `litellm` (rete `llm` dedicata a core↔litellm) | `tests/security/test_egress.ps1` |
 | INV-3 | Chiavi provider solo in `litellm` | `tests/security/test_secrets.py` |
-| INV-4 | Tabella di corrispondenza mai nei log, nel registro, nel payload verso litellm | `tests/security/test_mapping_leak.py` |
-| INV-5 | Nessun testo in chiaro nei log | `tests/security/test_logs_no_pii.py` |
+| INV-4 | Tabella di corrispondenza mai nei log, nel registro, nel payload verso litellm | `tests/security/test_mapping_leak.py`, `tests/security/test_mapping_leak_core.py` |
+| INV-5 | Nessun testo in chiaro nei log | `tests/security/test_logs_no_pii.py`, `tests/security/test_logs_no_pii_core.py` |
 | INV-6 | Immagini fissate per versione/digest, mai `latest` | check in CI |
 | INV-7 | Nessun dato reale di clienti nel repository | review + scan |
 | INV-8 | Il retrieval applica sempre il pre-filtro di accesso configurato nella query sull'indice, mai a posteriori; nell'MVP il filtro consente tutto (ADR 009). Gli endpoint amministrativi rispondono solo con chiave interna valida e ruolo admin Open WebUI. | `tests/security/test_rag_permissions.py` |
 | INV-9 | Nessuna citazione mostrata senza brano recuperato corrispondente | `tests/integration/test_citations.py` |
 | INV-10 | L'archivio è montato read-only e il core non vi scrive | `tests/security/test_archive_readonly.py` |
-| INV-11 | In modalità cloud nessun brano dell'archivio raggiunge litellm senza pseudonimizzazione e approvazione | `tests/security/test_fail_closed.py` |
+| INV-11 | In modalità cloud nessun brano dell'archivio raggiunge litellm senza pseudonimizzazione e approvazione | `tests/security/test_fail_closed.py`, `tests/security/test_fail_closed_core.py` |
 
 ### 3.4 Hardening container
 
