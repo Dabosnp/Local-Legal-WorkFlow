@@ -50,11 +50,17 @@ def _call(method, url, headers, payload=None):
         return 0, {}
 
 
-def _error_text(body):
+UNKNOWN_OUTCOME = (
+    "Esito dell'invio non noto: il testo potrebbe essere stato inviato. "
+    "Controllare il registro prima di riprovare."
+)
+
+
+def _error_text(body, fallback="Il servizio non risponde. Nessun dato è stato inviato."):
     error = body.get("error") if isinstance(body, dict) else None
     if isinstance(error, dict) and isinstance(error.get("message"), str):
         return error["message"]
-    return "Il servizio non risponde. Nessun dato è stato inviato."
+    return fallback
 
 
 class Action:
@@ -98,7 +104,9 @@ class Action:
             {"draft_sha256": sha},
         )
         if status != 200:
-            await self._status(__event_emitter__, _error_text(result), True)
+            # After the POST the text may already have left: never claim "nothing sent"
+            # when the core gave no answer of its own.
+            await self._status(__event_emitter__, _error_text(result, UNKNOWN_OUTCOME), True)
             return None
         text = "\n\n---\n\n**Risposta del cloud (nomi ripristinati su questo computer)**\n\n"
         text += str(result.get("content", ""))

@@ -91,6 +91,7 @@ class FakeCore:
     def __init__(self, approve_status: int = 200) -> None:
         self.calls: list[tuple[str, str, dict[str, str], Any]] = []
         self.approve_status = approve_status
+        self.approve_raises: Exception | None = None
 
     def urlopen(self, request: urllib.request.Request, timeout: float = 0) -> Any:
         body = json.loads(request.data) if request.data else None  # type: ignore[arg-type]
@@ -101,6 +102,8 @@ class FakeCore:
         if url.endswith("/current"):
             return _Resp({"draft_id": "d" * 36, "payload_sha256": "a" * 64})
         if url.endswith("/approve"):
+            if self.approve_raises is not None:
+                raise self.approve_raises
             if self.approve_status != 200:
                 err = {"error": {"message": "L'anteprima non corrisponde più.", "code": "x"}}
                 raise urllib.error.HTTPError(
@@ -184,6 +187,15 @@ def test_core_error_message_is_shown_without_details(core: FakeCore) -> None:
     harness = Harness([True])
     _run(_load("approva_e_invia.py"), harness)
     assert harness.events[-1]["data"]["description"] == "L'anteprima non corrisponde più."
+    assert not any(e["type"] == "message" for e in harness.events)
+
+
+def test_approve_transport_error_says_outcome_unknown_not_nothing_sent(core: FakeCore) -> None:
+    core.approve_raises = TimeoutError()
+    harness = Harness([True])
+    _run(_load("approva_e_invia.py"), harness)
+    text = harness.events[-1]["data"]["description"]
+    assert "non noto" in text and "Nessun dato è stato inviato" not in text
     assert not any(e["type"] == "message" for e in harness.events)
 
 
