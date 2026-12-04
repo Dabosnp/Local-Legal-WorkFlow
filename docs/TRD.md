@@ -80,11 +80,14 @@ La logica sensibile (pseudonimizzazione, bozze, approvazione, ri-identificazione
   - `POST /rag/reindex` → reindicizzazione completa o di una sottocartella. Solo admin Open WebUI (ADR 009).
   - `GET /rag/source/{chunk_id}` → file, pagina ed estratto del brano citato, previa verifica della chiave interna (ADR 009).
 - **Endpoint bozze**
-  - `GET /drafts/{id}` → testo pseudonimizzato, entità, hash SHA-256.
-  - `PATCH /drafts/{id}` → aggiunta/rimozione mascherature; ricalcola l'hash.
-  - `POST /drafts/{id}/approve` → vedi flusso 4.2.
+  - `GET /drafts/current` → la bozza `pending` più recente dell'utente nella chat degli header (usata dall'Action, ADR 011).
+  - `GET /drafts/{id}` → `{draft_id, state, expires_at, payload_sha256, preview_markdown, pseudonymized_messages, entity_counts}`; solo l'autore.
+  - `PATCH /drafts/{id}` con `{expected_sha256, add:[{text,type}], remove:[pseudonimo]}` → aggiunta/rimozione mascherature (F-12); ricalcola impronta e anteprima; 409 `draft_changed` se l'impronta attesa non coincide, 422 se il valore non compare nel testo o il pseudonimo è sconosciuto.
+  - `POST /drafts/{id}/approve` con `{draft_sha256}` → `{content, warnings, audit_seq}`; vedi flusso 4.2. Codici: 404 `draft_not_found`, 403 `draft_forbidden` (solo autore, stessa chat), 409 `draft_already_used` o `draft_changed`, 410 `draft_expired`, 503 `audit_unavailable`, `cloud_unavailable`, 504 `cloud_timeout`, 502 `cloud_error`.
+  - Una nuova bozza nella stessa conversazione fa scadere le precedenti `pending`; scadenza `DRAFT_TTL_S` (24 ore), payload delle bozze non approvate cancellati dopo 7 giorni.
+- **Database (ADR 003, 011)**: SQLite `llw.db` nel volume `core-data` (`/data/core`), WAL, un solo worker; tabelle `conversations`, `mappings`, `drafts`, `turns`, `audit_log`; ogni colonna sensibile è un BLOB cifrato AES-GCM con AAD `tabella.colonna:<id>` e il registro delle colonne è verificato da test.
 - **Accesso e identità (ADR 009)**: il core accetta richieste solo con una chiave interna posseduta da `webui` (solo `webui` e `core`); l'identità dell'utente viene dagli header inoltrati da Open WebUI (`X-OpenWebUI-User-Id`, `-Name`, `-Email`, `-Role`, `X-OpenWebUI-Chat-Id`) e serve al registro (F-20). Gli endpoint admin (`/rag/status`, `/rag/reindex`, `/audit/export`) richiedono il ruolo `admin`.
-- **Registro**: `GET /audit/export?format=csv` (solo admin). Record con hash concatenato (ognuno include l'hash del precedente) per renderlo tamper-evident.
+- **Registro**: `GET /audit/export?format=csv` (solo admin; CSV UTF-8 con BOM, separatore `;`, colonna `integrita`). Due record per invio (`send` scritto nella stessa transazione dell'approvazione e prima della chiamata, `result` dopo). Catena HMAC-SHA256 con chiave derivata da `audit_db_key` (HKDF, `llw/audit-chain/v1`) e trigger che bloccano UPDATE e DELETE; il testo inviato è pseudonimizzato e cifrato. Comando `.\run.ps1 audit-export`.
 - **Salute**: `GET /health` (liveness), `GET /ready` (dipendenze raggiungibili). Nessun contenuto.
 
 ### 2.2 `anonymizer`
@@ -262,10 +265,11 @@ sequenceDiagram
     U->>W: (opzionale) modifica mascherature
     U->>W: Approva e invia
     W->>C: POST /drafts/{id}/approve
-    C->>C: verifica stato + hash
-    C->>L: testo pseudonimizzato
+    C->>C: verifica autore, stato, scadenza, hash (anche sui byte decifrati), anti-fuga
+    C->>C: registro `send` (write-ahead) + stato approved, stessa transazione
+    C->>L: byte esatti della bozza (nessun retry)
     L-->>C: risposta
-    C->>C: ri-identifica, segnala tag non riconciliati, scrive registro
+    C->>C: ri-identifica, segnala tag non riconciliati, registro `result`, turni cifrati
     C-->>W: risposta con nomi reali
   end
 ```
@@ -273,7 +277,7 @@ sequenceDiagram
 ## 5. Configurazione
 
 - Un solo `.env` (da `.env.example` commentato), validato all'avvio con pydantic-settings: configurazione non valida → il servizio non parte.
-- Variabili principali: `LOCAL_MODEL`, `USE_GPU`, `BIND_ADDRESS`, `CLOUD_PROVIDER`, `CLOUD_MODEL`, `ANON_TIMEOUT_S`, `AUDIT_DB_KEY_FILE`.
+- Variabili principali: `LOCAL_MODEL`, `USE_GPU`, `BIND_ADDRESS`, `CLOUD_PROVIDER`, `CLOUD_MODEL` (modello reale, registrato nel registro; LiteLLM espone l'alias `studio-cloud`), `ANON_TIMEOUT_S` (25 s), `CLOUD_TIMEOUT_S` (120 s), `DRAFT_TTL_S` (86400 s), `PREVIEW_LEGEND`, `AUDIT_DB_KEY_FILE`.
 - Variabili RAG: `ARCHIVE_PATH` (percorso Windows della cartella), `ARCHIVE_PATH_PATTERN` (es. `{cliente}/{fascicolo}/**`), `ARCHIVE_SCAN_INTERVAL_S`, `EMBED_MODEL`, `RERANK_ENABLED`, `TOP_K`, `RELEVANCE_THRESHOLD`, `INGEST_SCHEDULE` (finestra oraria per indicizzazioni pesanti).
 - Il volume `rag-index` è incluso nel backup (F-34); la cartella dell'archivio no, è dello studio.
 - Segreti come file in `secrets/` (esclusa da git), montati come Docker secrets (ADR 002). `run.ps1 up` legge da `.env` solo `ANTHROPIC_API_KEY` e `LITELLM_MASTER_KEY` e li scrive in `secrets/` senza BOM né newline finale; la chiave Anthropic è montata solo in `litellm`, che la esporta con un entrypoint wrapper e la legge con `os.environ/`. Mai `env_file: .env`.
@@ -342,3 +346,4 @@ sequenceDiagram
 | 007 | Soglie di qualità RAG e tolleranza di regressione | Aperta — dopo la prima misura |
 | 008 | Accesso a un archivio su NAS/cartella di rete da Docker Desktop | Aperta |
 | 009 | Nessun permesso per fascicolo nell'MVP; identità dagli header di Open WebUI; INV-8 rivista | Accettata |
+| 011 | Flusso cloud: bozze, approvazione vincolata all'hash, contesto, registro tamper-evident | Accettata |

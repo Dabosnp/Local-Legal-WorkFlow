@@ -17,7 +17,7 @@ cp .env.example .env     # poi compilare .env
 .\run.ps1 models-pull   # scarica i modelli locali
 ```
 
-Aprire `http://127.0.0.1:3000`, creare il primo account (admin) e scegliere il modello `studio-locale`. `archivio-locale` e `studio-cloud-anonimizzato` sono per ora segnaposto: rispondono che la modalita non e ancora disponibile. Per i test: `.\run.ps1 test`.
+Aprire `http://127.0.0.1:3000`, creare il primo account (admin) e scegliere il modello `studio-locale`. `archivio-locale` e per ora un segnaposto. `studio-cloud-anonimizzato` crea una bozza con anteprima e invia al cloud solo dopo l'approvazione esplicita (installare le due Action: vedi `docs/operations.md`, sezione Modalita cloud anonimizzata; `.\run.ps1 audit-export` esporta il registro degli invii). Per i test: `.\run.ps1 test`.
 
 ## Comandi di `run.ps1`
 

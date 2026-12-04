@@ -92,9 +92,9 @@ Stato: `aperta`, `in corso`, `decisa` (con data e scelta). Le voci decise restan
 - Domanda: queste funzioni mancano agli utenti?
 - Origine: piano 004.
 
-**F-23. Messaggio di sistema della chat locale** — aperta
-- Oggi: il prompt fisso dice che nessun dato è inviato a servizi esterni.
-- Domanda: quando arriva la modalità cloud (fase 5), come va comunicato agli utenti cosa esce dallo studio e cosa no?
+**F-23. Messaggio di sistema della chat locale** — decisa (piano 007, D14)
+- Oggi: il prompt locale dice che "in questa modalità le richieste sono elaborate solo sul computer dello studio e non vengono inviate a servizi esterni"; cosa esce in modalità cloud lo mostra l'anteprima e lo spiega `docs/operations.md`.
+- Domanda residua: servono istruzioni scritte per gli utenti dello studio? Da chiedere ai clienti.
 - Origine: piano 004.
 
 **F-24. Affidabilità misurata su dati sintetici** — aperta
@@ -123,9 +123,8 @@ Stato: `aperta`, `in corso`, `decisa` (con data e scelta). Le voci decise restan
 - Da fare: ricontrollare a ogni cambio di revisione.
 - Origine: ADR 010.
 
-**T-04. Offset in code point Python** — aperta
-- Oggi: gli offset non sono convertiti per i client UTF-16 e per i byte.
-- Da fare: gestirli nella fase 5 (anteprima).
+**T-04. Offset in code point Python** — chiusa per l'MVP (piano 007)
+- Oggi: l'anteprima è resa nel core dal testo pseudonimizzato; nessun offset esce dal core.
 - Origine: piano 005.
 
 **T-06. Propagazione del cognome da solo ("il Rossi")** — da confermare in review
@@ -195,3 +194,46 @@ Stato: `aperta`, `in corso`, `decisa` (con data e scelta). Le voci decise restan
 - Oggi: il repository non è mai stato pubblicato, quindi i job (compreso `eval-anon`) non sono mai stati visti verdi.
 - Da fare: controllarli al primo push.
 - Origine: piani 005 e 006.
+
+### B3. Flusso cloud (piano 007)
+
+**T-18. Limite di spesa nel core** — aperta
+- Oggi: ADR 002 prevedeva un budget in LiteLLM, non applicabile senza database; il core registra solo il costo di ogni invio.
+- Da fare: un limite giornaliero o mensile nel core, con soglia da chiedere ai clienti.
+- Origine: piano 007 (D16).
+
+**T-19. Conservazione di bozze, tabella di corrispondenza e registro** — aperta (anche funzionale)
+- Oggi: bozza approvabile 24 ore, payload delle bozze non approvate cancellato dopo 7 giorni, mappatura e turni finché esiste la conversazione, registro senza scadenza.
+- Domanda per i clienti: per quanto tempo conservare e chi può cancellare.
+- Origine: piano 007 (D11).
+
+**T-20. Allegati e messaggi di sistema esclusi in modalità cloud** — aperta
+- Oggi: gli allegati (F-05) e i messaggi `system` del client non entrano nel payload cloud; solo l'ultimo messaggio dell'utente viene anonimizzato.
+- Da fare: decidere se pseudonimizzare e includere gli allegati.
+- Origine: piano 007 (D6).
+
+**T-21. Legenda dell'anteprima in Open WebUI** — aperta
+- Oggi: la legenda segnaposto-valore reale è nel messaggio di anteprima, quindi nella cronologia di Open WebUI (che già contiene il testo originale). Si può spegnere con `PREVIEW_LEGEND=false`.
+- Origine: piano 007 (D3).
+
+**T-22. Approvazione basata sulla bozza più recente** — aperta
+- Oggi: l'Action non legge il messaggio (prototipo del passo 1): approva la bozza `pending` più recente della chat dopo una conferma con identificativo e impronta. Un utente potrebbe approvare per errore una bozza diversa da quella che ha sotto gli occhi se ne ha creata un'altra nel frattempo (le precedenti scadono).
+- Da fare: verificare nel browser il comportamento con chat lunghe; valutare un identificativo del messaggio lato core.
+- Origine: piano 007 (ADR 011).
+
+**T-23. Header d'identità non firmati anche per l'approvazione** — aperta
+- Oggi: come T-13; un admin di Open WebUI può approvare a nome di altri tramite una Function.
+- Origine: piano 007 (R6).
+
+**T-24. Esito `uncertain`** — aperta
+- Oggi: dopo un timeout verso il cloud il testo può essere arrivato al provider; il registro lo segna `uncertain` e non c'è reinvio automatico. Manca una procedura per l'utente (verificare il registro, reinviare).
+- Origine: piano 007 (R4).
+
+**T-25. Troncamento della coda del registro** — aperta
+- Oggi: la catena HMAC rileva modifiche, cancellazioni nel mezzo e riordini, ma non l'eliminazione delle ultime righe.
+- Da fare: ancorare periodicamente l'ultimo MAC fuori dal database (backup).
+- Origine: piano 007.
+
+**T-26. Segnaposto scritti a mano e residui non mascherati (R3, R5)** — aperta
+- Oggi: un testo che contiene già `[PERSONA_1]` scritto a mano viene trattato come segnaposto e ri-identificato nella risposta.
+- Origine: piano 007.

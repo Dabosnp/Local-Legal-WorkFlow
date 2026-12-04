@@ -91,6 +91,7 @@ services:
       ANON_TIMEOUT_S: ${ANON_TIMEOUT_S:-25}
       CLOUD_TIMEOUT_S: ${CLOUD_TIMEOUT_S:-120}
       DRAFT_TTL_S: ${DRAFT_TTL_S:-86400}
+      PREVIEW_LEGEND: ${PREVIEW_LEGEND:-true}
     secrets: [litellm_master_key, core_internal_key, audit_db_key]
     volumes:
       - core-data:/data/core

@@ -1,6 +1,6 @@
 # 007 — Flusso cloud anonimizzato: bozze, anteprima obbligatoria, approvazione, invio, ri-identificazione e registro (fase 5)
 
-Stato: APPROVATO (owner, 2026-12-01)
+Stato: IN REVIEW (2026-12-04; approvato dall'owner il 2026-12-01)
 Requisiti: F-02 (modalità Cloud reale), F-10 (tramite anonymizer), F-11, F-12 (Should, vedi D7), F-13, F-14, F-15, F-16, F-17, F-20, F-21, F-22, F-49 (solo punto di estensione: il RAG arriva in fase 6), NF-02, NF-05, NF-09 (PRD) · Sezioni TRD: 1.2, 2.1, 2.4, 2.5, 3.3, 4.2, 5, 7, 8
 Criticità: **critica** (fail-closed INV-1/INV-11, mapping INV-4, log INV-5, registro, segreti (uso nuovo di `audit_db_key`), configurazione di `litellm`, Function eseguita dentro `webui`)
 Branch: `feat/007-flusso-cloud`, da `main` a `07fd263`
@@ -561,6 +561,13 @@ Conseguenze sul piano (esiti previsti dal passo 1):
 - Passo 17 in corso, NON committato (lavoro in sospeso nel working tree): `docs/adr/011-flusso-cloud.md` (nuovo), `docs/TRD.md`, `docs/DEBT.md`, `docs/operations.md`, `README.md`, `CLAUDE.md`, `compose.yml` e `.env.example` (variabile `PREVIEW_LEGEND`).
 - Resta da fare: verificare i diff dei file sopra (CLAUDE.md normalizzato a LF), compilare questo Log (passi, verifiche, deviazioni), Stato IN REVIEW, controllare `docs/licenses.md` (nessuna nuova dipendenza), eseguire `.un.ps1 test`, `.un.ps1 test-security`, `check_secrets.py`, `check_image_pins.py`, poi un commit unico per il passo 17.
 - Deviazioni da annotare nel Log finale: D4 ridotto al solo hash e Action senza lettura del messaggio (`GET /drafts/current`); override di test in `tests/integration/compose.test-cloud.yml` invece che alla radice (altrimenti i test statici lo fonderebbero in `compose.yml`); test di sicurezza core in file nuovi `test_*_core.py`; `tests/security/test_core_auth.py` e `test_logs_no_pii.py` ricevono solo `core_db_path`; `test_chat_completions.py` non tratta più il cloud come segnaposto; `anyio` come plugin pytest (nessuna nuova dipendenza); `mock_response` usa `[CF_1]`/`[CF_99]`; `docs/adr/003-cifratura-sqlite.md` non toccato.
+
+### Passo 17 — documentazione, debito e Stato (2026-12-04)
+
+- File: `docs/adr/011-flusso-cloud.md` (nuovo, Accettata), `docs/TRD.md` (§2.1 bozze, DB, registro; §4.2; §5; §9), `docs/DEBT.md` (T-04 chiusa, F-23 decisa, nuove T-18…T-26), `docs/operations.md` (modalità cloud, Action, errori, registro, provider finto, test manuale), `README.md`, `CLAUDE.md` (Stato, ADR 011, comando `audit-export`), `compose.yml` e `.env.example` (`PREVIEW_LEGEND`, già letta da `settings.py`). ADR 005 con l'esito del prototipo era già nel commit del passo 1/14. `docs/licenses.md` invariato: nessuna nuova dipendenza.
+- Verifiche (stack attivo in configurazione normale, `litellm` con `egress`): `.\run.ps1 test` verde (core e anonymizer: ruff, format, mypy, pytest; anonymizer 325 passati); `.\run.ps1 test-security` verde (161 statici/unit + 17 runtime, `test_egress.ps1` "Esito: conforme"); `check_secrets.py` e `check_image_pins.py` con esito 0.
+- Deviazioni dal piano (riepilogo): D4 ridotto al solo hash e Action che non legge il messaggio (`GET /drafts/current`, ADR 005 e 011); override di test in `tests/integration/compose.test-cloud.yml` invece che alla radice (altrimenti i test statici lo fonderebbero in `compose.yml`); test di sicurezza core in file nuovi `test_*_core.py`; `test_core_auth.py` e `test_logs_no_pii.py` ricevono solo `core_db_path`; `test_chat_completions.py` non tratta più il cloud come segnaposto; `anyio` come plugin pytest (già dipendenza transitiva); `mock_response` usa `[CF_1]`/`[CF_99]` invece di `[PERSONA_*]`; `docs/adr/003-cifratura-sqlite.md` non toccato.
+- Aperto: test manuale nel browser del passo 16, da eseguire dall'owner con lo stack in modalità di prova (`docs/operations.md`), esito da annotare qui.
 
 ## Esito review
 

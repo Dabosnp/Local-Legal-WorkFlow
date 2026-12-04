@@ -87,7 +87,7 @@ Il core espone a Open WebUI tre modelli (`GET /v1/models`):
 2. Aprire `http://127.0.0.1:3000` e creare il primo account (diventa admin).
 3. Pannello di amministrazione, Impostazioni, Connessioni: una sola connessione OpenAI verso `http://core:8000/v1`, con i tre modelli.
 4. Nuova chat con `studio-locale`: "Ciao, rispondi in una frase". La risposta arriva in streaming e il pulsante di stop interrompe la generazione.
-5. Scegliere `archivio-locale` e poi `studio-cloud-anonimizzato`: compare il messaggio "non ancora disponibile".
+5. Scegliere `archivio-locale`: compare il messaggio "non ancora disponibile". Per `studio-cloud-anonimizzato` vedi la sezione "Modalita cloud anonimizzata".
 6. `docker compose stop ollama`, inviare un messaggio con `studio-locale`: compare l'errore italiano "Il modello locale non e raggiungibile..."; poi `docker compose start ollama`. Provare anche a fermare ollama durante una risposta lunga (errore a meta stream).
 7. `.\run.ps1 logs`: nessun testo dei messaggi; `user_id` nei log del core uguale all'id dell'utente.
 8. Facoltativo (F-04): creare un secondo utente non admin e verificare che non veda la chat del primo.
@@ -97,7 +97,7 @@ Il core espone a Open WebUI tre modelli (`GET /v1/models`):
 Con lo stack attivo e il modello scaricato:
 
 ```powershell
-$env:LLW_RUNTIME_TESTS='1'; uv run --project services/core pytest tests/integration -m docker -v; Remove-Item Env:LLW_RUNTIME_TESTS
+$env:LLW_RUNTIME_TESTS='1'; uv run --project services/core pytest tests/integration/test_chat_local_smoke.py -m docker -v; Remove-Item Env:LLW_RUNTIME_TESTS
 ```
 
 Il test fallisce (non viene saltato) se un container non e attivo o il modello manca. Verifica anche che il prompt non compaia in nessun log.
@@ -105,6 +105,74 @@ Il test fallisce (non viene saltato) se un container non e attivo o il modello m
 ### Latenza su CPU
 
 Misure sulla macchina di sviluppo con `qwen3:1.7b`, `think` disattivato, `max_tokens` 32: primo token circa 3,3 s al primo caricamento del modello, circa 0,2 s a modello caldo. Con modelli piu grandi o prompt lunghi i tempi crescono; i timeout sono `OLLAMA_CONNECT_TIMEOUT_S` (5 s) e `OLLAMA_READ_TIMEOUT_S` (300 s).
+
+## Modalita cloud anonimizzata (`studio-cloud-anonimizzato`, piano 007, ADR 011)
+
+### Cosa esce e cosa no
+
+1. Scrivendo un messaggio, il core lo invia **solo all'anonymizer** (locale), che sostituisce i dati identificativi con segnaposto `[TIPO_N]` (`[PERSONA_1]`, `[CF_2]`...). Nulla va al cloud.
+2. Il core crea una **bozza** e risponde con l'**anteprima**: il testo esatto che uscirebbe, con i segnaposto evidenziati, un riepilogo (per esempio "1 codice fiscale, 2 persone"), la legenda segnaposto/valore reale (visibile solo su questo computer) e l'impronta della bozza.
+3. Solo l'azione **Approva e invia** spedisce la bozza, tramite `litellm`. Senza di essa non esce nulla. Gli allegati e i messaggi di sistema del client non vengono mai inviati; la cronologia di Open WebUI nemmeno (il core tiene una cronologia cloud pseudonimizzata e cifrata per ogni chat).
+4. La risposta torna con i nomi ripristinati su questo computer. Segnaposto sconosciuti o alterati restano come sono e compare un avviso.
+5. Ogni invio e scritto nel registro (due righe: `send` prima della chiamata, `result` dopo).
+
+L'anonymizer puo non mascherare iniziali ("M. Rossi"), nomi in ordine inverso o societa senza forma giuridica: leggere sempre l'anteprima prima di approvare.
+
+### Installare le Action (una tantum, serve un admin di Open WebUI)
+
+1. Pannello di amministrazione, Funzioni, Importa (o "+" e incolla il codice): `config/openwebui/functions/approva_e_invia.py` e `config/openwebui/functions/modifica_mascherature.py`.
+2. Abilitarle e associarle al modello `studio-cloud-anonimizzato` (Modelli, modifica, Azioni) oppure abilitarle globalmente.
+3. Le Action contengono solo codice di collegamento: leggono la chiave interna da `/run/secrets/core_internal_key` e chiamano `http://core:8000/drafts/...`. Non leggono il testo del messaggio (prototipo del piano 007: il browser non lo passa in modo affidabile): il core sceglie la bozza piu recente dell'utente in quella chat.
+
+### Uso
+
+1. Nuova chat con `studio-cloud-anonimizzato`, scrivere il messaggio, leggere l'anteprima.
+2. Correzione (facoltativa): azione **Modifica mascherature**: "1" per mascherare un testo non coperto (indicare testo e tipo), "2" per togliere un segnaposto (il valore verra inviato in chiaro: conferma esplicita; viene contato nel registro).
+3. Azione **Approva e invia**: la finestra mostra identificativo breve e impronta della bozza (devono coincidere con l'ultima riga dell'anteprima); confermare. La risposta si aggiunge sotto l'anteprima.
+4. Dopo l'invio la bozza non e piu approvabile (409). Una bozza scade dopo 24 ore (`DRAFT_TTL_S`); un nuovo messaggio nella stessa chat fa scadere le bozze precedenti.
+
+### Errori
+
+| Codice | Significato | Cosa fare |
+|---|---|---|
+| `anon_blocked` | anonimizzazione non riuscita: nessun dato e uscito | riprovare; se persiste usare `studio-locale` |
+| `anon_text_too_large` | testo troppo lungo | dividerlo |
+| `chat_id_missing` | conversazione non identificata | aprire una nuova chat |
+| `draft_expired` / `draft_not_found` | bozza scaduta o assente | inviare di nuovo il messaggio |
+| `draft_changed` | l'impronta non coincide | usare l'anteprima piu recente |
+| `draft_already_used` | gia approvata | nessun nuovo invio |
+| `audit_unavailable` | registro non scrivibile: nessun invio | avvisare l'amministratore |
+| `cloud_unavailable` | `litellm` non raggiungibile: nessun invio | riprovare piu tardi |
+| `cloud_timeout` | nessuna risposta entro 120 s: **esito incerto**, il testo puo essere arrivato; il registro ha `uncertain` | non reinviare in automatico; verificare il registro prima di riprovare |
+| `cloud_error` | errore del provider; annotato nel registro | riprovare con una nuova bozza |
+
+### Registro degli invii (solo admin)
+
+`.\run.ps1 audit-export` chiama il core dal container `webui` e scrive `exports\registro-<data>.csv` (cartella ignorata da git; separatore `;`, UTF-8 con BOM per Excel). La colonna `integrita` dice `OK` oppure `ALTERATO` se la catena HMAC e stata manomessa. Il CSV contiene il testo inviato (pseudonimizzato) e va trattato come riservato. `secrets/audit_db_key` e il volume `core-data` vanno salvati insieme: senza la chiave bozze, mappature e registro non sono leggibili.
+
+### Prova con il provider finto (nessuna chiamata ad Anthropic)
+
+```powershell
+$env:LLW_TEST_ANTHROPIC_KEY_FILE = '<file con una chiave sintetica, fuori da secrets/>'
+docker compose -f compose.yml -f tests/integration/compose.test-cloud.yml up -d --build --wait
+$env:LLW_RUNTIME_TESTS='1'; uv run --project services/core pytest tests/integration/test_cloud_flow.py -m docker -v; Remove-Item Env:LLW_RUNTIME_TESTS
+Remove-Item Env:LLW_TEST_ANTHROPIC_KEY_FILE
+.\run.ps1 up
+```
+
+In questa configurazione `litellm` non ha la rete `egress` e risponde con un testo fisso: il test fallisce se `litellm` e ancora collegato a `egress`. Usarla anche per il primo test manuale nel browser. Alla fine `.\run.ps1 up` riporta lo stack alla configurazione normale.
+
+### Test manuale nel browser (piano 007, passo 16)
+
+Con lo stack in modalita di prova (sopra) e le due Action installate, dati solo sintetici (un nome inventato e un codice fiscale inventato):
+
+1. Chat con `studio-cloud-anonimizzato`: "Scrivi una lettera a Ottorino Bergamaschi, CF <codice sintetico>". Compare l'anteprima con i segnaposto evidenziati; verificare che il nome e il codice non siano nel testo da inviare.
+2. Controllare nei log (`.\run.ps1 logs`) che **non** compaia nessun evento `cloud_send` finche non si approva.
+3. Azione "Modifica mascherature": mascherare un altro testo del messaggio; l'anteprima si aggiorna.
+4. Azione "Approva e invia": confermare. Arriva la risposta di prova con i nomi ripristinati e l'avviso per il segnaposto sconosciuto.
+5. Premere di nuovo "Approva e invia": errore "gia approvata".
+6. `.\run.ps1 audit-export`: il CSV ha una riga `send` e una `result`, integrita `OK`, nessun nome o codice reale.
+7. Annotare l'esito (e qualsiasi differenza di resa) nel Log del piano 007.
 
 ## Valutazione dell'anonymizer (`eval-anon`)
 
