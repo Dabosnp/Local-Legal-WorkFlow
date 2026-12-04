@@ -121,3 +121,19 @@ def test_export_logs_only_a_count(
     for value in (marker, NAME, CF):
         if value in out:
             pytest.fail("contenuto nei log")
+
+
+def test_damaged_blob_does_not_break_the_export(
+    settings: Settings, auth_headers: dict[str, str]
+) -> None:
+    client = _sent(settings, auth_headers)
+    conn = client.app.state.store.db.connection  # type: ignore[attr-defined]
+    conn.execute("DROP TRIGGER audit_log_no_update")
+    blob = bytearray(conn.execute("SELECT sent_text_enc FROM audit_log WHERE seq=1").fetchone()[0])
+    blob[-1] ^= 1
+    conn.execute("UPDATE audit_log SET sent_text_enc=? WHERE seq=1", (bytes(blob),))
+    r = client.get("/audit/export?format=csv", headers=headers(auth_headers, role="admin"))
+    assert r.status_code == 200
+    rows = _rows(r.content)
+    assert [x[-1] for x in rows[1:]] == ["ALTERATO", "ALTERATO"]
+    assert "[non decifrabile]" in rows[1][12]

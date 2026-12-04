@@ -27,6 +27,9 @@ class AuditWriteError(Exception):
         super().__init__("audit write failed")
 
 
+UNREADABLE = "[non decifrabile]"
+
+
 class AuditReadError(Exception):
     def __init__(self) -> None:
         super().__init__("audit read failed")
@@ -183,23 +186,30 @@ class AuditLog:
             expected_seq += 1
         return VerifyResult(True, None, count)
 
+    def _decrypt_or_placeholder(self, blob: object, aad: str) -> str:
+        """Decrypt one field; a damaged blob becomes a placeholder, the export goes on.
+
+        `verify()` reports the same row as ALTERATO (the MAC covers the blob).
+        """
+        try:
+            return self._cipher.decrypt(bytes(blob), aad=aad)  # type: ignore[call-overload]
+        except DecryptionError:
+            return UNREADABLE
+
     def rows(self, conn: sqlite3.Connection) -> list[AuditRow]:
         out: list[AuditRow] = []
         for row in conn.execute(f"SELECT {_COLUMNS} FROM audit_log ORDER BY seq"):
             seq = int(row[0])
-            try:
-                name = (
-                    ""
-                    if row[4] is None
-                    else self._cipher.decrypt(bytes(row[4]), aad=f"audit_log.user_name:{seq}")
-                )
-                sent = (
-                    None
-                    if row[10] is None
-                    else self._cipher.decrypt(bytes(row[10]), aad=f"audit_log.sent_text:{seq}")
-                )
-            except DecryptionError:
-                raise AuditReadError from None
+            name = (
+                ""
+                if row[4] is None
+                else self._decrypt_or_placeholder(row[4], f"audit_log.user_name:{seq}")
+            )
+            sent = (
+                None
+                if row[10] is None
+                else self._decrypt_or_placeholder(row[10], f"audit_log.sent_text:{seq}")
+            )
             record = AuditRecord(
                 event=row[2],
                 user_id=row[3],
