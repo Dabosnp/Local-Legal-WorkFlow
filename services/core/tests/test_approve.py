@@ -297,3 +297,10 @@ def test_cancellation_after_commit_writes_uncertain_and_is_not_swallowed(
     rows = conn.execute("SELECT event, outcome FROM audit_log ORDER BY seq").fetchall()
     assert [tuple(x) for x in rows] == [("send", "pending"), ("result", "uncertain")]
     assert conn.execute("SELECT state FROM drafts").fetchone()[0] == "failed"
+
+
+def test_payload_has_no_temperature(settings: Settings, auth_headers: dict[str, str]) -> None:
+    # Owner browser test: the provider default must apply, the bytes are never altered.
+    client, _, lite, draft = _setup(settings, auth_headers)
+    assert _approve(client, auth_headers, draft).status_code == 200
+    assert set(json.loads(lite.requests[0].content)) == {"model", "messages", "max_tokens"}

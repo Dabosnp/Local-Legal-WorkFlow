@@ -15,17 +15,10 @@ def canonical_bytes(body: dict[str, Any]) -> bytes:
     )
 
 
-def build(
-    model: str, messages: list[dict[str, str]], max_tokens: int, temperature: float = 0.2
-) -> bytes:
-    return canonical_bytes(
-        {
-            "model": model,
-            "messages": messages,
-            "max_tokens": max_tokens,
-            "temperature": temperature,
-        }
-    )
+def build(model: str, messages: list[dict[str, str]], max_tokens: int) -> bytes:
+    # No `temperature`: some models accept only their default, and litellm must not drop
+    # params (the bytes sent are exactly the approved ones).
+    return canonical_bytes({"model": model, "messages": messages, "max_tokens": max_tokens})
 
 
 def sha256_hex(data: bytes) -> str:
