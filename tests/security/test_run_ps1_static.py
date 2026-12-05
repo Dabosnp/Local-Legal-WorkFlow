@@ -122,3 +122,22 @@ def test_models_pull_verifies_the_pinned_digest() -> None:
     for line in body.splitlines():
         if "Write-Host" in line:
             assert "$digest" not in line
+
+
+def test_reindex_is_implemented_and_never_prints_paths() -> None:
+    body = _function_body(RUN, "Invoke-Reindex")
+    assert "/rag/reindex" in body and "/rag/status" in body
+    assert "reindex-cli" in body and "admin" in body
+    assert "docker" in body and "webui" in body
+    assert "$Path" in body or "$SubPath" in body
+    # only counts and worker state are printed: no list of documents, no relative paths
+    assert "rel_path" not in body
+    for line in body.splitlines():
+        if "Write-Host" in line:
+            assert "$b64" not in line and "rel_path" not in line
+    dispatch = RUN[RUN.index("switch ($Command)") :]
+    assert "'reindex' { Invoke-Reindex" in dispatch
+    stub = dispatch[dispatch.index("-in @(") : dispatch.index(")", dispatch.index("-in @("))]
+    assert "reindex" not in stub and "backup" in stub
+    assert "non ancora implementato" not in RUN[RUN.index("function Show-Usage") :].split("reindex")[1][:80]
+    RUN.encode("ascii")  # the file stays pure ASCII

@@ -8,6 +8,7 @@ and exception messages are never logged (INV-5). Files are opened read-only by t
 
 import json
 import logging
+import os
 import queue
 import subprocess
 import sys
@@ -192,6 +193,14 @@ def _docx_converter() -> Any:
 # --- conversion child process ---------------------------------------------------------------
 
 
+def _child_env() -> dict[str, str]:
+    """Environment of the conversion child: it must import this package whatever the cwd is."""
+    package_parent = str(Path(__file__).resolve().parents[2])
+    existing = os.environ.get("PYTHONPATH")
+    path = package_parent if not existing else package_parent + os.pathsep + existing
+    return {**os.environ, "PYTHONPATH": path}
+
+
 class ConverterProcess:
     """A long-lived child that converts documents; killed on timeout and restarted lazily."""
 
@@ -208,6 +217,7 @@ class ConverterProcess:
             stdin=subprocess.PIPE,
             stdout=subprocess.PIPE,
             stderr=subprocess.DEVNULL,
+            env=_child_env(),
         )
         self._lines = queue.Queue()
         threading.Thread(target=self._pump, args=(proc, self._lines), daemon=True).start()

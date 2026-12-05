@@ -1,6 +1,6 @@
 # Punto di ingresso unico per i comandi del progetto (PowerShell 5.1).
 # File ASCII puro: PowerShell 5.1 legge come ANSI i file senza BOM.
-param([Parameter(Position=0)][string]$Command)
+param([Parameter(Position=0)][string]$Command, [string]$Path)
 
 $ErrorActionPreference = 'Stop'
 $Root = $PSScriptRoot
@@ -21,7 +21,7 @@ function Show-Usage {
     Write-Host '  eval-anon          Valutazione anonymizer: precision e recall sul gold set sintetico'
     Write-Host '  audit-export       Esporta il registro degli invii cloud in exports/registro-<data>.csv'
     Write-Host '  eval-rag           Valutazione RAG (corpus sintetico, test, misura)'
-    Write-Host '  reindex            Reindicizzazione archivio (non ancora implementato)'
+    Write-Host '  reindex            Reindicizza l''archivio (opzionale: -Path Cliente/Fascicolo)'
     Write-Host '  backup             Backup (non ancora implementato)'
 }
 
@@ -346,6 +346,59 @@ print(base64.b64encode(urllib.request.urlopen(req, timeout=60).read()).decode("a
     Write-Host ('Registro esportato in {0}' -f $file)
 }
 
+function Invoke-Reindex {
+    # Chiede la reindicizzazione al core dal namespace di webui (chiave interna, utente tecnico
+    # admin) e stampa solo conteggi e stato del worker: mai percorsi ne contenuti.
+    $webui = (Get-DockerOutput ((Get-ComposeArgs) + @('ps', '-q', 'webui')) | Select-Object -First 1)
+    if (-not $webui) {
+        Write-Host 'Stack non attivo: avviare con .un.ps1 up.'
+        exit 1
+    }
+    $scope = 'all'
+    $sub = ''
+    if ($Path) { $scope = 'folder'; $sub = $Path }
+    $py = @'
+import json, sys, urllib.error, urllib.request
+key = open("/run/secrets/core_internal_key").read().strip()
+hdr = {"Authorization": "Bearer " + key, "X-OpenWebUI-User-Id": "reindex-cli",
+       "X-OpenWebUI-User-Role": "admin", "Content-Type": "application/json"}
+body = {"scope": sys.argv[1]}
+if sys.argv[1] == "folder":
+    body["path"] = sys.argv[2]
+req = urllib.request.Request("http://core:8000/rag/reindex", data=json.dumps(body).encode(),
+                             headers=hdr, method="POST")
+try:
+    urllib.request.urlopen(req, timeout=30)
+    outcome = "accepted"
+except urllib.error.HTTPError as err:
+    outcome = {409: "pending", 422: "invalid"}.get(err.code, "error")
+st = urllib.request.Request("http://core:8000/rag/status?limit=1", headers=hdr)
+data = json.load(urllib.request.urlopen(st, timeout=30))
+c, w = data["counts"], data["worker"]
+print(outcome, w["state"], w["message_code"] or "-", *[c[k] for k in (
+    "indexed", "queued", "processing", "failed", "skipped", "deleted", "low_text")])
+'@
+    $prev = $ErrorActionPreference
+    $ErrorActionPreference = 'Continue'
+    try {
+        $out = $py | & docker exec -i $webui python - $scope $sub 2>$null
+        $rc = $LASTEXITCODE
+    }
+    finally {
+        $ErrorActionPreference = $prev
+    }
+    $f = ([string]$out).Trim().Split(' ')
+    if ($rc -ne 0 -or $f.Count -lt 10) {
+        Write-Host 'Reindicizzazione non riuscita.'
+        exit 1
+    }
+    $msg = @{ accepted = 'Richiesta accettata.'; pending = 'Richiesta gia in attesa per questo ambito.'; invalid = 'Percorso non valido.'; error = 'Richiesta non riuscita.' }[$f[0]]
+    Write-Host $msg
+    Write-Host ('Worker: {0} (messaggio: {1})' -f $f[1], $f[2])
+    Write-Host ('Documenti: indicizzati {0}, in coda {1}, in lavorazione {2}, falliti {3}, saltati {4}, cancellati {5}, poco testo {6}' -f $f[3], $f[4], $f[5], $f[6], $f[7], $f[8], $f[9])
+    if ($f[0] -in @('invalid', 'error')) { exit 1 }
+}
+
 switch ($Command) {
     'up' { Invoke-Up }
     'down' {
@@ -365,7 +418,8 @@ switch ($Command) {
     'eval-anon' { Invoke-EvalAnon }
     'audit-export' { Invoke-AuditExport }
     'eval-rag' { Invoke-EvalRag }
-    { $_ -in @('reindex', 'backup') } {
+    'reindex' { Invoke-Reindex }
+    { $_ -in @('backup') } {
         Write-Host ("Comando '{0}' non ancora implementato (vedi docs/plans)." -f $Command)
         exit 1
     }
