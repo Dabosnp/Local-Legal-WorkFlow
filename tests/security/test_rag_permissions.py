@@ -1,0 +1,120 @@
+"""INV-8: access pre-filter in the index query (ADR 009) and admin-only RAG endpoints.
+
+Index part (plan 008, step 12): the access filter is mandatory, always invoked, and applied inside
+the LanceDB query with ``prefilter=True``, never in Python afterwards. Endpoint part: step 14.
+"""
+
+import ast
+from pathlib import Path
+
+import pytest
+
+from llw_core.rag.access import AccessFilter, AllowAllFilter
+from llw_core.rag.chunking import Chunk
+from llw_core.rag.index import ChunkIndex, IndexSpec
+from llw_core.rag.state import StateDB
+
+ROOT = Path(__file__).resolve().parents[2]
+RAG_DIR = ROOT / "services" / "core" / "llw_core" / "rag"
+DIGEST = "sha256:" + "ab" * 32
+SPEC = IndexSpec("bge-m3:567m", DIGEST, 1024, "c1")
+
+
+def vec(hot: int) -> list[float]:
+    v = [0.0] * 1024
+    v[hot] = 1.0
+    return v
+
+
+def chunk(doc_id: int, n: int) -> Chunk:
+    return Chunk(
+        chunk_id=f"c-{doc_id}-{n}", doc_id=doc_id, ordinal=n, text="t", body="t",
+        page_start=1, page_end=1, section=None, paragraph=None, paragraph_end=None,
+        section_title="", token_count=1,
+    )  # fmt: skip
+
+
+@pytest.fixture
+def index(tmp_path: Path) -> ChunkIndex:
+    state = StateDB(tmp_path / "state.db", index_dir=tmp_path)
+    idx = ChunkIndex.open(tmp_path, state, SPEC)
+    # documents 1..4 are close to the query vector (hot=0); document 9 is far from it.
+    for doc_id, hot in ((1, 0), (2, 0), (3, 0), (4, 0), (9, 500)):
+        idx.replace_document(
+            doc_id=doc_id, rel_path=f"C/F/{doc_id}.pdf", cliente="C", fascicolo="F",
+            file_type="pdf", ocr=False,
+            chunks=[chunk(doc_id, i) for i in range(2)],
+            vectors=[vec(hot), vec(hot + 1)],
+        )  # fmt: skip
+    return idx
+
+
+class SpyFilter:
+    def __init__(self, predicate: str) -> None:
+        self._predicate = predicate
+        self.calls = 0
+
+    def predicate(self, user: object) -> str:
+        self.calls += 1
+        return self._predicate
+
+
+def test_search_requires_an_access_filter(index: ChunkIndex) -> None:
+    with pytest.raises(TypeError):
+        index.search_dense(vec(0), 3)  # type: ignore[call-arg]
+    with pytest.raises(TypeError):
+        index.search_dense(vec(0), 3, None)  # type: ignore[arg-type]
+
+
+def test_filter_is_always_invoked_even_when_it_allows_everything(index: ChunkIndex) -> None:
+    spy = SpyFilter("true")
+    assert len(index.search_dense(vec(0), 5, spy)) == 5
+    assert spy.calls == 1
+    allow_all: AccessFilter = AllowAllFilter()
+    assert allow_all.predicate(None)  # the MVP filter allows everything
+
+
+def test_predicate_is_a_prefilter_inside_the_query(index: ChunkIndex) -> None:
+    only_far = SpyFilter("doc_id = 9")
+    results = index.search_dense(vec(0), 5, only_far)
+    # With a post-filter the 5 nearest chunks (documents 1-4) would all be removed: empty.
+    assert {r["doc_id"] for r in results} == {9}
+    assert len(results) == 2
+
+
+def test_no_python_filtering_after_the_query() -> None:
+    tree = ast.parse((RAG_DIR / "index.py").read_text(encoding="utf-8"))
+    function = next(
+        n for n in ast.walk(tree) if isinstance(n, ast.FunctionDef) and n.name == "search_dense"
+    )
+    for node in ast.walk(function):
+        if isinstance(node, ast.ListComp | ast.GeneratorExp | ast.SetComp | ast.DictComp):
+            assert not any(g.ifs for g in node.generators), "post-query filtering"
+        if isinstance(node, ast.Call) and isinstance(node.func, ast.Name):
+            assert node.func.id not in ("filter",), "post-query filtering"
+    prefilters = [
+        kw
+        for node in ast.walk(function)
+        if isinstance(node, ast.Call)
+        for kw in node.keywords
+        if kw.arg == "prefilter"
+    ]
+    assert prefilters and all(
+        isinstance(k.value, ast.Constant) and k.value.value is True for k in prefilters
+    )
+
+
+def test_only_the_index_module_searches_lancedb() -> None:
+    for path in sorted(RAG_DIR.glob("*.py")):
+        if path.name == "index.py":
+            continue
+        tree = ast.parse(path.read_text(encoding="utf-8"))
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute):
+                if node.func.attr in ("search", "query") and isinstance(
+                    node.func.value, ast.Attribute | ast.Name
+                ):
+                    owner = ast.unparse(node.func.value)
+                    assert "table" not in owner and "db" not in owner, path.name
+        source = path.read_text(encoding="utf-8")
+        assert "lancedb" not in source or path.name in ("quiet_logs.py",), path.name
