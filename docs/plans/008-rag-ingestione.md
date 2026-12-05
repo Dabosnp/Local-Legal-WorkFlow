@@ -598,6 +598,12 @@ Fatto e committato (`e911583`): `llw_core/rag/eval_cli.py` (indicizza il corpus 
 4. *Vuoto di 4347 s.* Causa non dimostrata (probabile sospensione dell'host). Se si vuole una difesa, un watchdog sul battito del worker; non lo aggiungo senza indicazione.
 5. Resta da fare dopo la decisione: baseline dev e holdout, passo 17 (smoke con ricostruzione di `core`), passo 18 (operations.md, gate finali, Stato IN REVIEW).
 
+**Prova minima end to end (decisione dell'owner, 2026-12-05).** Sottoinsieme del corpus dev in un archivio temporaneo dentro il container (3 PDF testuali di 3-4 pagine, 1 scansione di 3 pagine, 1 DOCX, più il PDF cifrato e quello corrotto), worker reale con Docling, Tesseract, bge-m3 via Ollama e LanceDB. **Funziona end to end.** Totale 35,6 s; conteggi `indexed 5, failed 2, queued 0`. I due `failed` sono `encrypted` (1,3 s) e `corrupted` (0,0 s), codici e nient'altro. Metriche sui soli documenti scelti: `chunk_coverage` 1,0, `page_accuracy` 1,0, `ocr_snippet_recall` 1,0 (4 domande sul testo, 1 sulla scansione). Provenienza: PDF con pagina (1-1), DOCX con sezione e paragrafo (`page` nullo). Ricerca densa 3 risultati (embedding della domanda 0,07 s, ricerca 5 ms); con un filtro d'accesso restrittivo (`file_type = 'docx'`) risultano solo brani DOCX (pre-filtro nella query); FTS italiano 3 risultati.
+
+Tempi per documento (s, worker completo): testo 3-4 pagine 4,4-10,0 (il primo include il caricamento dei modelli); scansione 3 pagine 11,5; DOCX 3,2. Per fase (profilo precedente): conversione testo 1,7-2,6 (layout ~2,4), OCR scansione ~8,5 (+ layout ~1,9), chunking ~0, embedding 2,3-3,0 per documento (2,7 brani/s), scrittura LanceDB 0,01-0,02.
+
+Miglioramenti di prestazioni, in ordine di guadagno atteso: (1) embedding ~55 % del tempo sui PDF testuali: `num_thread` di Ollama / lotti più grandi, -20-30 % totale, nessuna decisione necessaria (solo parametri); (2) OCR ~65 % del tempo delle scansioni: più thread a Tesseract o pagine in parallelo (RAM +), -30-40 % sulle scansioni, nessuna decisione ma più memoria; (3) layout senza modello per PDF con testo nativo (percorso `pypdfium2`), -40 % sui PDF testuali ma si perde la struttura (titoli, ordine di lettura): cambio di piano, serve l'owner; (4) OCR solo sulle pagine senza testo: utile solo per PDF misti, nessun guadagno sul corpus; (5) più `RAG_NUM_THREADS` (oggi 4 su 16 CPU): guadagno quasi lineare ma la chat rallenta durante l'indicizzazione: decisione dell'owner sul compromesso. Il budget D16 (≤ 8 h per 5.000 pagine) è già rispettato (~3 h stimate).
+
 
 ## Esito review
 
