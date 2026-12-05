@@ -34,6 +34,9 @@ class RagSettings(BaseSettings):
     low_text_chars_per_page: int = Field(default=200, ge=1)
     chunk_max_tokens: int = Field(default=512, ge=100, le=2000)
     table_structure: bool = False
+    # Docling layout model and bge-m3 tokenizer (included in the image, DOCLING_ARTIFACTS_PATH).
+    docling_artifacts_path: Path = Path("/app/models")
+    ocr_enabled: bool = True
     ollama_url: str = "http://ollama:11434"
 
     @field_validator("embed_model")

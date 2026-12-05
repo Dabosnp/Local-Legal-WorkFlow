@@ -59,3 +59,53 @@ def auth_headers(settings: Settings) -> dict[str, str]:
         "Authorization": f"Bearer {settings.core_internal_key.get_secret_value()}",
         "X-OpenWebUI-User-Id": "u-test",
     }
+
+
+# --- RAG fixtures (plan 008): synthetic corpus and Docling models, built once per session ------
+
+REPO = Path(__file__).resolve().parents[3]
+RAG_EVAL = REPO / "eval" / "rag"
+for _extra in (RAG_EVAL, REPO / "eval" / "anonymization"):
+    if str(_extra) not in __import__("sys").path:
+        __import__("sys").path.insert(0, str(_extra))
+
+
+@pytest.fixture(scope="session")
+def rag_corpus() -> Path:
+    """The synthetic archive in .cache (generated when missing or different from the manifest)."""
+    import hashlib
+    import json
+
+    from llw_eval_rag import generator
+
+    target = REPO / ".cache" / "llw-rag-eval" / "corpus"
+    manifest = json.loads((RAG_EVAL / "corpus.manifest.json").read_text(encoding="utf-8"))
+    ok = all(
+        (target / e["path"]).is_file()
+        and hashlib.sha256((target / e["path"]).read_bytes()).hexdigest() == e["sha256"]
+        for e in manifest["files"]
+    )
+    if not ok:
+        for rel, data in generator.build_corpus().files.items():
+            (target / rel).parent.mkdir(parents=True, exist_ok=True)
+            (target / rel).write_bytes(data)
+    return target
+
+
+@pytest.fixture(scope="session")
+def docling_models() -> Path:
+    """Docling layout model and tokenizer files from docling.lock.json (verified, offline)."""
+    import importlib.util
+    import os
+
+    script = Path(__file__).resolve().parents[1] / "scripts" / "fetch_docling_models.py"
+    spec = importlib.util.spec_from_file_location("fetch_docling_models", script)
+    assert spec and spec.loader
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    dest = REPO / ".cache" / "llw-docling-models"
+    assert module.main(["--dest", str(dest)]) == 0
+    os.environ["DOCLING_ARTIFACTS_PATH"] = str(dest)
+    os.environ["HF_HUB_OFFLINE"] = "1"
+    os.environ["TRANSFORMERS_OFFLINE"] = "1"
+    return dest

@@ -58,7 +58,12 @@ strict = true
 python_version = "3.12"
 files = ["."]
 exclude = ['^.venv/']
-mypy_path = "$MYPY_CONFIG_FILE_DIR:$MYPY_CONFIG_FILE_DIR/../anonymizer:$MYPY_CONFIG_FILE_DIR/../../eval/anonymization:$MYPY_CONFIG_FILE_DIR/tests"
+mypy_path = "$MYPY_CONFIG_FILE_DIR:$MYPY_CONFIG_FILE_DIR/../anonymizer:$MYPY_CONFIG_FILE_DIR/../../eval/anonymization:$MYPY_CONFIG_FILE_DIR/../../eval/rag:$MYPY_CONFIG_FILE_DIR/tests"
+
+# Libraries without type information (plan 008): per-module, never global.
+[[tool.mypy.overrides]]
+module = ["pypdfium2", "pypdfium2.*"]
+ignore_missing_imports = true
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

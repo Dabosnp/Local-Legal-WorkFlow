@@ -14,8 +14,8 @@ from dataclasses import dataclass
 from xml.sax.saxutils import escape
 
 import numpy as np
-import pypdfium2 as pdfium  # type: ignore[import-untyped]
-from docx import Document  # type: ignore[import-untyped]
+import pypdfium2 as pdfium
+from docx import Document
 from PIL import Image
 from reportlab.lib import colors  # type: ignore[import-untyped]
 from reportlab.lib.pagesizes import A4  # type: ignore[import-untyped]
@@ -77,9 +77,7 @@ def _page_decor(canv: rl_canvas.Canvas, doc: _Doc) -> None:
     canv.restoreState()
 
 
-def render_pdf(
-    content: DocContent, encrypt: bool = False, short: bool = False
-) -> RenderedPdf:
+def render_pdf(content: DocContent, encrypt: bool = False, short: bool = False) -> RenderedPdf:
     """Render a text PDF. ``short`` keeps only the first lines (used for the low-text scans)."""
     buffer = io.BytesIO()
     kwargs: dict[str, object] = {}
@@ -90,9 +88,7 @@ def render_pdf(
         author="Generatore sintetico", leftMargin=2 * cm, rightMargin=2 * cm,
         topMargin=2 * cm, bottomMargin=2 * cm, **kwargs,
     )  # fmt: skip
-    body = ParagraphStyle(
-        "body", fontName="Helvetica", fontSize=10.5, leading=14, spaceAfter=7
-    )
+    body = ParagraphStyle("body", fontName="Helvetica", fontSize=10.5, leading=14, spaceAfter=7)
     head = ParagraphStyle(
         "head", fontName="Helvetica-Bold", fontSize=12, leading=16, spaceBefore=8, spaceAfter=6,
     )  # fmt: skip
@@ -118,9 +114,9 @@ def render_pdf(
             story.extend([table, Spacer(1, 8)])
         else:
             paragraph = Paragraph(escape(block.text), body)
-            paragraph._llw_fact = block.fact  # type: ignore[attr-defined]
+            paragraph._llw_fact = block.fact
             wrapper = KeepTogether([paragraph])  # a paragraph never crosses a page
-            wrapper._llw_fact = block.fact  # type: ignore[attr-defined]
+            wrapper._llw_fact = block.fact
             story.append(wrapper)
     doc.build(story, onFirstPage=_page_decor, onLaterPages=_page_decor)
     data = buffer.getvalue()
@@ -153,9 +149,7 @@ def render_scan(content: DocContent, seed: str, low_text: bool = False) -> Rende
         canv.drawImage(ImageReader(jpeg), 0, 0, width=A4[0], height=A4[1])
         canv.showPage()
     canv.save()
-    return RenderedPdf(
-        buffer.getvalue(), len(pdf), dict(text_pdf.fact_pages), text_pdf.page_texts
-    )
+    return RenderedPdf(buffer.getvalue(), len(pdf), dict(text_pdf.fact_pages), text_pdf.page_texts)
 
 
 def _fixed_zip(data: bytes) -> bytes:

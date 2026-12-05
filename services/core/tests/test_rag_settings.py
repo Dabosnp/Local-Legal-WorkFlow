@@ -25,6 +25,7 @@ def test_defaults() -> None:
     assert s.chunk_max_tokens == 512
     assert s.table_structure is False
     assert s.rag_num_threads == 4
+    assert s.docling_artifacts_path == Path("/app/models") and s.ocr_enabled is True
 
 
 def test_no_secret_fields_and_extra_forbidden() -> None:
