@@ -1,0 +1,138 @@
+"""INV-10: the archive is mounted read-only and the core never writes to it.
+
+Static (rendered compose), AST (the RAG code) and runtime (mounts of the running container).
+"""
+
+import ast
+import subprocess
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[2]
+RAG_DIR = ROOT / "services" / "core" / "llw_core" / "rag"
+Rendered = tuple[dict[str, Any], dict[str, str]]
+
+# Modules that may create files: they accept only paths under the index directory.
+WRITERS = {"state.py", "index.py", "fsguard.py"}
+FORBIDDEN_METHODS = {
+    "unlink", "rmdir", "rename", "touch", "chmod", "utime", "write_text", "write_bytes",
+    "symlink_to", "hardlink_to", "mkdir", "makedirs", "removedirs", "truncate", "rmtree",
+}  # fmt: skip
+FORBIDDEN_MODULES = {"shutil"}
+FORBIDDEN_OS = {"remove", "replace", "rename", "unlink", "rmdir", "mkdir", "makedirs", "chmod"}
+
+
+def _archive_mounts(rendered: Rendered) -> dict[str, list[dict[str, Any]]]:
+    found: dict[str, list[dict[str, Any]]] = {}
+    for name, svc in rendered[0]["services"].items():
+        for vol in svc.get("volumes", []):
+            if vol.get("target") == "/archive" or "archive" in str(vol.get("source", "")):
+                found.setdefault(name, []).append(vol)
+    return found
+
+
+def test_only_core_mounts_the_archive_read_only(rendered: Rendered) -> None:
+    mounts = _archive_mounts(rendered)
+    assert set(mounts) == {"core"}
+    (vol,) = mounts["core"]
+    assert vol["type"] == "bind" and vol["target"] == "/archive"
+    assert vol["read_only"] is True
+    assert vol["bind"]["create_host_path"] is False
+
+
+def test_no_compose_override_changes_the_mount() -> None:
+    for path in ROOT.glob("compose*.y*ml"):
+        if path.name == "compose.yml":
+            continue
+        assert "/archive" not in path.read_text(encoding="utf-8"), path.name
+
+
+def _calls(path: Path) -> list[tuple[str, str, ast.Call]]:
+    tree = ast.parse(path.read_text(encoding="utf-8"))
+    out: list[tuple[str, str, ast.Call]] = []
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Call):
+            func = node.func
+            if isinstance(func, ast.Attribute):
+                owner = func.value.id if isinstance(func.value, ast.Name) else ""
+                out.append((owner, func.attr, node))
+            elif isinstance(func, ast.Name):
+                out.append(("", func.id, node))
+    return out
+
+
+def _rag_modules() -> list[Path]:
+    return sorted(RAG_DIR.glob("*.py"))
+
+
+@pytest.mark.parametrize("path", _rag_modules(), ids=lambda p: p.name)
+def test_rag_code_opens_files_read_only(path: Path) -> None:
+    for owner, name, call in _calls(path):
+        if name != "open" or owner not in ("", "os", "io", "builtins"):
+            continue
+        mode: Any = "r"
+        if len(call.args) > 1 and isinstance(call.args[1], ast.Constant):
+            mode = call.args[1].value
+        for kw in call.keywords:
+            if kw.arg == "mode" and isinstance(kw.value, ast.Constant):
+                mode = kw.value.value
+        if owner == "os":
+            pytest.fail(f"{path.name}: os.open is not allowed")
+        assert mode in ("rb", "r"), f"{path.name}: open() with a writing mode"
+
+
+@pytest.mark.parametrize("path", _rag_modules(), ids=lambda p: p.name)
+def test_rag_code_has_no_mutating_file_calls(path: Path) -> None:
+    if path.name in WRITERS:
+        pytest.skip("writer module: covered by the runtime guard test")
+    for owner, name, _ in _calls(path):
+        if owner in FORBIDDEN_MODULES:
+            pytest.fail(f"{path.name}: shutil is not allowed")
+        if owner == "os" and name in FORBIDDEN_OS:
+            pytest.fail(f"{path.name}: os.{name} is not allowed")
+        if owner != "os" and name in FORBIDDEN_METHODS:
+            pytest.fail(f"{path.name}: {name}() is not allowed")
+
+
+def test_writer_modules_accept_only_index_paths(tmp_path: Path) -> None:
+    from llw_core.rag.fsguard import ensure_within
+    from llw_core.rag.state import StateDB
+
+    with pytest.raises(ValueError):
+        StateDB(Path("/archive/state.db"), index_dir=tmp_path)
+    with pytest.raises(ValueError):
+        ensure_within(Path("/archive/x"), tmp_path)
+    ensure_within(tmp_path / "state.db", tmp_path)
+    index_module = RAG_DIR / "index.py"
+    if index_module.exists():
+        source = index_module.read_text(encoding="utf-8")
+        assert "ensure_within" in source
+
+
+def _core_container() -> str:
+    out = subprocess.run(
+        ["docker", "ps", "--filter", "label=com.docker.compose.service=core", "-q"],
+        capture_output=True, text=True, timeout=30, check=False,
+    )  # fmt: skip
+    ids = out.stdout.split()
+    if not ids:
+        pytest.fail("container core non in esecuzione")
+    return ids[0]
+
+
+@pytest.mark.docker
+def test_runtime_archive_is_mounted_ro_and_not_writable() -> None:
+    cid = _core_container()
+    mounts = subprocess.run(
+        ["docker", "exec", cid, "python", "-c", "print(open('/proc/mounts').read())"],
+        capture_output=True, text=True, timeout=60, check=False,
+    )  # fmt: skip
+    line = next(ln for ln in mounts.stdout.splitlines() if " /archive " in ln)
+    assert line.split()[3].split(",")[0] == "ro"
+    probe = subprocess.run(
+        ["docker", "exec", cid, "python", "-c", "open('/archive/.llw-write-probe','wb')"],
+        capture_output=True, text=True, timeout=60, check=False,
+    )  # fmt: skip
+    assert probe.returncode != 0
