@@ -95,7 +95,7 @@ services:
       # RAG ingestion (plan 008): no secrets here, defaults in llw_core/rag/settings.py.
       ARCHIVE_PATH_PATTERN: ${ARCHIVE_PATH_PATTERN:-{cliente}/{fascicolo}/**}
       ARCHIVE_SCAN_INTERVAL_S: ${ARCHIVE_SCAN_INTERVAL_S:-60}
-      EMBED_MODEL: ${EMBED_MODEL:-bge-m3:567m}
+      # The embedding model is fixed by config/ollama/models.lock.json, not by .env (INV-6).
       RAG_NUM_THREADS: ${RAG_NUM_THREADS:-4}
     secrets: [litellm_master_key, core_internal_key, audit_db_key]
     volumes:

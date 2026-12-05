@@ -110,3 +110,15 @@ def test_eval_rag_is_implemented_and_never_exits_zero_without_measure() -> None:
     assert "'eval-rag' { Invoke-EvalRag }" in dispatch
     stub = dispatch[dispatch.index("-in @(") : dispatch.index(")", dispatch.index("-in @("))]
     assert "eval-rag" not in stub
+
+
+def test_models_pull_verifies_the_pinned_digest() -> None:
+    body = _function_body(RUN, "Invoke-ModelsPull")
+    assert "models.lock.json" in body
+    assert "/api/tags" in body and "digest" in body
+    assert "Il modello scaricato non corrisponde alla versione fissata" in body
+    assert "exit 1" in body[body.index("non corrisponde") - 200 : body.index("non corrisponde") + 200]
+    # only the model name and the outcome are printed, never the full digest
+    for line in body.splitlines():
+        if "Write-Host" in line:
+            assert "$digest" not in line

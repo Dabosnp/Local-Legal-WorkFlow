@@ -119,13 +119,18 @@ function Invoke-ModelsPull {
     $a = Get-ComposeArgs
     $envFile = Join-Path $Root '.env'
     $local = 'qwen3:1.7b'
-    $embed = 'bge-m3'
+    # Embedding model: tag and digest are fixed in config/ollama/models.lock.json (INV-6, ADR 012).
+    $lockFile = Join-Path $Root 'config\ollama\models.lock.json'
+    $embed = (Select-String -Path $lockFile -Pattern '^\s*"([a-z0-9._/-]+:[A-Za-z0-9._-]+)": \{' | Select-Object -First 1).Matches[0].Groups[1].Value
+    $expectedDigest = (Select-String -Path $lockFile -Pattern '^\s*"digest": "(sha256:[0-9a-f]{64})"' | Select-Object -First 1).Matches[0].Groups[1].Value
     if (Test-Path $envFile) {
         # Si leggono soltanto le righe LOCAL_MODEL ed EMBED_MODEL.
         $v = Get-EnvValue -EnvFile $envFile -Name 'LOCAL_MODEL'
         if ($v) { $local = $v }
         $v = Get-EnvValue -EnvFile $envFile -Name 'EMBED_MODEL'
-        if ($v) { $embed = $v }
+        if ($v -and $v -ne $embed) {
+            Write-Host ("EMBED_MODEL in .env non coincide con il modello fissato ({0}): si usa quello fissato." -f $embed)
+        }
     }
     $id = (Get-DockerOutput ($a + @('ps', '-q', 'ollama')) | Select-Object -First 1)
     if (-not $id) {
@@ -159,6 +164,30 @@ function Invoke-ModelsPull {
         exit 1
     }
     if ($failed) { exit 1 }
+    # The pulled embedding model must be the locked one (tag and manifest digest, /api/tags).
+    $webui = (Get-DockerOutput ($a + @('ps', '-q', 'webui')) | Select-Object -First 1)
+    $py = @'
+import json, sys, urllib.request
+d = json.load(urllib.request.urlopen("http://ollama:11434/api/tags", timeout=20))
+for m in d["models"]:
+    if m["name"] == sys.argv[1]:
+        print(m["digest"])
+'@
+    $prev = $ErrorActionPreference
+    $ErrorActionPreference = 'Continue'
+    try {
+        $digest = ($py | & docker exec -i $webui python - $embed 2>$null | Select-Object -First 1)
+    }
+    finally {
+        $ErrorActionPreference = $prev
+    }
+    $want = $expectedDigest -replace '^sha256:', ''
+    if (-not $webui -or ([string]$digest).Trim() -ne $want) {
+        Write-Host ("Modello {0}: esito verifica digest negativo." -f $embed)
+        Write-Host 'Il modello scaricato non corrisponde alla versione fissata'
+        exit 1
+    }
+    Write-Host ("Modello {0}: digest verificato." -f $embed)
     Write-Host 'Modelli scaricati; ollama non e collegato a egress.'
     exit 0
 }
