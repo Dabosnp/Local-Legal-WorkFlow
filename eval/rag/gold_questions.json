@@ -1,0 +1,558 @@
+{
+ "questions": [
+  {
+   "expected": [
+    {
+     "page": 1,
+     "paragraph": null,
+     "path": "Verdi Sergio 14/Fascicolo 2023-011/Diffida 073.pdf",
+     "section": null,
+     "snippet": "Con il presente atto si richiede il pagamento della somma di euro 2.047,82, oltre interessi, relativa alla fattura n. 907/2026."
+    }
+   ],
+   "id": "dev-001",
+   "kind": "answerable",
+   "question": "Quale somma è richiesta per la fattura n. 907/2026 nel diffida riguardante Verdi?"
+  },
+  {
+   "expected": [
+    {
+     "page": 1,
+     "paragraph": null,
+     "path": "Modelli/Ricorso per decreto ingiuntivo 051.pdf",
+     "section": null,
+     "snippet": "Con il presente atto si richiede il pagamento della somma di euro 1.540,69, oltre interessi, relativa alla fattura n. 346/2025."
+    }
+   ],
+   "id": "dev-002",
+   "kind": "answerable",
+   "question": "Quale somma è richiesta per la fattura n. 346/2025 nel ricorso per decreto ingiuntivo riguardante Neri?"
+  },
+  {
+   "expected": [
+    {
+     "page": 2,
+     "paragraph": null,
+     "path": "Ferri Maria 13/Fascicolo 2023-028/Contratto di fornitura 192.pdf",
+     "section": null,
+     "snippet": "Con il presente atto si richiede il pagamento della somma di euro 77.124,36, oltre interessi, relativa alla fattura n. 169/2022."
+    }
+   ],
+   "id": "dev-003",
+   "kind": "answerable",
+   "question": "Quale somma è richiesta per la fattura n. 169/2022 nel contratto di fornitura riguardante Moretti?"
+  },
+  {
+   "expected": [
+    {
+     "page": 1,
+     "paragraph": null,
+     "path": "Tirò Maria 17/Fascicolo 2025-009/Ricorso per decreto ingiuntivo 056.pdf",
+     "section": null,
+     "snippet": "Con il presente atto si richiede il pagamento della somma di euro 43.696,00, oltre interessi, relativa alla fattura n. 85/2026."
+    }
+   ],
+   "id": "dev-004",
+   "kind": "answerable",
+   "question": "Quale somma è richiesta per la fattura n. 85/2026 nel ricorso per decreto ingiuntivo riguardante Conti?"
+  },
+  {
+   "expected": [],
+   "id": "dev-005",
+   "kind": "unanswerable",
+   "question": "Qual è la targa dell'autovettura indicata nella perizia del procedimento n. 130969/2031?"
+  },
+  {
+   "expected": [
+    {
+     "page": 3,
+     "paragraph": null,
+     "path": "Barbieri Roberto 06/Fascicolo 2023-010/Atto di citazione 065.pdf",
+     "section": null,
+     "snippet": "Con il presente atto si richiede il pagamento della somma di euro 8.005,43, oltre interessi, relativa alla fattura n. 968/2024."
+    }
+   ],
+   "id": "dev-006",
+   "kind": "answerable",
+   "question": "Quale somma è richiesta per la fattura n. 968/2024 nel atto di citazione riguardante Pellegrini?"
+  },
+  {
+   "expected": [
+    {
+     "page": 3,
+     "paragraph": null,
+     "path": "Pirrò Sara 09/Fascicolo 2024-013/Diffida 088.pdf",
+     "section": null,
+     "snippet": "Con il presente atto si richiede il pagamento della somma di euro 51.094,49, oltre interessi, relativa alla fattura n. 198/2023."
+    }
+   ],
+   "id": "dev-007",
+   "kind": "answerable",
+   "question": "Quale somma è richiesta per la fattura n. 198/2023 nel diffida riguardante Verdi?"
+  },
+  {
+   "expected": [
+    {
+     "page": null,
+     "paragraph": 30,
+     "path": "Giordano Simone 08/Fascicolo 2024-004/Contratto di fornitura 027.docx",
+     "section": "Art. 5 - Foro competente",
+     "snippet": "Con il presente atto si richiede il pagamento della somma di euro 95.807,89, oltre interessi, relativa alla fattura n. 757/2025."
+    }
+   ],
+   "id": "dev-008",
+   "kind": "answerable",
+   "question": "Quale somma è richiesta per la fattura n. 757/2025 nel contratto di fornitura riguardante Giordano?"
+  },
+  {
+   "expected": [
+    {
+     "page": 2,
+     "paragraph": null,
+     "path": "Leone Alessia 15/Fascicolo 2023-003/Sentenza 014.pdf",
+     "section": null,
+     "snippet": "Con il presente atto si richiede il pagamento della somma di euro 2.832,31, oltre interessi, relativa alla fattura n. 791/2023."
+    }
+   ],
+   "id": "dev-009",
+   "kind": "answerable",
+   "question": "Quale somma è richiesta per la fattura n. 791/2023 nel sentenza riguardante Monti?"
+  },
+  {
+   "expected": [
+    {
+     "page": null,
+     "paragraph": 25,
+     "path": "Giordano Simone 08/Fascicolo 2025-007/Contratto di fornitura 047.docx",
+     "section": "Art. 4 - Recesso",
+     "snippet": "Con il presente atto si richiede il pagamento della somma di euro 76.824,28, oltre interessi, relativa alla fattura n. 20/2022."
+    }
+   ],
+   "id": "dev-010",
+   "kind": "answerable",
+   "question": "Quale somma è richiesta per la fattura n. 20/2022 nel contratto di fornitura riguardante Leone?"
+  },
+  {
+   "expected": [],
+   "id": "dev-011",
+   "kind": "unanswerable",
+   "question": "Qual è la targa dell'autovettura indicata nella perizia del procedimento n. 97427/2031?"
+  },
+  {
+   "expected": [
+    {
+     "page": 2,
+     "paragraph": null,
+     "path": "Pirrò Sara 09/Fascicolo 2024-022/Diffida 148.pdf",
+     "section": null,
+     "snippet": "Con il presente atto si richiede il pagamento della somma di euro 8.009,68, oltre interessi, relativa alla fattura n. 42/2024."
+    }
+   ],
+   "id": "dev-012",
+   "kind": "answerable",
+   "question": "Quale somma è richiesta per la fattura n. 42/2024 nel diffida riguardante Ferri?"
+  },
+  {
+   "expected": [
+    {
+     "page": 1,
+     "paragraph": null,
+     "path": "Ferri Maria 13/Fascicolo 2024-005/Contratto di fornitura 032.pdf",
+     "section": null,
+     "snippet": "Con il presente atto si richiede il pagamento della somma di euro 15.885,39, oltre interessi, relativa alla fattura n. 346/2022."
+    }
+   ],
+   "id": "dev-013",
+   "kind": "answerable",
+   "question": "Quale somma è richiesta per la fattura n. 346/2022 nel contratto di fornitura riguardante Ferri?"
+  },
+  {
+   "expected": [],
+   "id": "dev-014",
+   "kind": "unanswerable",
+   "question": "Qual è la targa dell'autovettura indicata nella perizia del procedimento n. 104785/2031?"
+  },
+  {
+   "expected": [
+    {
+     "page": 3,
+     "paragraph": null,
+     "path": "Atto di citazione 170.pdf",
+     "section": null,
+     "snippet": "Con il presente atto si richiede il pagamento della somma di euro 48.001,12, oltre interessi, relativa alla fattura n. 397/2024."
+    }
+   ],
+   "id": "dev-015",
+   "kind": "answerable",
+   "question": "Quale somma è richiesta per la fattura n. 397/2024 nel atto di citazione riguardante Tirò?"
+  },
+  {
+   "expected": [
+    {
+     "page": null,
+     "paragraph": 5,
+     "path": "Fabbri Elena 07/Fascicolo 2025-007/Ricorso per decreto ingiuntivo 046.docx",
+     "section": "Ricorso",
+     "snippet": "Con il presente atto si richiede il pagamento della somma di euro 11.824,48, oltre interessi, relativa alla fattura n. 632/2025."
+    }
+   ],
+   "id": "dev-016",
+   "kind": "answerable",
+   "question": "Quale somma è richiesta per la fattura n. 632/2025 nel ricorso per decreto ingiuntivo riguardante Pellegrini?"
+  },
+  {
+   "expected": [
+    {
+     "page": null,
+     "paragraph": 22,
+     "path": "Galli Stefano 10/Fascicolo 2024-013/Sentenza 089.docx",
+     "section": "P.Q.M.",
+     "snippet": "Con il presente atto si richiede il pagamento della somma di euro 17.563,51, oltre interessi, relativa alla fattura n. 148/2026."
+    }
+   ],
+   "id": "dev-017",
+   "kind": "answerable",
+   "question": "Quale somma è richiesta per la fattura n. 148/2026 nel sentenza riguardante Conti?"
+  },
+  {
+   "expected": [
+    {
+     "page": 2,
+     "paragraph": null,
+     "path": "Marini Roberto 16/Fascicolo 2024-023/Atto di citazione 155.pdf",
+     "section": null,
+     "snippet": "Con il presente atto si richiede il pagamento della somma di euro 67.918,04, oltre interessi, relativa alla fattura n. 645/2024."
+    }
+   ],
+   "id": "dev-018",
+   "kind": "answerable",
+   "question": "Quale somma è richiesta per la fattura n. 645/2024 nel atto di citazione riguardante De Angelis?"
+  },
+  {
+   "expected": [
+    {
+     "page": null,
+     "paragraph": 5,
+     "path": "Serra Franco 20/Fascicolo 2024-015/Sentenza 099.docx",
+     "section": "Svolgimento del processo",
+     "snippet": "Con il presente atto si richiede il pagamento della somma di euro 95.414,92, oltre interessi, relativa alla fattura n. 484/2025."
+    }
+   ],
+   "id": "dev-019",
+   "kind": "answerable",
+   "question": "Quale somma è richiesta per la fattura n. 484/2025 nel sentenza riguardante Barbieri?"
+  },
+  {
+   "expected": [
+    {
+     "page": 1,
+     "paragraph": null,
+     "path": "Galli Stefano 10/Fascicolo 2025-016/Sentenza 109.pdf",
+     "section": null,
+     "snippet": "Con il presente atto si richiede il pagamento della somma di euro 22.680,70, oltre interessi, relativa alla fattura n. 943/2026."
+    }
+   ],
+   "id": "dev-020",
+   "kind": "answerable",
+   "question": "Quale somma è richiesta per la fattura n. 943/2026 nel sentenza riguardante Pellegrini?"
+  },
+  {
+   "expected": [],
+   "id": "dev-021",
+   "kind": "unanswerable",
+   "question": "Qual è la targa dell'autovettura indicata nella perizia del procedimento n. 167572/2031?"
+  },
+  {
+   "expected": [
+    {
+     "page": 3,
+     "paragraph": null,
+     "path": "Tirò Maria 17/Fascicolo 2025-017/Ricorso per decreto ingiuntivo 116.pdf",
+     "section": null,
+     "snippet": "Con il presente atto si richiede il pagamento della somma di euro 74.962,28, oltre interessi, relativa alla fattura n. 971/2025."
+    }
+   ],
+   "id": "dev-022",
+   "kind": "answerable",
+   "question": "Quale somma è richiesta per la fattura n. 971/2025 nel ricorso per decreto ingiuntivo riguardante Marini?"
+  },
+  {
+   "expected": [
+    {
+     "page": null,
+     "paragraph": 13,
+     "path": "Fontana Anna 11/Fascicolo 2025-008/Atto di citazione 050.docx",
+     "section": "Motivi in diritto",
+     "snippet": "Con il presente atto si richiede il pagamento della somma di euro 92.708,69, oltre interessi, relativa alla fattura n. 492/2023."
+    }
+   ],
+   "id": "dev-023",
+   "kind": "answerable",
+   "question": "Quale somma è richiesta per la fattura n. 492/2023 nel atto di citazione riguardante Pellegrini?"
+  },
+  {
+   "expected": [
+    {
+     "page": 1,
+     "paragraph": null,
+     "path": "Marini Roberto 16/Fascicolo 2024-006/Atto di citazione 035.pdf",
+     "section": null,
+     "snippet": "Con il presente atto si richiede il pagamento della somma di euro 21.115,79, oltre interessi, relativa alla fattura n. 434/2024."
+    }
+   ],
+   "id": "dev-024",
+   "kind": "answerable",
+   "question": "Quale somma è richiesta per la fattura n. 434/2024 nel atto di citazione riguardante Giordano?"
+  },
+  {
+   "expected": [
+    {
+     "page": 1,
+     "paragraph": null,
+     "path": "Gentile Paola 03/Fascicolo 2023-001/Contratto di fornitura 002.pdf",
+     "section": null,
+     "snippet": "Con il presente atto si richiede il pagamento della somma di euro 30.032,86, oltre interessi, relativa alla fattura n. 801/2022."
+    }
+   ],
+   "id": "dev-025",
+   "kind": "answerable",
+   "question": "Quale somma è richiesta per la fattura n. 801/2022 nel contratto di fornitura riguardante Tirò?"
+  },
+  {
+   "expected": [
+    {
+     "page": 2,
+     "paragraph": null,
+     "path": "Conti Daniele 05/Fascicolo 2024-021/Sentenza 144.pdf",
+     "section": null,
+     "snippet": "Con il presente atto si richiede il pagamento della somma di euro 8.757,60, oltre interessi, relativa alla fattura n. 996/2024."
+    }
+   ],
+   "id": "dev-026",
+   "kind": "answerable",
+   "question": "Quale somma è richiesta per la fattura n. 996/2024 nel sentenza riguardante Marini?"
+  },
+  {
+   "expected": [
+    {
+     "page": null,
+     "paragraph": 27,
+     "path": "Coppola Sergio 02/Fascicolo 2025-015/Ricorso per decreto ingiuntivo 101.docx",
+     "section": "Ingiunzione",
+     "snippet": "Con il presente atto si richiede il pagamento della somma di euro 70.167,01, oltre interessi, relativa alla fattura n. 980/2023."
+    }
+   ],
+   "id": "dev-027",
+   "kind": "answerable",
+   "question": "Quale somma è richiesta per la fattura n. 980/2023 nel ricorso per decreto ingiuntivo riguardante Coppola?"
+  },
+  {
+   "expected": [
+    {
+     "page": null,
+     "paragraph": 14,
+     "path": "Conti Daniele 05/Fascicolo 2023-027/Sentenza 184.docx",
+     "section": "Motivi della decisione",
+     "snippet": "Con il presente atto si richiede il pagamento della somma di euro 12.441,38, oltre interessi, relativa alla fattura n. 73/2026."
+    }
+   ],
+   "id": "dev-028",
+   "kind": "answerable",
+   "question": "Quale somma è richiesta per la fattura n. 73/2026 nel sentenza riguardante Leone?"
+  },
+  {
+   "expected": [
+    {
+     "page": 3,
+     "paragraph": null,
+     "path": "Ferri Maria 13/Fascicolo 2024-014/Contratto di fornitura 092.pdf",
+     "section": null,
+     "snippet": "Con il presente atto si richiede il pagamento della somma di euro 21.368,50, oltre interessi, relativa alla fattura n. 78/2026."
+    }
+   ],
+   "id": "dev-029",
+   "kind": "answerable",
+   "question": "Quale somma è richiesta per la fattura n. 78/2026 nel contratto di fornitura riguardante Leone?"
+  },
+  {
+   "expected": [
+    {
+     "page": 2,
+     "paragraph": null,
+     "path": "Serra Franco 20/Fascicolo 2025-009/Sentenza 059.pdf",
+     "section": null,
+     "snippet": "Con il presente atto si richiede il pagamento della somma di euro 43.542,53, oltre interessi, relativa alla fattura n. 213/2022."
+    }
+   ],
+   "id": "dev-030",
+   "kind": "answerable",
+   "question": "Quale somma è richiesta per la fattura n. 213/2022 nel sentenza riguardante Rinaldi?"
+  },
+  {
+   "expected": [
+    {
+     "page": 1,
+     "paragraph": null,
+     "path": "Conti Daniele 05/Fascicolo 2024-004/Sentenza 024.pdf",
+     "section": null,
+     "snippet": "Con il presente atto si richiede il pagamento della somma di euro 47.322,39, oltre interessi, relativa alla fattura n. 63/2025."
+    }
+   ],
+   "id": "dev-031",
+   "kind": "answerable",
+   "question": "Quale somma è richiesta per la fattura n. 63/2025 nel sentenza riguardante Zappalà?"
+  },
+  {
+   "expected": [],
+   "id": "dev-032",
+   "kind": "unanswerable",
+   "question": "Qual è la targa dell'autovettura indicata nella perizia del procedimento n. 156490/2031?"
+  },
+  {
+   "expected": [
+    {
+     "page": 3,
+     "paragraph": null,
+     "path": "Pirrò Sara 09/Fascicolo 2025-016/Diffida 108.pdf",
+     "section": null,
+     "snippet": "Con il presente atto si richiede il pagamento della somma di euro 3.064,54, oltre interessi, relativa alla fattura n. 906/2025."
+    }
+   ],
+   "id": "dev-033",
+   "kind": "answerable",
+   "question": "Quale somma è richiesta per la fattura n. 906/2025 nel diffida riguardante De Angelis?"
+  },
+  {
+   "expected": [
+    {
+     "page": 2,
+     "paragraph": null,
+     "path": "Leone Alessia 15/Fascicolo 2025-025/Sentenza 174.pdf",
+     "section": null,
+     "snippet": "Con il presente atto si richiede il pagamento della somma di euro 67.481,96, oltre interessi, relativa alla fattura n. 551/2025."
+    }
+   ],
+   "id": "dev-034",
+   "kind": "answerable",
+   "question": "Quale somma è richiesta per la fattura n. 551/2025 nel sentenza riguardante Gallù?"
+  },
+  {
+   "expected": [
+    {
+     "page": 2,
+     "paragraph": null,
+     "path": "Atto di citazione 000.pdf",
+     "section": null,
+     "snippet": "Con il presente atto si richiede il pagamento della somma di euro 14.209,93, oltre interessi, relativa alla fattura n. 203/2023."
+    }
+   ],
+   "id": "dev-035",
+   "kind": "answerable",
+   "question": "Quale somma è richiesta per la fattura n. 203/2023 nel atto di citazione riguardante Neri?"
+  },
+  {
+   "expected": [
+    {
+     "page": 2,
+     "paragraph": null,
+     "path": "Fontana Anna 11/Fascicolo 2023-019/Atto di citazione 130.pdf",
+     "section": null,
+     "snippet": "Con il presente atto si richiede il pagamento della somma di euro 91.474,74, oltre interessi, relativa alla fattura n. 159/2025."
+    }
+   ],
+   "id": "dev-036",
+   "kind": "answerable",
+   "question": "Quale somma è richiesta per la fattura n. 159/2025 nel atto di citazione riguardante Serra?"
+  },
+  {
+   "expected": [
+    {
+     "page": 2,
+     "paragraph": null,
+     "path": "Galli Stefano 10/Fascicolo 2023-019/Sentenza 129.pdf",
+     "section": null,
+     "snippet": "Con il presente atto si richiede il pagamento della somma di euro 27.614,72, oltre interessi, relativa alla fattura n. 653/2023."
+    }
+   ],
+   "id": "dev-037",
+   "kind": "answerable",
+   "question": "Quale somma è richiesta per la fattura n. 653/2023 nel sentenza riguardante Sala?"
+  },
+  {
+   "expected": [],
+   "id": "dev-038",
+   "kind": "unanswerable",
+   "question": "Qual è la targa dell'autovettura indicata nella perizia del procedimento n. 141924/2031?"
+  },
+  {
+   "expected": [],
+   "id": "dev-039",
+   "kind": "unanswerable",
+   "question": "Qual è la targa dell'autovettura indicata nella perizia del procedimento n. 114859/2031?"
+  },
+  {
+   "expected": [
+    {
+     "page": 2,
+     "paragraph": null,
+     "path": "Monti Alberto 04/Fascicolo 2025-007/Diffida 043.pdf",
+     "section": null,
+     "snippet": "Con il presente atto si richiede il pagamento della somma di euro 49.295,44, oltre interessi, relativa alla fattura n. 739/2026."
+    }
+   ],
+   "id": "dev-040",
+   "kind": "answerable",
+   "question": "Quale somma è richiesta per la fattura n. 739/2026 nel diffida riguardante Coppola?"
+  },
+  {
+   "expected": [
+    {
+     "page": null,
+     "paragraph": 18,
+     "path": "Monti Alberto 04/Fascicolo 2023-027/Diffida 183.docx",
+     "section": "Avvertenze",
+     "snippet": "Con il presente atto si richiede il pagamento della somma di euro 25.253,73, oltre interessi, relativa alla fattura n. 347/2026."
+    }
+   ],
+   "id": "dev-041",
+   "kind": "answerable",
+   "question": "Quale somma è richiesta per la fattura n. 347/2026 nel diffida riguardante Ferri?"
+  },
+  {
+   "expected": [],
+   "id": "dev-042",
+   "kind": "unanswerable",
+   "question": "Qual è la targa dell'autovettura indicata nella perizia del procedimento n. 127886/2031?"
+  },
+  {
+   "expected": [
+    {
+     "page": null,
+     "paragraph": 5,
+     "path": "Fabbri Elena 07/Fascicolo 2024-013/Ricorso per decreto ingiuntivo 086.docx",
+     "section": "Ricorso",
+     "snippet": "Con il presente atto si richiede il pagamento della somma di euro 6.545,47, oltre interessi, relativa alla fattura n. 215/2024."
+    }
+   ],
+   "id": "dev-043",
+   "kind": "answerable",
+   "question": "Quale somma è richiesta per la fattura n. 215/2024 nel ricorso per decreto ingiuntivo riguardante De Angelis?"
+  },
+  {
+   "expected": [
+    {
+     "page": 2,
+     "paragraph": null,
+     "path": "Monti Alberto 04/Fascicolo 2023-018/Diffida 123.pdf",
+     "section": null,
+     "snippet": "Con il presente atto si richiede il pagamento della somma di euro 9.716,88, oltre interessi, relativa alla fattura n. 111/2023."
+    }
+   ],
+   "id": "dev-044",
+   "kind": "answerable",
+   "question": "Quale somma è richiesta per la fattura n. 111/2023 nel diffida riguardante Pellegrini?"
+  }
+ ],
+ "schema_version": 1,
+ "synthetic": true
+}
