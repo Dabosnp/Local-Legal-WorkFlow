@@ -628,3 +628,7 @@ Diff `cbc616d..HEAD` (`d524f1b` codice, `f629822` documentazione). Nessuna invar
 Gate rieseguiti: core 264 passati; file `*_core.py`, `test_approve.py`, `test_repseudonymize.py` 63 passati; ruff e `mypy --strict` ok; prova avversariale 2 passati.
 
 Note non bloccanti: un valore sbloccato molto corto viene mascherato anche dentro altre parole nella storia salvata (solo funzionale). Finding 9 aperto (DoD, owner): criteri di accettazione da spuntare ed esito completo del test nel browser del passo 16 da annotare nel Log; blocca la chiusura del piano, non la review.
+
+### Review limitata post-R3 (2026-12-05, reviewer Opus): APPROVED
+
+Commit `4ec147e`, nato dal test nel browser del passo 16: il secondo "Approva e invia" mostrava "Bozza non trovata" invece di "già approvata", perché l'Action trova la bozza solo con `GET /drafts/current` (solo bozze `pending`). Ora `GET /drafts/current` senza bozze pending risponde 409 `draft_already_used` / 410 `draft_expired` / 404 a partire dall'ultima bozza della stessa coppia utente+chat; nessuna decifratura, nessun nuovo percorso verso litellm; le Action mostrano il messaggio del core. 266 test core verdi. Note non bloccanti: messaggio poco utile per lo stato `failed` (DEBT T-27); ramo `state='expired'` con scadenza futura non testato direttamente (raggiungibile solo dopo la purge, rischio basso).

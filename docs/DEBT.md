@@ -237,3 +237,8 @@ Stato: `aperta`, `in corso`, `decisa` (con data e scelta). Le voci decise restan
 **T-26. Segnaposto scritti a mano e residui non mascherati (R3, R5)** — aperta
 - Oggi: un testo che contiene già `[PERSONA_1]` scritto a mano è bloccato dall'anonimizzatore (`anon_blocked`, token sconosciuto), non ri-identificato. Il messaggio d'errore è generico: un messaggio dedicato sarebbe un miglioramento UX.
 - Origine: piano 007.
+
+**T-27. Messaggio dopo un invio fallito** — aperta
+- Oggi: se l'ultima bozza della chat è in stato `failed`, un nuovo "Approva e invia" (o "Modifica mascherature") risponde "Questa bozza è già stata approvata: nessun nuovo invio." È vero, ma non dice all'utente che per riprovare deve inviare di nuovo il messaggio.
+- Da fare: un messaggio dedicato per lo stato `failed`.
+- Origine: piano 007, review limitata post-R3 (`4ec147e`).
