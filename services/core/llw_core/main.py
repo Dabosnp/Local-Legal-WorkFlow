@@ -27,6 +27,7 @@ from llw_core.errors import CoreError, ErrorCode, error_response
 from llw_core.health import ClientFactory, default_client, router
 from llw_core.llm.ollama import OllamaClient
 from llw_core.logging_json import configure_logging
+from llw_core.rag.supervisor import WorkerSupervisor
 from llw_core.settings import Settings, load_settings
 from storage.db import open_db
 from storage.field_cipher import FieldCipher, load_key
@@ -38,6 +39,8 @@ def create_app(
     settings: Settings | None = None,
     client_factory: ClientFactory = default_client,
     context_provider: ContextProvider | None = None,
+    start_rag_worker: bool = True,
+    rag_supervisor: WorkerSupervisor | None = None,
 ) -> FastAPI:
     configure_logging()
     resolved = settings if settings is not None else load_settings()
@@ -81,7 +84,14 @@ def create_app(
 
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+        # Plan 008, D3/D19: the ingestion worker is a supervised child; its death never
+        # changes /health or /ready. Switched off only by this parameter (tests), not by env.
+        supervisor = (rag_supervisor or WorkerSupervisor()) if start_rag_worker else None
+        if supervisor is not None:
+            supervisor.start()
         yield
+        if supervisor is not None:
+            supervisor.stop()
         await ollama.aclose()
         await anonymizer.aclose()
         await close_gateway()

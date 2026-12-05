@@ -21,6 +21,9 @@ def main(argv: list[str]) -> int:
     channel = os.fdopen(os.dup(1), "wb")
     os.dup2(2, 1)  # stray prints of third-party code end up on stderr
     settings = RagSettings()
+    import torch
+
+    torch.set_num_threads(settings.rag_num_threads)
     ocr = "--no-ocr" not in argv
     for line in sys.stdin:
         request = json.loads(line)

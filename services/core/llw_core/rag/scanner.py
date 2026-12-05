@@ -47,6 +47,7 @@ class ScanResult:
     pending: int = 0
     duration_ms: int = 0
     deleted_doc_ids: list[int] = field(default_factory=list)
+    renamed_doc_ids: list[int] = field(default_factory=list)
 
 
 def _ignored(name: str) -> bool:
@@ -153,6 +154,7 @@ class Scanner:
                     )
                     seen.add(folded.doc_id)
                     result.renamed += 1
+                    result.renamed_doc_ids.append(folded.doc_id)
                     continue
             if doc is None:
                 if now_ns - mtime_ns < window_ns:
@@ -219,6 +221,7 @@ class Scanner:
                     size=size, mtime_ns=mtime_ns,
                 )  # fmt: skip
                 result.renamed += 1
+                result.renamed_doc_ids.append(old.doc_id)
                 continue
             self._upsert(rel, cliente, fascicolo, size, mtime_ns, digest, SUPPORTED[suffix])
             result.queued += 1

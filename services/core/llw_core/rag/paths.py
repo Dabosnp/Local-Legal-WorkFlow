@@ -1,7 +1,9 @@
 """Relative path normalisation and ARCHIVE_PATH_PATTERN metadata (plan 008, step 5, F-51)."""
 
+import os
 import unicodedata
 from collections.abc import Callable
+from pathlib import Path
 
 Matcher = Callable[[str], tuple[str | None, str | None]]
 _PLACEHOLDERS = ("{cliente}", "{fascicolo}")
@@ -49,3 +51,26 @@ def compile_pattern(pattern: str) -> Matcher:
         return (cliente, fascicolo)
 
     return match
+
+
+def resolve_on_disk(root: Path, rel: str) -> Path:
+    """Path of ``rel`` under ``root`` as it is stored on disk (NFC/NFD and case may differ)."""
+    current = root
+    for part in rel.split("/"):
+        candidate = current / part
+        if candidate.exists():
+            current = candidate
+            continue
+        wanted = unicodedata.normalize("NFC", part).casefold()
+        match = next(
+            (
+                entry
+                for entry in os.scandir(current)
+                if unicodedata.normalize("NFC", entry.name).casefold() == wanted
+            ),
+            None,
+        )
+        if match is None:
+            raise FileNotFoundError
+        current = Path(match.path)
+    return current

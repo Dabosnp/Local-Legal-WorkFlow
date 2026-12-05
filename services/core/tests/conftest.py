@@ -1,6 +1,6 @@
 import base64
 import secrets
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from pathlib import Path
 
 import pytest
@@ -93,10 +93,9 @@ def rag_corpus() -> Path:
 
 
 @pytest.fixture(scope="session")
-def docling_models() -> Path:
+def docling_models() -> Iterator[Path]:
     """Docling layout model and tokenizer files from docling.lock.json (verified, offline)."""
     import importlib.util
-    import os
 
     script = Path(__file__).resolve().parents[1] / "scripts" / "fetch_docling_models.py"
     spec = importlib.util.spec_from_file_location("fetch_docling_models", script)
@@ -105,7 +104,8 @@ def docling_models() -> Path:
     spec.loader.exec_module(module)
     dest = REPO / ".cache" / "llw-docling-models"
     assert module.main(["--dest", str(dest)]) == 0
-    os.environ["DOCLING_ARTIFACTS_PATH"] = str(dest)
-    os.environ["HF_HUB_OFFLINE"] = "1"
-    os.environ["TRANSFORMERS_OFFLINE"] = "1"
-    return dest
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setenv("DOCLING_ARTIFACTS_PATH", str(dest))
+        patch.setenv("HF_HUB_OFFLINE", "1")
+        patch.setenv("TRANSFORMERS_OFFLINE", "1")
+        yield dest

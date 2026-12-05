@@ -358,3 +358,27 @@ class StateDB:
             "chunker_version=excluded.chunker_version",
             (SCHEMA_VERSION, embed_model, embed_digest, dim, chunker_version),
         )
+
+
+class WorkerLock:
+    """Single-writer lock: an exclusive SQLite transaction held for the life of the worker."""
+
+    def __init__(self, index_dir: Path) -> None:
+        self._connection = sqlite3.connect(
+            ensure_within(index_dir / "worker.lock.db", index_dir), timeout=0, isolation_level=None
+        )
+        self._held = False
+
+    def acquire(self) -> bool:
+        try:
+            self._connection.execute("BEGIN EXCLUSIVE")
+        except sqlite3.OperationalError:
+            return False
+        self._held = True
+        return True
+
+    def release(self) -> None:
+        if self._held:
+            self._connection.execute("ROLLBACK")
+            self._held = False
+        self._connection.close()

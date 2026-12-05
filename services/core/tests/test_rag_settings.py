@@ -11,7 +11,9 @@ from llw_core.rag.settings import RagSettings, load_rag_settings
 SECRET_FIELDS = ("secret", "password", "api_key", "_key", "auth_token")
 
 
-def test_defaults() -> None:
+def test_defaults(monkeypatch: pytest.MonkeyPatch) -> None:
+    # Other tests point DOCLING_ARTIFACTS_PATH at the host cache for the whole session.
+    monkeypatch.delenv("DOCLING_ARTIFACTS_PATH", raising=False)
     s = RagSettings()
     assert s.archive_root == Path("/archive")
     assert s.index_dir == Path("/data/rag-index")
