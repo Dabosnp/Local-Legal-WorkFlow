@@ -543,7 +543,31 @@ TRD §1.2, §2.1, §2.6, §5; ADR 003, 006, 009.
 
 L'owner approva tutte le opzioni raccomandate D1–D21, le escalation elencate in cima (nuove dipendenze Docling/PyTorch CPU/LanceDB/pyarrow/pylance/Tesseract, eccezioni di licenza `certifi` e `Pillow`, nuovo processo worker nel `core`, `mem_limit` del core a 4g, container usa-e-getta per `eval-rag` sulla rete `internal`) e la bozza di ADR 012, da archiviare come Accettata. Licenze diverse da quelle elencate trovate al passo 1 restano un punto di arresto.
 
-(compilato dall'implementer)
+### Passo 0 (2026-12-05)
+
+ADR 012 archiviata come Accettata (`docs/adr/012-ingestione-rag.md`, commit `d3d591e`).
+
+### Passo 1 - verifica di versioni, licenze e artefatti (2026-12-05)
+
+Scratch fuori dal repository; nulla di versionato oltre a `docs/licenses.md` e a questo Log.
+
+- **Docling.** `docling==2.156.0` con l'extra predefinito `standard` tira dentro `rapidocr` e quindi `opencv-python-headless` (ruote Linux con FFmpeg LGPL), `accelerate`, `pandas`, ecc. (120 pacchetti). Si installa invece `docling-slim==2.156.0` con gli extra `format-pdf`, `format-docx`, `models-local`, `feat-chunking`, `convert-core`: 96 pacchetti, con `uv lock` su indice PyTorch CPU (torch 2.15.0+cpu come nell'anonymizer, torchvision 0.29.2+cpu), nessun PyMuPDF, easyocr, python-bidi, opencv, rapidocr, onnxruntime, shapely, lxml. Licenze di tutto l'albero da PyPI JSON: solo MIT/BSD/Apache/ISC/Zlib/PSF, più `certifi` (MPL-2.0, approvata), `tqdm` (già approvata), `regex` (già approvata), `Pillow` MIT-CMU (approvata), `defusedxml` PSFL (famiglia PSF già approvata: da riconfermare), `pywin32` (PSF, solo marker Windows, non finisce nell'immagine Linux). Differenza dal piano: si usa `docling-slim` con extra, non `docling`.
+- **Pipeline D2.** Con TableFormer spento serve solo `docling-project/docling-layout-heron` (revisione `8f39ad3c0b4c58e9c2d2c84a38465abf757272d8`, `model.safetensors` + `config.json` + `preprocessor_config.json`, Apache-2.0). OCR predefinito `auto`, da forzare a Tesseract CLI al passo 8.
+- **Tokenizer bge-m3 (D8).** `BAAI/bge-m3` revisione `5617a9f61b028005a4858fdac845db406aefb181`, file JSON (`tokenizer.json` 17 MB, `tokenizer_config.json`, `special_tokens_map.json`, `config.json`), MIT. SHA-256 completi nel lock del passo 7.
+- **bge-m3 su Ollama (D9).** Tag disponibili: `latest`, `567m`, `567m-fp16`. Manifest di `latest` e di `567m` identico: `sha256:7907646426070047a77226ac3e684fbbe8410524f7b4a74d02837e43f2146bab`; layer modello `sha256:daec91ffb5dd` (coincide), licenza MIT. Da verificare al passo 10 che `/api/tags` riporti proprio questo digest.
+- **LanceDB.** `lancedb==0.42.1`, `pylance==15.0.0`, `pyarrow==26.0.1` (rispetto a 0.41.0/14.0.2 di `licenses.md`: aggiornato). Provato in scratch: `create_fts_index(..., language="Italian", stem=True, remove_stop_words=True, ascii_folding=True)` funziona (API segnata deprecata a favore di `create_index(config=FTS())`: da usare al passo 12) e `search(vec).where(pred, prefilter=True)` applica il predicato prima del top-k.
+- **Tesseract (D1-B), Debian bookworm.** `tesseract-ocr=5.3.0-2`, `tesseract-ocr-ita=1:4.1.0-2` (più `-eng` e `-osd` 1:4.1.0-2, dipendenze), `liblept5` 1.82.0-3+b3; `tesseract --list-langs` mostra `eng ita osd`; `/usr/share/tesseract-ocr` 17 MB. Licenze dei pacchetti diretti: Apache-2.0 (Leptonica in stile BSD).
+
+**Fermo (punto di arresto del passo 1).** L'installazione con `--no-install-recommends` aggiunge 27 pacchetti Debian di sistema con licenze fuori da Apache/MIT/BSD e non coperte dalle approvazioni finora registrate: LGPL-2.1+ (`libglib2.0-0`, `libpango-1.0-0` e sorelle, `libfribidi0`, `libthai0`, `libdatrie1`), GPL-2+ (`libjbig0`, via `libtiff6`), `libgraphite2-3` (MPL-1.1/LGPL/GPL), `libcurl4` (licenza curl), `libtiff6` (Hylafax). Sono librerie collegate dinamicamente e non modificate, ma sono licenze nuove e il piano dice di fermarsi.
+
+Domanda all'owner: approvare, come eccezione di licenza, le librerie di sistema Debian transitive di `tesseract-ocr` e `tesseract-ocr-ita` (non modificate, dall'archivio Debian con sorgenti disponibili), con obbligo di documentare in `licenses.md` il sorgente corrispondente alla distribuzione delle immagini?
+- Opzione A (raccomandata): approvare. Ogni alternativa OCR ha componenti LGPL comunque (RapidOCR: FFmpeg LGPL in OpenCV; EasyOCR: python-bidi LGPL; OCRmyPDF: Ghostscript AGPL), e queste sono le più leggere perché dinamiche e non modificate.
+- Opzione B: D1-D (nessun OCR), contraria a F-40 (Must).
+- Opzione C: altro motore da concordare (con nuova verifica).
+
+Il lavoro riparte dal passo 2 appena l'owner risponde (i passi 2-6 non dipendono da questa decisione, ma il piano chiede di fermarsi qui).
+
+(compilato dall'implementer: i passi successivi seguiranno)
 
 ## Esito review
 
