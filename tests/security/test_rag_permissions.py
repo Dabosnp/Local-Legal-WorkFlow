@@ -7,6 +7,8 @@ the LanceDB query with ``prefilter=True``, never in Python afterwards. Endpoint 
 import ast
 from pathlib import Path
 
+from fastapi.testclient import TestClient
+
 import pytest
 
 from llw_core.rag.access import AccessFilter, AllowAllFilter
@@ -118,3 +120,76 @@ def test_only_the_index_module_searches_lancedb() -> None:
                     assert "table" not in owner and "db" not in owner, path.name
         source = path.read_text(encoding="utf-8")
         assert "lancedb" not in source or path.name in ("quiet_logs.py",), path.name
+
+
+# --- endpoint part (plan 008, step 14): internal key AND admin role on both routes --------------
+
+ENDPOINTS = [("GET", "/rag/status", None), ("POST", "/rag/reindex", {"scope": "all"})]
+
+
+@pytest.fixture
+def rag_client(tmp_path: Path) -> tuple[object, dict[str, str]]:
+    import base64
+    import secrets
+
+    from fastapi.testclient import TestClient
+    from llw_core.main import create_app
+    from llw_core.rag.settings import RagSettings
+    from llw_core.settings import Settings
+
+    (tmp_path / "litellm_master_key").write_text(secrets.token_hex(24), encoding="utf-8")
+    (tmp_path / "core_internal_key").write_text(secrets.token_hex(32), encoding="utf-8")
+    (tmp_path / "audit_db_key").write_text(
+        base64.b64encode(secrets.token_bytes(32)).decode(), encoding="utf-8"
+    )
+    settings = Settings(  # type: ignore[call-arg]
+        _secrets_dir=tmp_path,
+        audit_db_key_file=tmp_path / "audit_db_key",
+        core_db_path=tmp_path / "llw.db",
+        local_model="test-model:1b",
+    )
+    rag = RagSettings(archive_root=tmp_path / "a", index_dir=tmp_path / "idx")
+    app = create_app(settings, rag_settings=rag, start_rag_worker=False)
+    key = settings.core_internal_key.get_secret_value()
+    return TestClient(app), {"Authorization": f"Bearer {key}", "X-OpenWebUI-User-Id": "u-1"}
+
+
+@pytest.mark.parametrize(("method", "path", "body"), ENDPOINTS)
+def test_rag_endpoints_without_key_are_401(
+    rag_client: tuple[TestClient, dict[str, str]], method: str, path: str, body: object
+) -> None:
+    client, _ = rag_client
+    assert client.request(method, path, json=body).status_code == 401
+
+
+@pytest.mark.parametrize(("method", "path", "body"), ENDPOINTS)
+def test_rag_endpoints_with_wrong_key_and_admin_role_are_401(
+    rag_client: tuple[TestClient, dict[str, str]], method: str, path: str, body: object
+) -> None:
+    client, headers = rag_client
+    wrong = {**headers, "Authorization": "Bearer " + "x" * 40, "X-OpenWebUI-User-Role": "admin"}
+    assert client.request(method, path, json=body, headers=wrong).status_code == 401
+
+
+@pytest.mark.parametrize("role", ["user", "pending", None])
+@pytest.mark.parametrize(("method", "path", "body"), ENDPOINTS)
+def test_rag_endpoints_without_admin_role_are_403(
+    rag_client: tuple[TestClient, dict[str, str]],
+    method: str,
+    path: str,
+    body: object,
+    role: str | None,
+) -> None:
+    client, headers = rag_client
+    if role:
+        headers = {**headers, "X-OpenWebUI-User-Role": role}
+    assert client.request(method, path, json=body, headers=headers).status_code == 403
+
+
+@pytest.mark.parametrize(("method", "path", "body"), ENDPOINTS)
+def test_rag_endpoints_with_admin_role_work(
+    rag_client: tuple[TestClient, dict[str, str]], method: str, path: str, body: object
+) -> None:
+    client, headers = rag_client
+    admin = {**headers, "X-OpenWebUI-User-Role": "admin"}
+    assert client.request(method, path, json=body, headers=admin).status_code in (200, 202)

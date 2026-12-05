@@ -157,7 +157,7 @@ class Scanner:
                     result.renamed_doc_ids.append(folded.doc_id)
                     continue
             if doc is None:
-                if now_ns - mtime_ns < window_ns:
+                if window_ns and now_ns - mtime_ns < window_ns:
                     result.pending += 1
                 else:
                     new_files.append((rel, size, mtime_ns))
@@ -176,7 +176,7 @@ class Scanner:
         if doc.size == size and doc.mtime_ns == mtime_ns and doc.state != "deleted":
             result.unchanged += 1
             return
-        if now_ns - mtime_ns < window_ns:
+        if window_ns and now_ns - mtime_ns < window_ns:
             result.pending += 1
             return
         if doc.error_code == DocError.UNSUPPORTED.value and doc.state == "skipped":

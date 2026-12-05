@@ -38,6 +38,8 @@ class ErrorCode(StrEnum):
     CLOUD_TIMEOUT = "cloud_timeout"
     CLOUD_ERROR = "cloud_error"
     CLOUD_UNCERTAIN = "cloud_uncertain"
+    RAG_REINDEX_PENDING = "rag_reindex_pending"
+    RAG_UNAVAILABLE = "rag_unavailable"
 
 
 @dataclass(frozen=True)
@@ -153,6 +155,18 @@ CATALOG: Final[Mapping[ErrorCode, ErrorSpec]] = {
         "api_error",
         "Esito dell'invio non noto: il testo approvato potrebbe essere stato inviato. "
         "L'evento è annotato nel registro: controllarlo prima di riprovare.",
+    ),
+    ErrorCode.RAG_REINDEX_PENDING: ErrorSpec(
+        409,
+        "invalid_request_error",
+        "Una richiesta di reindicizzazione per questo ambito è già in attesa: "
+        "attendere che il lavoro parta.",
+    ),
+    ErrorCode.RAG_UNAVAILABLE: ErrorSpec(
+        503,
+        "api_error",
+        "Lo stato dell'indicizzazione non è leggibile. Verificare il volume dell'indice "
+        "e i log del servizio core.",
     ),
 }
 
