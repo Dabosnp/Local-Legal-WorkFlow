@@ -579,7 +579,25 @@ Un commit per passo sul branch `feat/008-rag-ingestione`; `ruff`, `ruff format`,
 - **14 - API.** `api/rag.py`: `GET /rag/status` (elenchi paginati, `rel_path` solo qui, D6) e `POST /rag/reindex` (202; 422 senza eco per percorsi assoluti, con `..`, `\`, controlli o unità; 409 `rag_reindex_pending`; 503 `rag_unavailable`), solo chiave interna + ruolo admin; `test_routes_protected.py` invariato e verde; `test_rag_permissions.py` esteso (401, 403, chiave errata con ruolo admin).
 - **15 - `run.ps1 reindex` e INV-5.** `Invoke-Reindex` (`-Path` opzionale, utente tecnico `reindex-cli`, stampa solo conteggi e stato); `test_logs_no_pii_rag.py` con Docling reale (PDF e DOCX, un file che fallisce) e variante con OCR nell'immagine. Scoperto e corretto: il processo figlio di conversione non trovava `llw_core` se il cwd non era `services/core` (ora `PYTHONPATH` derivato dalla posizione del pacchetto).
 
-(compilato dall'implementer: i passi 16-18 seguiranno)
+### Passo 16 - parziale e Fermo (2026-12-05)
+
+Fatto e committato (`e911583`): `llw_core/rag/eval_cli.py` (indicizza il corpus montato in sola lettura in un volume di prova, scrive solo report numerici; le sue scritture passano da `fsguard`), `Invoke-EvalRag` (container usa-e-getta sulla rete `internal`, `--read-only`, `--cap-drop ALL`, senza segreti, `llw_rag-eval` ricreato a ogni esecuzione), `benchmarks/rag_ingest.py`, `models.lock.json` montato nel core (`compose.yml`), metriche informative aggiuntive (`doc_recall_at_10`, `fts_recall_at_5`, `fts_mrr`). Non scritto: `eval/rag/baseline.json` (la misura completa di dev+holdout è stata interrotta su richiesta dell'owner).
+
+**Macchina.** 16 CPU logiche, Docker Desktop (WSL2); `RAG_NUM_THREADS=4`, `torch` a 4 thread, `OMP_*` impostati dal worker; Ollama su CPU.
+
+**Misura 1 (solo dev, corpus completo, immagine `llw-core:rag-dev`).** 204 file in 1375 s (22,9 min); picco di memoria del container 3,71 GiB (cgroup, include la cache dei file; limite 4g); embedding 2,71 brani/s; «file modificato → indicizzato» 6,2 s. Metriche dev: `chunk_coverage` 0,9615, `page_accuracy` 0,9615, `ocr_snippet_recall` 1,0, `low_text_flagged` 1,0; recupero denso `recall@5` 0,0 e `mrr` 0,0 (il corpus sintetico è fatto di atti quasi identici e le domande chiedono importi e numeri: il vettore trova il documento giusto nei primi 10 in 28 casi su 36, mai il brano giusto), FTS italiano `recall@5` 0,44 e `mrr` 0,23. Informative, nessun gate.
+
+**Misura 2 (dev+holdout, interrotta).** Dopo ~79 min: 66 indicizzati (169 pagine, 19 con OCR), 2 `failed` (`encrypted` e `corrupted`: i due attesi), 1 `skipped` (`unsupported`, il `.doc`), 133 in coda. Il ritmo medio sembra 30 s/pagina, ma l'analisi di `updated_at` mostra **un solo vuoto di 4347 s** (nessun tentativo consumato, quindi non è un timeout di conversione né di embedding: compatibile con sospensione del PC o della VM di Docker); fuori da quel vuoto 65 documenti in ~370 s, cioè ~2,2 s/pagina.
+
+**Profilo breve (10 documenti, container come sopra, 4 thread).** Per documento (secondi): PDF testuale (3-4 pagine) conversione 1,7-2,6 (primo 5,4: caricamento modelli; di cui layout ~2,4), chunking ~0, embedding 2,4-3,0 (7-8 brani), scrittura LanceDB 0,01-0,02; scansione (3-4 pagine) conversione 9,6-11,2 (di cui OCR Tesseract ~8,5 e layout ~1,9), embedding 2,3-2,8; DOCX conversione 0-0,2, embedding 2,5-3,0. Stima: testo ~1,4 s/pagina, scansione ~3,9 s/pagina; 5.000 pagine (70 % testo, 30 % scansioni) ≈ 3,0 ore (budget D16: ≤ 8 ore).
+
+**Fermo.** Non ho stabilito il baseline né chiuso il passo 16. Domande e opzioni:
+1. *Gate `page_accuracy` 1,0 (D15).* In container 1 snippet su 26 non sta in un solo brano perché il layout model di Docling spezza il paragrafo (`dev-013`; sull'host lo stesso file si converte intero: dipende dalla piattaforma). Il gate non è rispettato (0,9615) e `eval-rag` esce con 1. Opzioni: (a) tenere il gate e accettare che fallisca finché il layout non è stabile; (b) misurare `page_accuracy` solo sugli snippet trovati (la copertura resta gate al 95 %): cambio di definizione, serve l'owner; (c) provare `create_orphan_clusters=False` (sull'host non peggiora; da misurare in container).
+2. *Memoria del worker (D16: ≤ 3 GB).* Picco 3,71 GiB nel container (cache inclusa). Opzioni: riavviare il processo di conversione ogni N documenti, meno thread, oppure alzare il budget a 4 GB (cambio di budget: owner).
+3. *Velocità.* Con il budget D16 rispettato (3,0 h contro 8 h) non servono ottimizzazioni; se l'owner le vuole: l'embedding è ~55 % del tempo sui PDF testuali (2,7 brani/s: provare `num_thread` di Ollama o lotti più grandi, guadagno stimato 20-30 %), il layout ~0,6 s/pagina sui PDF testuali (percorso rapido con `pypdfium2` senza layout: -40 % ma perdita di struttura, cambio di piano), OCR solo sulle pagine senza testo (utile solo per PDF misti).
+4. *Vuoto di 4347 s.* Causa non dimostrata (probabile sospensione dell'host). Se si vuole una difesa, un watchdog sul battito del worker; non lo aggiungo senza indicazione.
+5. Resta da fare dopo la decisione: baseline dev e holdout, passo 17 (smoke con ricostruzione di `core`), passo 18 (operations.md, gate finali, Stato IN REVIEW).
+
 
 ## Esito review
 
