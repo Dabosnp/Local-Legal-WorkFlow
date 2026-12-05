@@ -101,6 +101,8 @@ class Worker:
         self.scanner = scanner or Scanner(settings, state)
         self._stop = threading.Event()
         self._since_optimize = 0
+        # Seconds spent per processed document (kept in memory for the benchmark, never logged).
+        self.doc_seconds: dict[int, float] = {}
 
     # status helpers ------------------------------------------------------------------------
 
@@ -257,6 +259,9 @@ class Worker:
             result = self._fail(doc, DocError.CONVERSION_FAILED)
             fields.update(outcome=result, error_type=DocError.CONVERSION_FAILED.value)
         fields["duration_ms"] = int((time.monotonic() - started) * 1000)
+        self.doc_seconds[doc.doc_id] = (
+            self.doc_seconds.get(doc.doc_id, 0.0) + fields["duration_ms"] / 1000
+        )
         _log.info("rag_doc", extra=fields)
         return result
 

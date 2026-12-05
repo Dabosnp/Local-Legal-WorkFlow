@@ -5,6 +5,9 @@
   "page_accuracy": 1.0
  },
  "informative": [
+  "doc_recall_at_10",
+  "fts_mrr",
+  "fts_recall_at_5",
   "mrr",
   "ocr_snippet_recall",
   "recall_at_5"

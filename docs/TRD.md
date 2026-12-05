@@ -48,7 +48,7 @@ La logica sensibile (pseudonimizzazione, bozze, approvazione, ri-identificazione
 |---|---|---|
 | Testo originale, conversazioni | webui, core | Mai |
 | Documenti dell'archivio | cartella dello studio, montata **read-only** nel core | Mai |
-| Testo estratto, brani (chunk), vettori, metadati | core (volume `rag-index`) | Mai |
+| Testo estratto, brani (chunk), vettori, metadati; stato dell'ingestione (`state.db`, percorsi relativi) | core (volume `rag-index`), **non cifrati a riposo** (stesso livello dell'archivio, DEBT T-28) | Mai |
 | Brani recuperati in modalità cloud | core → anonymizer → anteprima → litellm | Solo pseudonimizzati e approvati |
 | Tabella di corrispondenza pseudonimo ↔ reale | core (cifrata a riposo) | Mai |
 | Testo pseudonimizzato approvato | core → litellm → provider | Sì, solo questo |
@@ -76,8 +76,8 @@ La logica sensibile (pseudonimizzazione, bozze, approvazione, ri-identificazione
     - `studio-cloud-anonimizzato` → se la richiesta usa l'archivio, prima il retrieval; poi domanda **e brani recuperati** vanno all'anonymizer, si crea una **bozza** e si restituisce in chat l'anteprima con le entità evidenziate e un `draft_id`. **Non invia nulla.**
     - Filtri cliente/fascicolo passati come parametri del messaggio, interpretati dal core (sintassi proposta `[cliente=Rossi] [fascicolo=2026-014]`, perché `#` apre i suggerimenti di Open WebUI: ADR 005); una Filter Function è opzionale.
 - **Endpoint archivio**
-  - `GET /rag/status` → documenti indicizzati, in coda, falliti con codice di errore (mai contenuti). Solo admin Open WebUI (ADR 009).
-  - `POST /rag/reindex` → reindicizzazione completa o di una sottocartella. Solo admin Open WebUI (ADR 009).
+  - `GET /rag/status?limit=&offset=` → `{worker: {state, heartbeat_at, last_scan_at, archive_available, message_code}, counts: {indexed, queued, processing, failed, skipped, deleted, low_text}, embed_model: {name, digest_ok}, failed: [{doc_id, rel_path, error_code, attempts, updated_at}], low_text: [{doc_id, rel_path}]}`; elenchi paginati (`limit` 1-500, default 100). Il percorso relativo compare solo qui, per gli admin, mai nei log; nessun testo estratto né brano. Solo admin Open WebUI (ADR 009). 503 `rag_unavailable` se lo stato non è leggibile.
+  - `POST /rag/reindex` con `{"scope": "all"}` o `{"scope": "folder", "path": "Cliente/Fascicolo"}` → 202 `{request_id}` (il worker lavora documento per documento e l'indice resta utilizzabile). `path` assoluto, con `..`, `\`, caratteri di controllo o unità → 422 senza eco; stessa richiesta già in attesa → 409 `rag_reindex_pending`. Solo admin Open WebUI (ADR 009). Comando `.\run.ps1 reindex [-Path <sottocartella>]`.
   - `GET /rag/source/{chunk_id}` → file, pagina ed estratto del brano citato, previa verifica della chiave interna (ADR 009).
 - **Endpoint bozze**
   - `GET /drafts/current` → la bozza `pending` più recente dell'utente nella chat degli header (usata dall'Action, ADR 011). Senza bozze in attesa risponde secondo l'ultima bozza della chat: 409 `draft_already_used` se già approvata, 410 `draft_expired` se scaduta, altrimenti 404 `draft_not_found`.
@@ -105,7 +105,7 @@ La logica sensibile (pseudonimizzazione, bozze, approvazione, ri-identificazione
 ### 2.3 `ollama`
 
 - Modello locale di default configurato in `.env` (`LOCAL_MODEL`), scelto per fascia hardware `[DA CONFERMARE]`.
-- Modello di embedding `bge-m3` (multilingue, contesto lungo) servito da Ollama via `/api/embed`, configurato in `EMBED_MODEL`. Chat ed embedding condividono la memoria: gestire `OLLAMA_MAX_LOADED_MODELS` e `OLLAMA_KEEP_ALIVE`, e indicizzare preferibilmente fuori orario.
+- Modello di embedding `bge-m3` (multilingue, contesto lungo) servito da Ollama via `/api/embed`, fissato per tag e digest in `config/ollama/models.lock.json` (`bge-m3:567m`, INV-6; `models-pull` e il worker verificano il digest: `embed_model_mismatch` se non coincide). Chat ed embedding condividono la memoria: gestire `OLLAMA_MAX_LOADED_MODELS` e `OLLAMA_KEEP_ALIVE`, e indicizzare preferibilmente fuori orario.
 - Nessun egress in esercizio. Il download dei modelli avviene con un comando di manutenzione dedicato (`.\run.ps1 models-pull`) che usa temporaneamente la rete egress.
 - GPU NVIDIA: `compose.gpu.yml` attivato da `USE_GPU=1`.
 
@@ -127,22 +127,25 @@ La logica sensibile (pseudonimizzazione, bozze, approvazione, ri-identificazione
 
 ### 2.6 RAG (dentro `core`)
 
-Il RAG è un modulo del core (`services/core/rag/`) con due parti: un **worker di ingestione** in background (processo separato nello stesso container, gestito dal supervisore del core) e il **retriever** usato dalle richieste di chat.
+Il RAG è un modulo del core (`services/core/llw_core/rag/`) con due parti: un **worker di ingestione** in background (processo `python -m llw_core.rag.worker` avviato e sorvegliato dal `lifespan` del core, riavvio con backoff esponenziale; un guasto non cambia `/health` né `/ready`) e il **retriever** usato dalle richieste di chat (piano successivo; in questa fase l'indice esiste, `archivio-locale` resta un segnaposto).
 
 #### Ingestione
 
 | Fase | Scelta | Note |
 |---|---|---|
-| Sorgente | Cartella in `ARCHIVE_PATH` (Windows), montata **read-only** in `/archive` | Nessuna scrittura sull'archivio, verificato da test |
-| Rilevamento modifiche | Scansione periodica (`ARCHIVE_SCAN_INTERVAL_S`) con confronto di hash del contenuto, dimensione e data | Gli eventi del filesystem non attraversano in modo affidabile i bind mount Windows → WSL2, quindi niente watcher |
-| Parsing | Docling per PDF e DOCX (struttura, intestazioni, numero di pagina) | Versione fissata, modelli inclusi nell'immagine in build |
-| OCR | OCRmyPDF + Tesseract `ita` per PDF senza testo | Documenti con poco testo estratto marcati `low_text` nello stato |
-| Chunking | Strutturale (articoli, clausole, paragrafi, sezioni di atti), 300–800 token, overlap ridotto | Ogni chunk conserva file, pagina/e, titolo di sezione |
-| Metadati | `cliente`, `fascicolo` dalla struttura delle cartelle tramite regola configurabile (`ARCHIVE_PATH_PATTERN`), più hash file, data, tipo file | File fuori schema → `fascicolo = null` (nell'MVP visibile a tutti, ADR 009) |
-| Embedding | `bge-m3` via Ollama, a lotti | Coda persistente su SQLite con ripresa dopo riavvio |
-| Indice | **LanceDB embedded** nel volume `rag-index`: vettori densi + indice full-text (BM25) sugli stessi chunk | Backup = copia della cartella; nessun servizio aggiuntivo (ADR 006) |
+| Sorgente | Cartella in `ARCHIVE_PATH` (Windows), montata **read-only** in `/archive` | Nessuna scrittura sull'archivio, verificato da `test_archive_readonly.py` (INV-10) |
+| Rilevamento modifiche | Scansione ogni `ARCHIVE_SCAN_INTERVAL_S` (60 s): dimensione + `mtime_ns`, SHA-256 solo se cambiano; rinomina riconosciuta per hash (nessun nuovo embedding); finestra di stabilità di 30 s per i file in scrittura; guardia contro le cancellazioni di massa (oltre il 50 % dei documenti tracciati, con almeno 5, o archivio non disponibile: nessuna cancellazione, `mass_deletion_paused` / `archive_unavailable`) | Gli eventi del filesystem non attraversano in modo affidabile i bind mount Windows → WSL2, quindi niente watcher |
+| Formati e limiti | Solo `.pdf` e `.docx`; 100 MB, 2.000 pagine, 15 minuti per documento; PDF cifrato → `encrypted`, file illeggibile → `corrupted`; altri formati `skipped` (DEBT F-25) | Ogni documento ha uno stato (`queued`, `processing`, `indexed`, `failed`, `skipped`, `deleted`) con codice d'errore e tentativi (max 3) |
+| Parsing | Docling (`docling-slim` 2.156.0) in un **processo figlio** con timeout; solo il modello di layout `docling-layout-heron` (tabelle: TableFormer spento, D2) | Versione fissata, modelli e tokenizer inclusi nell'immagine in build con SHA-256 (`docling.lock.json`); nessun download a runtime |
+| OCR | Tesseract CLI `ita` integrato in Docling (pacchetti Debian di versione fissata); nessun OCRmyPDF né Ghostscript | Documenti con poco testo estratto marcati `low_text` e segnalati in `/rag/status` |
+| Chunking | `HybridChunker` con il tokenizer di bge-m3, massimo 512 token | Ogni brano conserva file, pagina/e (PDF) oppure sezione e numero di paragrafo (DOCX, `page` nullo: DEBT F-26) e titolo di sezione; `chunk_id` = SHA-256 di `file_sha256:chunker_version:ordinal` |
+| Metadati | `cliente`, `fascicolo` dalla struttura delle cartelle tramite `ARCHIVE_PATH_PATTERN`, più hash file, tipo file | File fuori schema → `fascicolo = null` (nell'MVP visibile a tutti, ADR 009) |
+| Embedding | `bge-m3:567m` via Ollama `/api/embed`, a lotti (16), 3 tentativi con backoff | Se Ollama non risponde il documento resta in coda senza consumare tentativi |
+| Indice | **LanceDB embedded** (0.42.1) nel volume `rag-index`: tabella `chunks` con vettori (1024) e indice full-text italiano (BM25) sugli stessi brani | Sostituzione dei brani di un documento in un'unica operazione (`merge_insert`); cambio di modello, digest, dimensione o chunker → ricostruzione completa. Pre-filtro di accesso obbligatorio nella query (INV-8). Nessun servizio aggiuntivo (ADR 006) |
+| Stato | SQLite `state.db` (WAL) nel volume `rag-index`; unico scrittore il worker (blocco esclusivo) | Ripresa dopo riavvio: i `processing` tornano in coda contando un tentativo |
+| Risorse | `RAG_NUM_THREADS` (4), priorità bassa (`nice`), `mem_limit` del core 4g | Documenti con OCR rallentano la chat finché dura l'indicizzazione; `INGEST_SCHEDULE` rinviato (DEBT T-29) |
 
-Cancellazione o rinomina di un file → rimozione o aggiornamento dei relativi chunk; un file modificato viene reindicizzato per intero.
+Cancellazione di un file → rimozione dei relativi brani; rinomina o spostamento → aggiornamento dei soli metadati; un file modificato viene reindicizzato per intero. Un blocco di `.\run.ps1 reindex` ricostruisce tutto o una sottocartella.
 
 #### Retrieval
 
@@ -278,7 +281,7 @@ sequenceDiagram
 
 - Un solo `.env` (da `.env.example` commentato), validato all'avvio con pydantic-settings: configurazione non valida → il servizio non parte.
 - Variabili principali: `LOCAL_MODEL`, `USE_GPU`, `BIND_ADDRESS`, `CLOUD_PROVIDER`, `CLOUD_MODEL` (modello reale, registrato nel registro; LiteLLM espone l'alias `studio-cloud`), `ANON_TIMEOUT_S` (25 s), `CLOUD_TIMEOUT_S` (120 s), `DRAFT_TTL_S` (86400 s), `PREVIEW_LEGEND`, `AUDIT_DB_KEY_FILE`.
-- Variabili RAG: `ARCHIVE_PATH` (percorso Windows della cartella), `ARCHIVE_PATH_PATTERN` (es. `{cliente}/{fascicolo}/**`), `ARCHIVE_SCAN_INTERVAL_S`, `EMBED_MODEL`, `RERANK_ENABLED`, `TOP_K`, `RELEVANCE_THRESHOLD`, `INGEST_SCHEDULE` (finestra oraria per indicizzazioni pesanti).
+- Variabili RAG: `ARCHIVE_PATH` (percorso Windows della cartella; default `./archive-default`), `ARCHIVE_PATH_PATTERN` (default `{cliente}/{fascicolo}/**`), `ARCHIVE_SCAN_INTERVAL_S` (60), `RAG_NUM_THREADS` (4). `EMBED_MODEL` (`bge-m3:567m`) è fissato da `config/ollama/models.lock.json`, non dal `.env`. Previste dal retrieval (piano successivo): `RERANK_ENABLED`, `TOP_K`, `RELEVANCE_THRESHOLD`; rinviata: `INGEST_SCHEDULE` (DEBT T-29).
 - Il volume `rag-index` è incluso nel backup (F-34); la cartella dell'archivio no, è dello studio.
 - Segreti come file in `secrets/` (esclusa da git), montati come Docker secrets (ADR 002). `run.ps1 up` legge da `.env` solo `ANTHROPIC_API_KEY` e `LITELLM_MASTER_KEY` e li scrive in `secrets/` senza BOM né newline finale; la chiave Anthropic è montata solo in `litellm`, che la esporta con un entrypoint wrapper e la legge con `os.environ/`. Mai `env_file: .env`.
 
@@ -294,7 +297,7 @@ sequenceDiagram
 ├── .claude/agents/          # planner, implementer, reviewer, python-optimizer, docker-optimizer
 ├── services/
 │   ├── core/
-│   │   └── rag/             # ingest/, retrieve/, citations/
+│   │   └── llw_core/rag/    # scanner, convert, chunking, embed, index, worker, supervisor, eval_cli (retrieve e citazioni: piani successivi)
 │   └── anonymizer/
 ├── config/
 │   ├── litellm/config.yaml
@@ -323,7 +326,7 @@ sequenceDiagram
 | Sicurezza | Invarianti 3.3 | A ogni PR, **mai disattivabili** |
 | Valutazione anonimizzazione | Recall/precisione per tipo di entità + % documenti con almeno una fuga, su `gold_entities.json` | A ogni modifica dell'anonymizer; la recall non può scendere |
 | Valutazione RAG | Su un corpus sintetico di ~200 atti (citazioni, decreti ingiuntivi, contratti, diffide, sentenze) e 50–100 domande con brano atteso: recall@5, MRR, % citazioni valide, % risposte "non trovato" corrette sulle domande senza risposta | A ogni modifica di `core/rag`; nessuna metrica può scendere oltre la tolleranza in ADR |
-| Ingestione | Parsing, OCR, chunking con numero di pagina corretto, incrementale (modifica/rinomina/cancellazione) | A ogni PR che tocca l'ingestione |
+| Ingestione | `.\run.ps1 eval-rag`: corpus sintetico di 204 file (PDF testuali, scansioni, DOCX, cifrato, corrotto), 64 domande (dev/holdout); copertura dei brani, pagina corretta, OCR, `low_text`, recall@5 e MRR (informative); gate e baseline in `eval/rag/thresholds.json` e `baseline.json`; test unitari di scanner, conversione, chunking, worker | A ogni PR che tocca l'ingestione |
 | Prestazioni | `benchmarks/` per anonymizer, ingestione, latenza retrieval e avvio servizi | Su richiesta e prima di un rilascio |
 
 ## 8. Convenzioni
@@ -343,7 +346,9 @@ sequenceDiagram
 | 004 | Esposizione `webui` e isolamento egress su Docker Desktop | Accettata (egress di `webui` accettato dall'owner, 5 servizi) |
 | 005 | Anteprima e filtri archivio: Action/Function Open WebUI vs pagina servita dal core | Accettata — prototipo E2E rinviato alla fase cloud |
 | 006 | RAG dentro il core con LanceDB embedded ed embedding via Ollama (vs servizi separati Qdrant + ingest) | Accettata |
-| 007 | Soglie di qualità RAG e tolleranza di regressione | Aperta — dopo la prima misura |
+| 007 | Soglie di qualità RAG e tolleranza di regressione | Aperta — prima baseline misurata dal piano 008 (`eval/rag/baseline.json`), soglie ancora provvisorie |
 | 008 | Accesso a un archivio su NAS/cartella di rete da Docker Desktop | Aperta |
 | 009 | Nessun permesso per fascicolo nell'MVP; identità dagli header di Open WebUI; INV-8 rivista | Accettata |
+| 010 | Modello NER `rizzo-pii`, rischio di licenza accettato | Accettata |
 | 011 | Flusso cloud: bozze, approvazione vincolata all'hash, contesto, registro tamper-evident | Accettata |
+| 012 | Ingestione RAG: Docling con OCR Tesseract, worker supervisionato, stato SQLite, bge-m3 fissato, eval-rag | Accettata |

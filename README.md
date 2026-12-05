@@ -19,6 +19,10 @@ cp .env.example .env     # poi compilare .env
 
 Aprire `http://127.0.0.1:3000`, creare il primo account (admin) e scegliere il modello `studio-locale`. `archivio-locale` e per ora un segnaposto. `studio-cloud-anonimizzato` crea una bozza con anteprima e invia al cloud solo dopo l'approvazione esplicita (installare le due Action: vedi `docs/operations.md`, sezione Modalita cloud anonimizzata; `.\run.ps1 audit-export` esporta il registro degli invii). Per i test: `.\run.ps1 test`.
 
+## Archivio e indicizzazione
+
+`ARCHIVE_PATH` in `.env` indica la cartella dell'archivio (percorso Windows): viene montata in sola lettura nel servizio `core`, che la indicizza in background (PDF testuali, scansioni con OCR e DOCX). Lo stato si legge con `.\run.ps1 reindex` (solo conteggi); `.\run.ps1 reindex -Path Cliente/Fascicolo` rifa una sottocartella. In questa fase l'indice esiste ma `archivio-locale` non lo usa ancora (arriva con il retrieval). Dettagli in [docs/operations.md](docs/operations.md).
+
 ## Comandi di `run.ps1`
 
 | Comando | Stato |
@@ -26,9 +30,10 @@ Aprire `http://127.0.0.1:3000`, creare il primo account (admin) e scegliere il m
 | `up`, `down`, `logs` | Implementati |
 | `test` | Implementato |
 | `test-security` | Implementato |
-| `eval-anon` | stub |
-| `eval-rag` | stub |
-| `reindex` | stub |
+| `eval-anon` | Implementato |
+| `eval-rag` | Implementato |
+| `reindex` | Implementato |
+| `audit-export` | Implementato |
 | `models-pull` | Implementato |
 | `backup` | stub |
 

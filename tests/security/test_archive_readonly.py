@@ -105,6 +105,16 @@ def test_writer_modules_accept_only_index_paths(tmp_path: Path) -> None:
     with pytest.raises(ValueError):
         ensure_within(Path("/archive/x"), tmp_path)
     ensure_within(tmp_path / "state.db", tmp_path)
+    from llw_core.rag.fsguard import append_under, copy_under, write_text_under
+
+    # evaluation helpers write only under their base directory
+    (tmp_path / "base").mkdir()
+    with pytest.raises(ValueError):
+        write_text_under(tmp_path / "base", "../escape.txt", "x")
+    with pytest.raises(ValueError):
+        copy_under(tmp_path / "base", tmp_path / "base", "../escape.bin", 1)
+    with pytest.raises(ValueError):
+        append_under(tmp_path / "escape.bin", tmp_path / "base", b"x", 1)
     index_module = RAG_DIR / "index.py"
     if index_module.exists():
         source = index_module.read_text(encoding="utf-8")

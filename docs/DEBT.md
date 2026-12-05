@@ -102,6 +102,21 @@ Stato: `aperta`, `in corso`, `decisa` (con data e scelta). Le voci decise restan
 - Domanda: lo studio è disposto a eseguire una valutazione locale su documenti propri? Si fa sulla macchina dello studio, i dati non escono e non entrano nel repository (INV-7).
 - Origine: piano 005 R1.
 
+**F-25. Formati dell'archivio non supportati** — aperta
+- Oggi: si indicizzano solo PDF (testuali e scansioni con OCR) e DOCX; `.doc`, `.odt`, `.rtf`, email (`.eml`, `.msg`), `.p7m` e altro sono ignorati e contati come `skipped`.
+- Domanda: quali formati usa davvero lo studio? Quanti file ricadono fuori da PDF e DOCX (soprattutto `.doc`, email e firmati `.p7m`)?
+- Origine: piano 008 (D11).
+
+**F-26. I DOCX non hanno pagine** — aperta
+- Oggi: un DOCX si cita per sezione e numero di paragrafo (solo corpo del testo, numerazione progressiva nel documento), non per pagina: la paginazione dipende dal programma che lo apre.
+- Domanda: la citazione per sezione e paragrafo è sufficiente per gli atti in Word, o servono le pagine (e quindi la conversione in PDF)?
+- Origine: piano 008 (D7).
+
+**F-27. Archivio su NAS o cartella di rete** — aperta
+- Oggi: l'archivio è una cartella locale montata in sola lettura (`ARCHIVE_PATH`); cartelle di rete, NAS e sincronizzazioni non sono verificati (notifiche, blocchi, percorsi lunghi, nomi con caratteri non supportati).
+- Domanda: dove sta l'archivio dello studio (disco locale, NAS, server, cloud sincronizzato)? Quanti documenti e quante pagine?
+- Origine: piano 008, ADR 008 (ancora aperta).
+
 ---
 
 ## B. Tecniche: debito da ripagare
@@ -180,10 +195,10 @@ Stato: `aperta`, `in corso`, `decisa` (con data e scelta). Le voci decise restan
 - Da fare: correggerlo.
 - Origine: piano 004.
 
-**T-12. `bge-m3` con tag `latest`** — aperta
-- Oggi: il modello di embedding è scaricato col tag `latest`.
-- Da fare: fissare la versione nel piano RAG (fase 6), per INV-6.
-- Origine: piano 004.
+**T-12. `bge-m3` con tag `latest`** — decisa (piano 008, 2026-12-05)
+- Oggi: il modello di embedding è fissato per tag (`bge-m3:567m`) e per digest del manifest in `config/ollama/models.lock.json`; `models-pull` e il worker verificano il digest (`embed_model_mismatch` se non coincide).
+- Da fare: se l'`.env` contiene `EMBED_MODEL=bge-m3` va portato a `bge-m3:567m` o tolto (il core non lo legge più).
+- Origine: piano 004; chiusa dal piano 008 (D9).
 
 **T-13. Header d'identità non firmati** — aperta
 - Oggi: gli header utente non hanno una firma (JWT). Questa protezione è fuori dall'MVP per decisione dell'owner.
@@ -242,3 +257,30 @@ Stato: `aperta`, `in corso`, `decisa` (con data e scelta). Le voci decise restan
 - Oggi: se l'ultima bozza della chat è in stato `failed`, un nuovo "Approva e invia" (o "Modifica mascherature") risponde "Questa bozza è già stata approvata: nessun nuovo invio." È vero, ma non dice all'utente che per riprovare deve inviare di nuovo il messaggio.
 - Da fare: un messaggio dedicato per lo stato `failed`.
 - Origine: piano 007, review limitata post-R3 (`4ec147e`).
+
+### B4. Ingestione RAG (piano 008)
+
+**T-28. Indice e stato dell'ingestione non cifrati a riposo** — aperta
+- Oggi: il volume `rag-index` (indice LanceDB con il testo dei brani e `state.db` con i percorsi relativi) non è cifrato dall'applicazione, a differenza del registro (ADR 003); la protezione è quella del disco e del volume Docker (D5).
+- Da fare: decidere con i clienti se serve la cifratura del disco o dell'indice (BitLocker o equivalente sul PC), da documentare in `docs/operations.md`.
+- Origine: piano 008 (D5).
+
+**T-29. `INGEST_SCHEDULE` (indicizzazione solo fuori orario) rinviata** — aperta
+- Oggi: il worker gira sempre, con priorità bassa e pochi thread (`RAG_NUM_THREADS`, default 4); non c'è una fascia oraria.
+- Da fare: introdurre la pianificazione se i clienti lamentano rallentamenti della chat durante l'indicizzazione.
+- Origine: piano 008 (D12).
+
+**T-30. Budget di prestazioni misurato su dati sintetici** — aperta
+- Oggi: il benchmark (pagine al minuto, tempo di aggiornamento, memoria) è stato eseguito sul PC dell'owner con il corpus sintetico; le scansioni reali (risoluzione, rumore, inclinazione, timbri) rallentano l'OCR e ne abbassano la qualità, e gli atti reali sono più lunghi.
+- Da fare: ripetere la misura su un archivio reale della macchina dello studio, senza esportare dati (INV-7).
+- Origine: piano 008 (D16).
+
+**T-31. Metriche dell'ingestione su dati sintetici** — aperta (collegata a F-24)
+- Oggi: `eval-rag` misura copertura dei brani, pagine, OCR e recupero su un corpus inventato: sovrastima i risultati reali.
+- Da fare: valutazione locale sul corpus dello studio con l'ambito e la baseline di `eval/rag/baseline.json` come riferimento.
+- Origine: piano 008 (D13, D15).
+
+**T-32. Formati e OCR non coperti** — aperta
+- Oggi: le tabelle sono lette senza TableFormer (D2: solo layout), l'OCR usa Tesseract con la sola lingua italiana, nessun riconoscimento di formule o timbri; un documento a poco testo è segnalato (`low_text`) ma non reindicizzato in altro modo.
+- Da fare: valutare TableFormer e altre lingue sui documenti reali, con il costo in tempo e memoria misurato.
+- Origine: piano 008 (D1, D2).

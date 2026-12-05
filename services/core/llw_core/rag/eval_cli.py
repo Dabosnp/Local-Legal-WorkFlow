@@ -1,0 +1,223 @@
+"""RAG ingestion evaluation inside the core image (plan 008, step 16; D13, D15, D16).
+
+Mounts (all set by ``run.ps1 eval-rag``): the synthetic corpus read-only on ``/archive``, a
+scratch index volume on ``/data/rag-index``, ``eval/rag`` read-only on ``/eval`` and the report
+folder on ``/out``. The container has no internet access and no secret. The report holds only
+counts, durations and metrics: never a path or a text (INV-5).
+"""
+
+import argparse
+import json
+import logging
+import os
+import sys
+import tempfile
+import time
+from pathlib import Path
+from typing import Any
+
+from llw_core.logging_json import configure_logging
+from llw_core.rag.access import AllowAllFilter
+from llw_core.rag.chunking import DocChunker
+from llw_core.rag.convert import ConverterProcess
+from llw_core.rag.embed import EmbedClient
+from llw_core.rag.fsguard import append_under, copy_under, remove_tree_under, write_text_under
+from llw_core.rag.index import ChunkIndex, IndexSpec
+from llw_core.rag.quiet_logs import silence_third_party
+from llw_core.rag.settings import RagSettings, load_rag_settings
+from llw_core.rag.state import StateDB
+from llw_core.rag.worker import Worker, apply_resource_limits
+
+_log = logging.getLogger("llw_core.rag.eval")
+OCR_SIMILARITY = 0.85
+TOP_K = 10
+EVAL_DIR = Path("/eval")
+OUT_DIR = Path("/out")
+
+
+def _peak_memory_mb() -> float | None:
+    for name in ("memory.peak", "memory.max_usage_in_bytes"):
+        for base in ("/sys/fs/cgroup", "/sys/fs/cgroup/memory"):
+            try:
+                return int((Path(base) / name).read_text().strip()) / 1_048_576
+            except (OSError, ValueError):
+                continue
+    return None
+
+
+def _build(settings: RagSettings, index_dir: Path, archive: Path) -> tuple[Worker, Any]:
+    state = StateDB(index_dir / "state.db", index_dir=index_dir)
+    chunker = DocChunker(
+        settings.docling_artifacts_path / "BAAI--bge-m3", settings.chunk_max_tokens
+    )
+    spec = IndexSpec(settings.embed_model, settings.embed_model_digest, 1024, chunker.version)
+    index = ChunkIndex.open(index_dir, state, spec, archive)
+    converter = ConverterProcess(settings, ocr_enabled=settings.ocr_enabled)
+    embed = EmbedClient(settings)
+    worker = Worker(settings, state, converter, chunker, embed, index)
+    return worker, (state, index, converter, embed, chunker)
+
+
+def _ingest(worker: Worker, state: StateDB, manifest: dict[str, Any]) -> dict[str, Any]:
+    """Run the worker until the queue is empty; return per-type timings (no paths)."""
+    started = time.monotonic()
+    worker.run_once()
+    elapsed = time.monotonic() - started
+    types = {f["path"]: f["type"] for f in manifest["files"]}
+    per_type: dict[str, dict[str, float]] = {}
+    for doc in state.all_documents():
+        kind = types.get(doc.rel_path, "other")
+        entry = per_type.setdefault(kind, {"documents": 0, "pages": 0, "chunks": 0, "seconds": 0.0})
+        entry["seconds"] = round(entry["seconds"] + worker.doc_seconds.get(doc.doc_id, 0.0), 1)
+        entry["documents"] += 1
+        entry["pages"] += doc.pages or 0
+        entry["chunks"] += doc.chunks or 0
+    return {"ingest_seconds": round(elapsed, 1), "per_type": per_type}
+
+
+def _chunks_by_path(state: StateDB, index: ChunkIndex) -> dict[str, list[dict[str, Any]]]:
+    out: dict[str, list[dict[str, Any]]] = {}
+    for doc in state.all_documents():
+        if doc.state == "indexed":
+            out[doc.rel_path] = index.rows_for_doc(doc.doc_id)
+    return out
+
+
+def _measure(
+    split: str, gold: dict[str, Any], manifest: dict[str, Any], state: StateDB,
+    index: ChunkIndex, embed: EmbedClient,
+) -> dict[str, Any]:  # fmt: skip
+    from llw_eval_rag import metrics as m
+    from llw_eval_rag import report as rep
+
+    types = {f["path"]: f["type"] for f in manifest["files"]}
+    chunks_by_path = _chunks_by_path(state, index)
+    questions = [q for q in gold["questions"] if q["kind"] == "answerable"]
+    text_q = [q for q in questions if types[q["expected"][0]["path"]] != "pdf-scan"]
+    scan_q = [q for q in questions if types[q["expected"][0]["path"]] == "pdf-scan"]
+    expected_text = [e for q in text_q for e in q["expected"]]
+    expected_scan = [e for q in scan_q for e in q["expected"]]
+    access = AllowAllFilter()
+    ranked = []
+    for q in text_q:
+        vector = embed.embed([q["question"]])[0]
+        ranked.append(index.search_dense(vector, TOP_K, access))
+    first = [q["expected"][0] for q in text_q]
+    ranked_text = [index.search_text(q["question"], TOP_K, access) for q in text_q]
+    same_doc = sum(
+        any(row["rel_path"] == exp["path"] for row in rows)
+        for rows, exp in zip(ranked, first, strict=True)
+    )
+    low_expected = {
+        f["path"] for f in manifest["files"] if f["low_text"] and f["split"] in (split, "none")
+    }
+    flagged = {d.rel_path for d in state.all_documents() if d.low_text and d.state == "indexed"}
+    metrics = {
+        "chunk_coverage": m.chunk_coverage(expected_text, chunks_by_path),
+        "page_accuracy": m.page_accuracy(expected_text, chunks_by_path),
+        "ocr_snippet_recall": m.ocr_snippet_recall(expected_scan, chunks_by_path, OCR_SIMILARITY),
+        "recall_at_5": m.recall_at_k(ranked, first, 5),
+        "mrr": m.mrr(ranked, first),
+        "doc_recall_at_10": same_doc / len(first) if first else 0.0,
+        "fts_recall_at_5": m.recall_at_k(ranked_text, first, 5),
+        "fts_mrr": m.mrr(ranked_text, first),
+        "low_text_flagged": m.low_text_flagged(flagged, low_expected),
+    }
+    counts = state.counts()
+    return rep.build_report(
+        split,
+        {
+            "documents": sum(counts[k] for k in ("indexed", "failed", "skipped", "queued")),
+            "questions": len(questions),
+            "scanned_questions": len(scan_q),
+            "chunks": index.count(),
+            "indexed": counts["indexed"],
+            "failed": counts["failed"],
+            "skipped": counts["skipped"],
+            "low_text": counts["low_text"],
+        },
+        metrics,
+    )
+
+
+def _bench_modify(settings: RagSettings, manifest: dict[str, Any], archive: Path) -> dict[str, Any]:
+    """Time "file modified -> indexed" on a small writable copy (never on the archive)."""
+    workdir = Path(tempfile.mkdtemp(prefix="bench-"))
+    try:
+        root, idx = workdir / "archive", workdir / "idx"
+        picks = [f for f in manifest["files"] if f["type"] == "pdf-text" and f["in_schema"]][:2]
+        for f in picks:
+            copy_under(archive / f["path"], root, f["path"], 3600)
+        local = settings.model_copy(
+            update={"archive_root": root, "index_dir": idx, "stability_window_s": 0}
+        )
+        worker, parts = _build(local, idx, root)
+        try:
+            worker.run_once()
+            append_under(root / picks[0]["path"], root, b"\n%bench\n", 3000)
+            started = time.monotonic()
+            worker.run_once()
+            seconds = time.monotonic() - started
+        finally:
+            parts[2].close()
+        return {"modified_to_indexed_seconds": round(seconds, 1)}
+    finally:
+        remove_tree_under(workdir, workdir)
+
+
+def main(argv: list[str]) -> int:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--splits", default="dev")
+    parser.add_argument("--bench", action="store_true")
+    parser.add_argument("--chunk-max-tokens", type=int, default=0)
+    args = parser.parse_args(argv)
+    configure_logging()
+    logging.getLogger().setLevel(logging.WARNING)  # the report is the only output
+    silence_third_party()
+    sys.path.insert(0, str(EVAL_DIR))
+    settings = load_rag_settings()
+    if args.chunk_max_tokens:
+        settings = settings.model_copy(update={"chunk_max_tokens": args.chunk_max_tokens})
+    settings = settings.model_copy(update={"stability_window_s": 0})
+    apply_resource_limits(settings)
+    manifest = json.loads((EVAL_DIR / "corpus.manifest.json").read_text(encoding="utf-8"))
+    worker, (state, index, converter, embed, _chunker) = _build(
+        settings, settings.index_dir, settings.archive_root
+    )
+    status = embed.check_model()
+    if status != "ok":
+        print(f"modello di embedding non pronto: {status}")
+        converter.close()
+        return 1
+    try:
+        timing = _ingest(worker, state, manifest)
+        timing["peak_memory_mb"] = _peak_memory_mb()
+        timing["embedding_chunks_per_s"] = None
+        files = {"dev": "gold_questions.json", "holdout": "holdout_questions.json"}
+        for split in args.splits.split(","):
+            gold = json.loads((EVAL_DIR / files[split]).read_text(encoding="utf-8"))
+            report = _measure(split, gold, manifest, state, index, embed)
+            write_text_under(OUT_DIR, f"report-{split}.json", json.dumps(report, indent=1))
+            print(f"{split}: " + ", ".join(f"{k}={v}" for k, v in report["metrics"].items()))
+        rows = [row for doc_rows in _chunks_by_path(state, index).values() for row in doc_rows]
+        probe = rows[:64]
+        if probe:
+            t0 = time.monotonic()
+            embed.embed([str(c["text"]) for c in probe])
+            timing["embedding_chunks_per_s"] = round(len(probe) / (time.monotonic() - t0), 2)
+        if args.bench:
+            timing.update(_bench_modify(settings, manifest, settings.archive_root))
+        timing["settings"] = {
+            "rag_num_threads": settings.rag_num_threads,
+            "chunk_max_tokens": settings.chunk_max_tokens,
+            "cpu_count": os.cpu_count() or 0,
+        }
+        write_text_under(OUT_DIR, "timing.json", json.dumps(timing, indent=1))
+        print("timing: " + json.dumps({k: v for k, v in timing.items() if k != "per_type"}))
+    finally:
+        converter.close()
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

@@ -101,6 +101,8 @@ services:
     volumes:
       - core-data:/data/core
       - rag-index:/data/rag-index
+      # Pinned embedding model (tag and digest), read-only: the single source of truth (INV-6).
+      - ./config/ollama/models.lock.json:/app/models.lock.json:ro
       - type: bind
         source: ${ARCHIVE_PATH:-./archive-default}
         target: /archive

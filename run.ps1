@@ -300,12 +300,55 @@ function Invoke-EvalRag {
         if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
         & uv run --project services/core pytest eval/rag/tests
         if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+        $rc = Invoke-EvalRagMeasure
+        if ($rc -ne 0) { exit $rc }
         & uv run --project services/core python eval/rag/run_eval.py
         exit $LASTEXITCODE
     }
     finally {
         Pop-Location
     }
+}
+
+function Invoke-EvalRagMeasure {
+    # Indicizza il corpus sintetico (montato in sola lettura) in un volume di prova e misura le
+    # metriche. Il contenitore sta sulla rete interna (nessun egress), senza segreti.
+    $a = Get-ComposeArgs
+    $ollama = (Get-DockerOutput ($a + @('ps', '-q', 'ollama')) | Select-Object -First 1)
+    if (-not $ollama) {
+        Write-Host 'Stack non attivo: avviare con .\run.ps1 up e scaricare i modelli con .\run.ps1 models-pull.'
+        return 1
+    }
+    $image = $env:LLW_CORE_IMAGE
+    if (-not $image) { $image = 'llw-core:local' }
+    $cache = Join-Path $Root '.cache\llw-rag-eval'
+    $out = Join-Path $cache 'out'
+    if (Test-Path $out) { Remove-Item -Recurse -Force $out }
+    New-Item -ItemType Directory -Path $out | Out-Null
+    $vol = ('{0}_rag-eval' -f $Project)
+    [void](Invoke-Docker @('volume', 'rm', '-f', $vol))
+    [void](Invoke-Docker @('volume', 'create', $vol))
+    $rc = Invoke-Docker @('run', '--rm', '--network', 'none', '-v', ('{0}:/v' -f $vol), $Busybox, 'chown', '-R', '10001:10001', '/v')
+    if ($rc -ne 0) { return 1 }
+    $splits = $env:LLW_EVAL_SPLITS
+    if (-not $splits) { $splits = 'dev,holdout' }
+    $cli = @('/app/.venv/bin/python', '-m', 'llw_core.rag.eval_cli', '--splits', $splits)
+    if ($env:LLW_EVAL_BENCH) { $cli += '--bench' }
+    if ($env:LLW_EVAL_CHUNK_TOKENS) { $cli += @('--chunk-max-tokens', $env:LLW_EVAL_CHUNK_TOKENS) }
+    $run = @('run', '--rm', '--network', ('{0}_internal' -f $Project), '--read-only', '--tmpfs', '/tmp',
+        '--cap-drop', 'ALL', '--security-opt', 'no-new-privileges', '--user', '10001:10001', '--memory', '4g',
+        '-v', ('{0}:/archive:ro' -f (Join-Path $cache 'corpus')),
+        '-v', ('{0}:/data/rag-index' -f $vol),
+        '-v', ('{0}:/eval:ro' -f (Join-Path $Root 'eval\rag')),
+        '-v', ('{0}:/app/models.lock.json:ro' -f (Join-Path $Root 'config\ollama\models.lock.json')),
+        '-v', ('{0}:/out' -f $out),
+        $image) + $cli
+    $rc = Invoke-Docker $run
+    if ($rc -ne 0) {
+        Write-Host 'Misura non riuscita (controllare che ollama abbia bge-m3: .\run.ps1 models-pull).'
+        return 1
+    }
+    return 0
 }
 
 function Invoke-AuditExport {
@@ -351,7 +394,7 @@ function Invoke-Reindex {
     # admin) e stampa solo conteggi e stato del worker: mai percorsi ne contenuti.
     $webui = (Get-DockerOutput ((Get-ComposeArgs) + @('ps', '-q', 'webui')) | Select-Object -First 1)
     if (-not $webui) {
-        Write-Host 'Stack non attivo: avviare con .un.ps1 up.'
+        Write-Host 'Stack non attivo: avviare con .\run.ps1 up.'
         exit 1
     }
     $scope = 'all'
