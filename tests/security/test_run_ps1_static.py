@@ -99,3 +99,14 @@ def test_audit_export_never_prints_the_content() -> None:
     assert "audit-export" in RUN[RUN.index("switch ($Command)") :]
     gitignore = (ROOT / ".gitignore").read_text(encoding="utf-8")
     assert "exports/" in gitignore
+
+
+def test_eval_rag_is_implemented_and_never_exits_zero_without_measure() -> None:
+    body = _function_body(RUN, "Invoke-EvalRag")
+    assert "generate.py" in body and "eval/rag/tests" in body.replace("\\", "/")
+    assert "run_eval.py" in body
+    assert "Write-Host" not in body or "$report" not in body
+    dispatch = RUN[RUN.index("switch ($Command)") :]
+    assert "'eval-rag' { Invoke-EvalRag }" in dispatch
+    stub = dispatch[dispatch.index("-in @(") : dispatch.index(")", dispatch.index("-in @("))]
+    assert "eval-rag" not in stub

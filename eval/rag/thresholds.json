@@ -1,0 +1,13 @@
+{
+ "gates": {
+  "chunk_coverage": 0.95,
+  "low_text_flagged": 1.0,
+  "page_accuracy": 1.0
+ },
+ "informative": [
+  "mrr",
+  "ocr_snippet_recall",
+  "recall_at_5"
+ ],
+ "tolerance": 0.0
+}

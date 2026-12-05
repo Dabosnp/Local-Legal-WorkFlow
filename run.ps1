@@ -20,7 +20,7 @@ function Show-Usage {
     Write-Host '  models-pull        Scarica i modelli (LOCAL_MODEL, EMBED_MODEL) in Ollama'
     Write-Host '  eval-anon          Valutazione anonymizer: precision e recall sul gold set sintetico'
     Write-Host '  audit-export       Esporta il registro degli invii cloud in exports/registro-<data>.csv'
-    Write-Host '  eval-rag           Valutazione RAG (non ancora implementato)'
+    Write-Host '  eval-rag           Valutazione RAG (corpus sintetico, test, misura)'
     Write-Host '  reindex            Reindicizzazione archivio (non ancora implementato)'
     Write-Host '  backup             Backup (non ancora implementato)'
 }
@@ -260,6 +260,25 @@ function Invoke-EvalAnon {
     }
 }
 
+function Invoke-EvalRag {
+    # Corpus sintetico (solo in .cache), controllo di coerenza, test di eval/rag e poi la misura:
+    # run_eval.py esce con 2 se la misura non e disponibile, 3 senza baseline (mai 0).
+    Push-Location $Root
+    try {
+        & uv run --project services/core python eval/rag/generate.py
+        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+        & uv run --project services/core python eval/rag/generate.py --check
+        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+        & uv run --project services/core pytest eval/rag/tests
+        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+        & uv run --project services/core python eval/rag/run_eval.py
+        exit $LASTEXITCODE
+    }
+    finally {
+        Pop-Location
+    }
+}
+
 function Invoke-AuditExport {
     # Esporta il registro degli invii (CSV) chiamando il core dal namespace di webui, che
     # conosce la chiave interna. Il contenuto non viene mai stampato: va solo nel file.
@@ -316,7 +335,8 @@ switch ($Command) {
     'models-pull' { Invoke-ModelsPull }
     'eval-anon' { Invoke-EvalAnon }
     'audit-export' { Invoke-AuditExport }
-    { $_ -in @('eval-rag', 'reindex', 'backup') } {
+    'eval-rag' { Invoke-EvalRag }
+    { $_ -in @('reindex', 'backup') } {
         Write-Host ("Comando '{0}' non ancora implementato (vedi docs/plans)." -f $Command)
         exit 1
     }
