@@ -558,14 +558,7 @@ Scratch fuori dal repository; nulla di versionato oltre a `docs/licenses.md` e a
 - **LanceDB.** `lancedb==0.42.1`, `pylance==15.0.0`, `pyarrow==26.0.1` (rispetto a 0.41.0/14.0.2 di `licenses.md`: aggiornato). Provato in scratch: `create_fts_index(..., language="Italian", stem=True, remove_stop_words=True, ascii_folding=True)` funziona (API segnata deprecata a favore di `create_index(config=FTS())`: da usare al passo 12) e `search(vec).where(pred, prefilter=True)` applica il predicato prima del top-k.
 - **Tesseract (D1-B), Debian bookworm.** `tesseract-ocr=5.3.0-2`, `tesseract-ocr-ita=1:4.1.0-2` (più `-eng` e `-osd` 1:4.1.0-2, dipendenze), `liblept5` 1.82.0-3+b3; `tesseract --list-langs` mostra `eng ita osd`; `/usr/share/tesseract-ocr` 17 MB. Licenze dei pacchetti diretti: Apache-2.0 (Leptonica in stile BSD).
 
-**Fermo (punto di arresto del passo 1).** L'installazione con `--no-install-recommends` aggiunge 27 pacchetti Debian di sistema con licenze fuori da Apache/MIT/BSD e non coperte dalle approvazioni finora registrate: LGPL-2.1+ (`libglib2.0-0`, `libpango-1.0-0` e sorelle, `libfribidi0`, `libthai0`, `libdatrie1`), GPL-2+ (`libjbig0`, via `libtiff6`), `libgraphite2-3` (MPL-1.1/LGPL/GPL), `libcurl4` (licenza curl), `libtiff6` (Hylafax). Sono librerie collegate dinamicamente e non modificate, ma sono licenze nuove e il piano dice di fermarsi.
-
-Domanda all'owner: approvare, come eccezione di licenza, le librerie di sistema Debian transitive di `tesseract-ocr` e `tesseract-ocr-ita` (non modificate, dall'archivio Debian con sorgenti disponibili), con obbligo di documentare in `licenses.md` il sorgente corrispondente alla distribuzione delle immagini?
-- Opzione A (raccomandata): approvare. Ogni alternativa OCR ha componenti LGPL comunque (RapidOCR: FFmpeg LGPL in OpenCV; EasyOCR: python-bidi LGPL; OCRmyPDF: Ghostscript AGPL), e queste sono le più leggere perché dinamiche e non modificate.
-- Opzione B: D1-D (nessun OCR), contraria a F-40 (Must).
-- Opzione C: altro motore da concordare (con nuova verifica).
-
-Il lavoro riparte dal passo 2 appena l'owner risponde (i passi 2-6 non dipendono da questa decisione, ma il piano chiede di fermarsi qui).
+**Fermo chiuso (2026-12-05).** L'owner ha scelto l'opzione A: le librerie Debian transitive di `tesseract-ocr`/`tesseract-ocr-ita` (LGPL, GPL-2+ per libjbig0, MPL/curl/Hylafax) sono accettate come eccezione, a condizione che `docs/licenses.md` registri i sorgenti Debian corrispondenti (fatto: 57 pacchetti binari, 44 pacchetti sorgente con versione). `defusedxml` (PSFL) è coperto dalla famiglia PSF già approvata (l'owner può obiettare). Altre licenze nuove restano un punto di arresto.
 
 (compilato dall'implementer: i passi successivi seguiranno)
 
