@@ -29,6 +29,7 @@ def _settings(tmp_path: Path) -> Settings:
     return Settings(  # type: ignore[call-arg]
         _secrets_dir=tmp_path,
         audit_db_key_file=tmp_path / "audit_db_key",
+        core_db_path=tmp_path / "llw.db",
         local_model="test-model:1b",
     )
 

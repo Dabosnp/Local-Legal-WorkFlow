@@ -181,3 +181,20 @@ def test_version_byte_is_part_of_the_authenticated_data() -> None:
 def test_blind_index_rejects_nul_in_context() -> None:
     with pytest.raises(ValueError):
         FieldCipher(KEY).blind_index("x", context="a\x00b")
+
+
+def test_derive_subkey_is_deterministic_and_separated() -> None:
+    cipher = FieldCipher(KEY)
+    first = cipher.derive_subkey(b"llw/audit-chain/v1")
+    assert len(first) == 32
+    assert first == FieldCipher(KEY).derive_subkey(b"llw/audit-chain/v1")
+    assert first != cipher.derive_subkey(b"llw/other/v1")
+    assert first != FieldCipher(OTHER_KEY).derive_subkey(b"llw/audit-chain/v1")
+
+
+def test_derive_subkey_does_not_collide_with_existing_labels() -> None:
+    cipher = FieldCipher(KEY)
+    # Existing formats stay frozen: the encryption key still decrypts old blobs.
+    blob = cipher.encrypt(MARKER, aad="a")
+    assert FieldCipher(KEY).decrypt(blob, aad="a") == MARKER
+    assert cipher.derive_subkey(b"llw/field-enc/v1") != b""

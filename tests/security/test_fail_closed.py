@@ -9,7 +9,8 @@ The 501 tests of plan 005 are replaced, not removed (mapping in the plan 006 Log
   ``rules.detect`` and ``backend.predict`` ran in the same request, and importing
   ``llw_anonymizer.main`` never loads torch.
 - "routes are only /health and /analyze" is unchanged.
-The core part of INV-1 and INV-11 (no cloud sending without approval) arrives with phase 5.
+The core part of INV-1 and INV-11 (no cloud sending without approval) is in
+``test_fail_closed_core.py``.
 """
 
 from __future__ import annotations

@@ -10,6 +10,7 @@ import pytest
 ROOT = Path(__file__).resolve().parents[2]
 for _dir in (
     ROOT / "services" / "core",
+    ROOT / "services" / "core" / "tests",
     ROOT / "services" / "anonymizer",
     ROOT / "eval" / "anonymization",
 ):
@@ -18,10 +19,14 @@ for _dir in (
 
 
 def pytest_configure(config: pytest.Config) -> None:
-    config.addinivalue_line("markers", "docker: needs the running stack (LLW_RUNTIME_TESTS=1)")
+    config.addinivalue_line(
+        "markers", "docker: needs the running stack (LLW_RUNTIME_TESTS=1)"
+    )
 
 
-def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item]) -> None:
+def pytest_collection_modifyitems(
+    config: pytest.Config, items: list[pytest.Item]
+) -> None:
     if os.environ.get("LLW_RUNTIME_TESTS") == "1":
         return
     skip = pytest.mark.skip(reason="stack non attivo")

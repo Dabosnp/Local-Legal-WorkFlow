@@ -17,3 +17,6 @@ archive-default/*
 
 # Pesi dei modelli scaricati sull host (piano 006, ADR 010): mai nel repository.
 .cache/
+
+# Esportazioni del registro degli invii (contengono testi inviati): mai nel repository.
+exports/

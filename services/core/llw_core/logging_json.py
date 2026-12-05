@@ -28,6 +28,9 @@ ALLOWED_FIELDS = (
     "prompt_tokens",
     "completion_tokens",
     "ttft_ms",
+    "draft_id",
+    "audit_seq",
+    "cost_usd",
 )
 
 

@@ -1,0 +1,15 @@
+# Override for the E2E smoke test of the cloud flow ONLY (plan 007, D13, ADR 011).
+# Never used in production and never cited by compose.yml.
+#   $env:LLW_TEST_ANTHROPIC_KEY_FILE = '<file with a synthetic key outside secrets/>'
+#   docker compose -f compose.yml -f tests/integration/compose.test-cloud.yml up -d --build --wait
+# litellm keeps only the `llm` network (no egress: it cannot reach any provider), answers with
+# `mock_response`, and uses a synthetic key file instead of the real secret.
+services:
+  litellm:
+    networks: !override [llm]
+    volumes: !override
+      - ./config/litellm/config.test.yaml:/etc/litellm/config.yaml:ro
+
+secrets:
+  anthropic_api_key:
+    file: ${LLW_TEST_ANTHROPIC_KEY_FILE:?synthetic key file required}

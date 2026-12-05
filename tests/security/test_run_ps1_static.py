@@ -86,3 +86,16 @@ def test_initialize_volumes_is_isolated_and_does_not_follow_symlinks() -> None:
     body = _function_body(RUN, "Initialize-Volumes")
     assert "'--network', 'none'" in body
     assert "'-R', '-h'" in body
+
+
+def test_audit_export_never_prints_the_content() -> None:
+    body = _function_body(RUN, "Invoke-AuditExport")
+    assert "Write-Host" in body
+    assert "WriteAllBytes" in body and "exports" in body
+    for line in body.splitlines():
+        if "Write-Host" in line:
+            assert "$b64" not in line and "$file" in line or "$b64" not in line
+    assert "Get-Content" not in body
+    assert "audit-export" in RUN[RUN.index("switch ($Command)") :]
+    gitignore = (ROOT / ".gitignore").read_text(encoding="utf-8")
+    assert "exports/" in gitignore

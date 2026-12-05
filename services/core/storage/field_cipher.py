@@ -74,11 +74,16 @@ class FieldCipher:
     def __init__(self, master_key: bytes) -> None:
         if len(master_key) != _KEY_LEN:
             raise KeyFileError(f"key must be {_KEY_LEN} bytes")
+        self._master_key = master_key
         self._aead = AESGCM(_derive(master_key, _ENC_INFO))
         self._blind_key = _derive(master_key, _BLIND_INFO)
 
     def __repr__(self) -> str:
         return "FieldCipher(<redacted>)"
+
+    def derive_subkey(self, info: bytes) -> bytes:
+        """HKDF subkey for another purpose (e.g. the audit chain), separated by `info`."""
+        return _derive(self._master_key, info)
 
     def encrypt(self, plaintext: str, *, aad: str) -> bytes:
         """Encrypt `plaintext`. `aad` should hold `table.column` and the row primary key."""

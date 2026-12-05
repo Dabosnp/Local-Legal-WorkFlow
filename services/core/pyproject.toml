@@ -35,7 +35,7 @@ strict = true
 python_version = "3.12"
 files = ["."]
 exclude = ['^.venv/']
-mypy_path = "$MYPY_CONFIG_FILE_DIR:$MYPY_CONFIG_FILE_DIR/../anonymizer:$MYPY_CONFIG_FILE_DIR/../../eval/anonymization"
+mypy_path = "$MYPY_CONFIG_FILE_DIR:$MYPY_CONFIG_FILE_DIR/../anonymizer:$MYPY_CONFIG_FILE_DIR/../../eval/anonymization:$MYPY_CONFIG_FILE_DIR/tests"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

@@ -19,6 +19,7 @@ function Show-Usage {
     Write-Host '  test-security      Test di sicurezza (statici sempre, runtime se lo stack e attivo)'
     Write-Host '  models-pull        Scarica i modelli (LOCAL_MODEL, EMBED_MODEL) in Ollama'
     Write-Host '  eval-anon          Valutazione anonymizer: precision e recall sul gold set sintetico'
+    Write-Host '  audit-export       Esporta il registro degli invii cloud in exports/registro-<data>.csv'
     Write-Host '  eval-rag           Valutazione RAG (non ancora implementato)'
     Write-Host '  reindex            Reindicizzazione archivio (non ancora implementato)'
     Write-Host '  backup             Backup (non ancora implementato)'
@@ -259,6 +260,44 @@ function Invoke-EvalAnon {
     }
 }
 
+function Invoke-AuditExport {
+    # Esporta il registro degli invii (CSV) chiamando il core dal namespace di webui, che
+    # conosce la chiave interna. Il contenuto non viene mai stampato: va solo nel file.
+    $webui = (Get-DockerOutput ((Get-ComposeArgs) + @('ps', '-q', 'webui')) | Select-Object -First 1)
+    if (-not $webui) {
+        Write-Host 'Stack non attivo: avviare con .\run.ps1 up.'
+        exit 1
+    }
+    $py = @'
+import base64, urllib.request
+key = open("/run/secrets/core_internal_key").read().strip()
+req = urllib.request.Request("http://core:8000/audit/export?format=csv", headers={
+    "Authorization": "Bearer " + key,
+    "X-OpenWebUI-User-Id": "audit-export",
+    "X-OpenWebUI-User-Role": "admin",
+})
+print(base64.b64encode(urllib.request.urlopen(req, timeout=60).read()).decode("ascii"))
+'@
+    $prev = $ErrorActionPreference
+    $ErrorActionPreference = 'Continue'
+    try {
+        $b64 = $py | & docker exec -i $webui python - 2>$null
+        $rc = $LASTEXITCODE
+    }
+    finally {
+        $ErrorActionPreference = $prev
+    }
+    if ($rc -ne 0 -or -not $b64) {
+        Write-Host 'Esportazione non riuscita.'
+        exit 1
+    }
+    $dir = Join-Path $Root 'exports'
+    if (-not (Test-Path $dir)) { New-Item -ItemType Directory -Path $dir | Out-Null }
+    $file = Join-Path $dir ('registro-{0}.csv' -f (Get-Date -Format 'yyyy-MM-dd'))
+    [System.IO.File]::WriteAllBytes($file, [Convert]::FromBase64String(([string]$b64).Trim()))
+    Write-Host ('Registro esportato in {0}' -f $file)
+}
+
 switch ($Command) {
     'up' { Invoke-Up }
     'down' {
@@ -276,6 +315,7 @@ switch ($Command) {
     'test-security' { Invoke-SecurityTests }
     'models-pull' { Invoke-ModelsPull }
     'eval-anon' { Invoke-EvalAnon }
+    'audit-export' { Invoke-AuditExport }
     { $_ -in @('eval-rag', 'reindex', 'backup') } {
         Write-Host ("Comando '{0}' non ancora implementato (vedi docs/plans)." -f $Command)
         exit 1
