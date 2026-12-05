@@ -156,10 +156,21 @@ class DraftService:
     async def current(self, user: UserContext) -> Draft:
         if not user.chat_id:
             raise CoreError(ErrorCode.CHAT_ID_MISSING)
-        draft = await self._store.current_pending(user.user_id, user.chat_id, self._clock())
-        if draft is None:
+        now = self._clock()
+        draft = await self._store.current_pending(user.user_id, user.chat_id, now)
+        if draft is not None:
+            return draft
+        # No pending draft: say why, from the newest draft of this chat (the Action only
+        # knows /current, so a second "approve" must read "already used", not "not found").
+        latest = await self._store.latest_state(user.user_id, user.chat_id)
+        if latest is None:
             raise CoreError(ErrorCode.DRAFT_NOT_FOUND)
-        return draft
+        state, expires_at = latest
+        if state in ("approved", "sent", "failed"):
+            raise CoreError(ErrorCode.DRAFT_ALREADY_USED)
+        if state == "expired" or expires_at <= now:
+            raise CoreError(ErrorCode.DRAFT_EXPIRED)
+        raise CoreError(ErrorCode.DRAFT_NOT_FOUND)
 
     async def view(self, draft: Draft) -> DraftView:
         if not draft.payload:

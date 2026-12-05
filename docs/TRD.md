@@ -80,7 +80,7 @@ La logica sensibile (pseudonimizzazione, bozze, approvazione, ri-identificazione
   - `POST /rag/reindex` → reindicizzazione completa o di una sottocartella. Solo admin Open WebUI (ADR 009).
   - `GET /rag/source/{chunk_id}` → file, pagina ed estratto del brano citato, previa verifica della chiave interna (ADR 009).
 - **Endpoint bozze**
-  - `GET /drafts/current` → la bozza `pending` più recente dell'utente nella chat degli header (usata dall'Action, ADR 011).
+  - `GET /drafts/current` → la bozza `pending` più recente dell'utente nella chat degli header (usata dall'Action, ADR 011). Senza bozze in attesa risponde secondo l'ultima bozza della chat: 409 `draft_already_used` se già approvata, 410 `draft_expired` se scaduta, altrimenti 404 `draft_not_found`.
   - `GET /drafts/{id}` → `{draft_id, state, expires_at, payload_sha256, preview_markdown, pseudonymized_messages, entity_counts}`; solo l'autore.
   - `PATCH /drafts/{id}` con `{expected_sha256, add:[{text,type}], remove:[pseudonimo]}` → aggiunta/rimozione mascherature (F-12); ricalcola impronta e anteprima; 409 `draft_changed` se l'impronta attesa non coincide, 422 se il valore non compare nel testo o il pseudonimo è sconosciuto.
   - `POST /drafts/{id}/approve` con `{draft_sha256}` → `{content, warnings, audit_seq}`; vedi flusso 4.2. Codici: 404 `draft_not_found`, 403 `draft_forbidden` (solo autore, stessa chat), 409 `draft_already_used` o `draft_changed`, 410 `draft_expired`, 503 `audit_unavailable`, `cloud_unavailable`, 504 `cloud_timeout`, 502 `cloud_error`, 502 `cloud_uncertain` (esito incerto dopo la scrittura nel registro).

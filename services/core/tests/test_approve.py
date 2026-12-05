@@ -38,6 +38,36 @@ def _conn(client: TestClient) -> Any:
     return client.app.state.store.db.connection  # type: ignore[attr-defined]
 
 
+def test_current_after_approval_says_already_used_then_finds_the_next_draft(
+    settings: Settings, auth_headers: dict[str, str]
+) -> None:
+    # The Action finds the draft through /drafts/current: a second click must read
+    # "already approved", not "not found" (owner browser test, plan 007 step 16).
+    client, _, lite, draft = _setup(settings, auth_headers)
+    assert _approve(client, auth_headers, draft).status_code == 200
+    again = client.get("/drafts/current", headers=headers(auth_headers))
+    assert again.status_code == 409 and again.json()["error"]["code"] == "draft_already_used"
+    assert len(lite.requests) == 1
+    other_chat = client.get("/drafts/current", headers=headers(auth_headers, chat="chat-9"))
+    assert other_chat.status_code == 404
+    other_user = client.get("/drafts/current", headers=headers(auth_headers, user="x"))
+    assert other_user.status_code == 404
+    r = client.post("/v1/chat/completions", json=chat_body(), headers=headers(auth_headers))
+    assert r.status_code == 200
+    nxt = client.get("/drafts/current", headers=headers(auth_headers))
+    assert nxt.status_code == 200 and nxt.json()["draft_id"] != draft["draft_id"]
+
+
+def test_current_with_only_an_expired_draft_says_expired(
+    settings: Settings, auth_headers: dict[str, str]
+) -> None:
+    client, router, _, _ = _setup(settings, auth_headers)
+    _conn(client).execute("UPDATE drafts SET expires_at=1")
+    r = client.get("/drafts/current", headers=headers(auth_headers))
+    assert r.status_code == 410 and r.json()["error"]["code"] == "draft_expired"
+    assert router.count("litellm") == 0
+
+
 def test_happy_path_sends_exact_bytes_and_reidentifies(
     settings: Settings, auth_headers: dict[str, str]
 ) -> None:

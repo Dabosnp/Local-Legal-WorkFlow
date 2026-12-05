@@ -251,6 +251,19 @@ class Store:
 
         return await self.db.run(work)
 
+    async def latest_state(self, user_id: str, chat_id: str) -> tuple[str, float] | None:
+        """State and expiry of the newest draft of a user in a chat; nothing is decrypted."""
+
+        def work(conn: sqlite3.Connection) -> tuple[str, float] | None:
+            row = conn.execute(
+                "SELECT state, expires_at FROM drafts WHERE user_id=? AND chat_id=? "
+                "ORDER BY created_at DESC, rowid DESC LIMIT 1",
+                (user_id, chat_id),
+            ).fetchone()
+            return None if row is None else (str(row[0]), float(row[1]))
+
+        return await self.db.run(work)
+
     async def update_draft(
         self,
         draft_id: str,
