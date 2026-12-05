@@ -1,6 +1,6 @@
 # 007 — Flusso cloud anonimizzato: bozze, anteprima obbligatoria, approvazione, invio, ri-identificazione e registro (fase 5)
 
-Stato: IN REVIEW (2026-12-04; approvato dall'owner il 2026-12-01)
+Stato: CHIUSO (2026-12-05; approvato dall'owner il 2026-12-01)
 Requisiti: F-02 (modalità Cloud reale), F-10 (tramite anonymizer), F-11, F-12 (Should, vedi D7), F-13, F-14, F-15, F-16, F-17, F-20, F-21, F-22, F-49 (solo punto di estensione: il RAG arriva in fase 6), NF-02, NF-05, NF-09 (PRD) · Sezioni TRD: 1.2, 2.1, 2.4, 2.5, 3.3, 4.2, 5, 7, 8
 Criticità: **critica** (fail-closed INV-1/INV-11, mapping INV-4, log INV-5, registro, segreti (uso nuovo di `audit_db_key`), configurazione di `litellm`, Function eseguita dentro `webui`)
 Branch: `feat/007-flusso-cloud`, da `main` a `07fd263`
@@ -390,23 +390,23 @@ Regole comuni a tutti i passi:
 
 ## Criteri di accettazione
 
-- [ ] Decisioni D1–D18 registrate e ADR 011 accettata prima del passo 2; esito del prototipo (passo 1) registrato nel Log e in ADR 005.
-- [ ] `.\run.ps1 test` verde (ruff, `mypy --strict`, pytest di core e anonymizer); nessun file in `services/anonymizer/` modificato (`git diff --stat main -- services/anonymizer` vuoto).
-- [ ] `.\run.ps1 test-security` verde con e senza stack, compresi `test_egress.ps1` e i test di 003–006 **senza modifiche** che li indeboliscano.
-- [ ] `test_fail_closed.py` (parte core): in nessuno dei casi di errore, verifica fallita, registro non scrivibile o bozza alterata viene fatta una richiesta a `litellm`; `chat/completions` cloud non chiama mai `litellm`; l'unico percorso verso `litellm` è `POST /drafts/{id}/approve` (test strutturale); nessuna impostazione salta l'anteprima.
-- [ ] INV-11: con un fornitore di contesto finto, i brani raggiungono `litellm` solo pseudonimizzati, nell'anteprima e dopo approve.
-- [ ] `test_mapping_leak.py` (parte core): valori reali assenti dal payload verso `litellm`, dal DB in chiaro e dai byte dei file `llw.db*`, dal CSV, dai log e dai `repr`.
-- [ ] `test_schema_columns.py`: ogni colonna è classificata; quelle sensibili sono BLOB cifrati.
-- [ ] `test_audit_chain.py`: alterazione, cancellazione o riordino di righe rilevati da `verify()`; `UPDATE`/`DELETE` bloccati.
-- [ ] Doppia approvazione concorrente → un solo invio; impronta errata → 409 senza invio; bozza scaduta → 410.
-- [ ] L'anteprima riproduce carattere per carattere il testo del payload (test di andata e ritorno) e evidenzia tutti e soli i pseudonimi.
-- [ ] Ri-identificazione: token noti sostituiti, token sconosciuti o alterati segnalati (F-16).
-- [ ] Export CSV solo admin, con colonna di integrità e neutralizzazione delle formule.
-- [ ] Action: test statici e funzionali verdi; nessuna logica di sicurezza nella Function.
-- [ ] Smoke `tests/integration/test_cloud_flow.py` verde con l'override, con `litellm` senza egress verificato dal test.
-- [ ] Test manuale dell'owner nel browser eseguito e registrato nel Log.
-- [ ] `check_secrets.py`, `check_image_pins.py` → 0; `docker compose config --quiet` ok; nessuna nuova dipendenza, immagine, rete, porta o segreto.
-- [ ] TRD, ADR 005/011, `operations.md`, `DEBT.md`, `README.md`, Stato di `CLAUDE.md` aggiornati.
+- [x] Decisioni D1–D18 registrate e ADR 011 accettata prima del passo 2; esito del prototipo (passo 1) registrato nel Log e in ADR 005.
+- [x] `.\run.ps1 test` verde (ruff, `mypy --strict`, pytest di core e anonymizer); nessun file in `services/anonymizer/` modificato (`git diff --stat main -- services/anonymizer` vuoto).
+- [x] `.\run.ps1 test-security` verde con e senza stack, compresi `test_egress.ps1` e i test di 003–006 **senza modifiche** che li indeboliscano.
+- [x] `test_fail_closed.py` (parte core): in nessuno dei casi di errore, verifica fallita, registro non scrivibile o bozza alterata viene fatta una richiesta a `litellm`; `chat/completions` cloud non chiama mai `litellm`; l'unico percorso verso `litellm` è `POST /drafts/{id}/approve` (test strutturale); nessuna impostazione salta l'anteprima.
+- [x] INV-11: con un fornitore di contesto finto, i brani raggiungono `litellm` solo pseudonimizzati, nell'anteprima e dopo approve.
+- [x] `test_mapping_leak.py` (parte core): valori reali assenti dal payload verso `litellm`, dal DB in chiaro e dai byte dei file `llw.db*`, dal CSV, dai log e dai `repr`.
+- [x] `test_schema_columns.py`: ogni colonna è classificata; quelle sensibili sono BLOB cifrati.
+- [x] `test_audit_chain.py`: alterazione, cancellazione o riordino di righe rilevati da `verify()`; `UPDATE`/`DELETE` bloccati.
+- [x] Doppia approvazione concorrente → un solo invio; impronta errata → 409 senza invio; bozza scaduta → 410.
+- [x] L'anteprima riproduce carattere per carattere il testo del payload (test di andata e ritorno) e evidenzia tutti e soli i pseudonimi.
+- [x] Ri-identificazione: token noti sostituiti, token sconosciuti o alterati segnalati (F-16).
+- [x] Export CSV solo admin, con colonna di integrità e neutralizzazione delle formule.
+- [x] Action: test statici e funzionali verdi; nessuna logica di sicurezza nella Function.
+- [x] Smoke `tests/integration/test_cloud_flow.py` verde con l'override, con `litellm` senza egress verificato dal test.
+- [x] Test manuale dell'owner nel browser eseguito e registrato nel Log.
+- [x] `check_secrets.py`, `check_image_pins.py` → 0; `docker compose config --quiet` ok; nessuna nuova dipendenza, immagine, rete, porta o segreto.
+- [x] TRD, ADR 005/011, `operations.md`, `DEBT.md`, `README.md`, Stato di `CLAUDE.md` aggiornati.
 
 ## Rischi e invarianti toccate
 
@@ -632,3 +632,9 @@ Note non bloccanti: un valore sbloccato molto corto viene mascherato anche dentr
 ### Review limitata post-R3 (2026-12-05, reviewer Opus): APPROVED
 
 Commit `4ec147e`, nato dal test nel browser del passo 16: il secondo "Approva e invia" mostrava "Bozza non trovata" invece di "già approvata", perché l'Action trova la bozza solo con `GET /drafts/current` (solo bozze `pending`). Ora `GET /drafts/current` senza bozze pending risponde 409 `draft_already_used` / 410 `draft_expired` / 404 a partire dall'ultima bozza della stessa coppia utente+chat; nessuna decifratura, nessun nuovo percorso verso litellm; le Action mostrano il messaggio del core. 266 test core verdi. Note non bloccanti: messaggio poco utile per lo stato `failed` (DEBT T-27); ramo `state='expired'` con scadenza futura non testato direttamente (raggiungibile solo dopo la purge, rischio basso).
+
+### Passo 16 — test manuale dell'owner nel browser (2026-12-05): OK
+
+Stack in modalità di prova (`tests/integration/compose.test-cloud.yml`, `litellm` solo sulla rete `llm`, chiave sintetica fuori da `secrets/`), dati solo sintetici. Primo giro: al passo 5 compariva "Bozza non trovata" invece di "già approvata" (nessun secondo invio) → fix `4ec147e` (review limitata APPROVED, sopra). Secondo giro dopo il fix: l'owner riporta "funziona tutto" sui passi 1–6 (attesi: anteprima con segnaposto, nessun `cloud_send` prima dell'approvazione, modifica delle mascherature, approvazione con risposta reidentificata e avviso sul segnaposto sconosciuto, seconda approvazione "già approvata", export CSV con `send`/`result` e integrità `OK`).
+
+Verifiche finali (2026-12-05): smoke `tests/integration/test_cloud_flow.py` con l'override verde (1 passato); `.\run.ps1 up` ha riportato lo stack alla configurazione normale (`litellm` su `egress` + `llm`, `config.yaml`, segreto reale); `.\run.ps1 test` verde (core 266, anonymizer 325); `.\run.ps1 test-security` verde con stack attivo (161 passati, 17 runtime passati, `test_egress.ps1` ok); `check_secrets.py`, `check_image_pins.py`, `docker compose config --quiet` → 0; `git diff --stat main -- services/anonymizer` vuoto. Criteri di accettazione spuntati; piano CHIUSO.

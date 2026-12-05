@@ -79,5 +79,5 @@ Regole operative del progetto "AI privata per lo studio legale". Il cosa è in [
 - Piano 004 (chat locale e identità, fase 3): CHIUSO (merge in main).
 - Piano 005 (anonymizer: gold set, eval-anon, regole deterministiche, fase 4a): CHIUSO (merge in main).
 - Piano 006 (anonymizer, modello NER, fase 4b): CHIUSO (merge in main). Recall sotto NF-04 sugli holdout accettata con anteprima obbligatoria (DEBT T-15).
-- Piano 007 (flusso cloud: bozze, anteprima, approvazione, registro, fase 5): IN REVIEW (branch `feat/007-flusso-cloud`).
+- Piano 007 (flusso cloud: bozze, anteprima, approvazione, registro, fase 5): CHIUSO (merge in main). Test nel browser dell'owner ok (2026-12-05).
 - Servizi implementati: core con autenticazione con chiave interna, identità da header, /v1/models e /v1/chat/completions per studio-locale con prompt di sistema fisso (archivio come segnaposto); modalità cloud reale: bozza cifrata in SQLite, anteprima, `POST /drafts/{id}/approve` come unico percorso verso litellm, registro con catena HMAC e `/audit/export` solo admin; anonymizer con regole deterministiche, modello NER (rizzo-pii, PyTorch CPU, 12 thread di default) e `/analyze` operativo (fail-closed: 503/504/500 senza modello o in errore); stack Compose a 5 servizi e 4 reti.
