@@ -92,6 +92,11 @@ services:
       CLOUD_TIMEOUT_S: ${CLOUD_TIMEOUT_S:-120}
       DRAFT_TTL_S: ${DRAFT_TTL_S:-86400}
       PREVIEW_LEGEND: ${PREVIEW_LEGEND:-true}
+      # RAG ingestion (plan 008): no secrets here, defaults in llw_core/rag/settings.py.
+      ARCHIVE_PATH_PATTERN: ${ARCHIVE_PATH_PATTERN:-{cliente}/{fascicolo}/**}
+      ARCHIVE_SCAN_INTERVAL_S: ${ARCHIVE_SCAN_INTERVAL_S:-60}
+      EMBED_MODEL: ${EMBED_MODEL:-bge-m3:567m}
+      RAG_NUM_THREADS: ${RAG_NUM_THREADS:-4}
     secrets: [litellm_master_key, core_internal_key, audit_db_key]
     volumes:
       - core-data:/data/core
@@ -109,7 +114,8 @@ services:
       anonymizer: {condition: service_healthy}
       ollama: {condition: service_healthy}
       litellm: {condition: service_healthy}
-    mem_limit: 1g
+    # 4g (plan 008, D16): Docling and PyTorch CPU in the ingestion worker.
+    mem_limit: 4g
 
   anonymizer:
     <<: *hardening
