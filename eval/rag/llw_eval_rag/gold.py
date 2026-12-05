@@ -32,9 +32,7 @@ def validate(data: dict[str, Any], manifest_paths: Collection[str]) -> list[str]
             if not e.get("snippet"):
                 problems.append(f"{qid}: snippet mancante")
             has_page = e.get("page") is not None
-            has_section = (
-                e.get("section") is not None and e.get("paragraph") is not None
-            )
+            has_section = e.get("section") is not None and e.get("paragraph") is not None
             if has_page == has_section:
                 problems.append(f"{qid}: serve page oppure section e paragraph")
     return problems

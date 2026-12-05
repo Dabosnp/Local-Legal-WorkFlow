@@ -11,9 +11,7 @@ COUNT_KEYS = {
 }  # fmt: skip
 
 
-def build_report(
-    split: str, counts: dict[str, int], metrics: dict[str, float]
-) -> dict[str, Any]:
+def build_report(split: str, counts: dict[str, int], metrics: dict[str, float]) -> dict[str, Any]:
     unknown = set(counts) - COUNT_KEYS
     if unknown:
         raise ValueError("chiavi di conteggio non ammesse")

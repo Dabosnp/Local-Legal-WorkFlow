@@ -52,9 +52,7 @@ def _clients(rng: random.Random) -> list[str]:
     rng.shuffle(surnames)
     clients = []
     for index in range(N_CLIENTS):
-        clients.append(
-            f"{surnames[index % len(surnames)]} {rng.choice(names)} {index + 1:02d}"
-        )
+        clients.append(f"{surnames[index % len(surnames)]} {rng.choice(names)} {index + 1:02d}")
     return clients
 
 
@@ -125,9 +123,7 @@ def build_corpus(seed: int = SEED, limit: int | None = None) -> Corpus:
             expected: dict[str, Any] = {"path": rel, "snippet": fact.sentence}
             if fmt == "docx":
                 section, paragraph = positions[fact.fact_id]
-                expected.update(
-                    {"page": None, "section": section, "paragraph": paragraph}
-                )
+                expected.update({"page": None, "section": section, "paragraph": paragraph})
             else:
                 expected.update({"page": positions[fact.fact_id], "section": None,
                                  "paragraph": None})  # fmt: skip
@@ -149,9 +145,7 @@ def _add_specials(
     corpus: Corpus, entries: dict[str, dict[str, Any]], clients: list[str], seed: int
 ) -> None:
     base = f"{clients[0]}/Fascicolo 2023-001/"
-    content = templates.build_content(
-        "diffida", 900, random.Random(f"{seed}:special"), False
-    )
+    content = templates.build_content("diffida", 900, random.Random(f"{seed}:special"), False)
     encrypted = render.render_pdf(content, encrypt=True).data
     valid = render.render_pdf(content).data
     corrupt = valid[: len(valid) * 6 // 10] + b"\x00garbage-synthetic\x00"
@@ -216,6 +210,4 @@ def _build_gold(
 
 
 def dump_json(data: dict[str, Any]) -> bytes:
-    return (
-        json.dumps(data, ensure_ascii=False, indent=1, sort_keys=True) + "\n"
-    ).encode("utf-8")
+    return (json.dumps(data, ensure_ascii=False, indent=1, sort_keys=True) + "\n").encode("utf-8")

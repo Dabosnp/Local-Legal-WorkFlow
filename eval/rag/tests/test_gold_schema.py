@@ -66,19 +66,11 @@ def test_snippets_exist_in_generated_sources(
 
 
 def test_validate_catches_errors() -> None:
-    bad = {
-        "questions": [
-            {"id": "x", "question": "q", "kind": "answerable", "expected": []}
-        ]
-    }
+    bad = {"questions": [{"id": "x", "question": "q", "kind": "answerable", "expected": []}]}
     assert gold.validate(bad, {"a.pdf"})
     bad2 = {"questions": [{"id": "y", "question": "q", "kind": "answerable",
             "expected": [{"path": "zz.pdf", "page": 1, "section": None, "paragraph": None,
                           "snippet": "s"}]}]}  # fmt: skip
     assert gold.validate(bad2, {"a.pdf"})
-    bad3 = {
-        "questions": [
-            {"id": "z", "question": "q", "kind": "unanswerable", "expected": []}
-        ]
-    }
+    bad3 = {"questions": [{"id": "z", "question": "q", "kind": "unanswerable", "expected": []}]}
     assert gold.validate(bad3, {"a.pdf"}) == []

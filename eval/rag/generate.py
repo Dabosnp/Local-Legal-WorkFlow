@@ -37,9 +37,7 @@ def main(argv: list[str]) -> int:
         different = []
         for name, pick in COMMITTED.items():
             path = HERE / name
-            if not path.is_file() or path.read_bytes() != generator.dump_json(
-                pick(corpus)
-            ):
+            if not path.is_file() or path.read_bytes() != generator.dump_json(pick(corpus)):
                 different.append(name)
         if args.dest.is_dir():
             for rel, data in corpus.files.items():

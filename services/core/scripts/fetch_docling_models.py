@@ -97,7 +97,11 @@ def _download(url: str, target: Path, size: int, sha: str, name: str) -> None:
 
 def main(argv: list[str]) -> int:
     def option(name: str) -> str | None:
-        return argv[argv.index(name) + 1] if name in argv and argv.index(name) + 1 < len(argv) else None
+        return (
+            argv[argv.index(name) + 1]
+            if name in argv and argv.index(name) + 1 < len(argv)
+            else None
+        )
 
     dest_value = option("--dest")
     if dest_value is None:

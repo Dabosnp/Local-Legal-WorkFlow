@@ -69,13 +69,8 @@ def test_chunk_coverage_needs_one_chunk() -> None:
 
 def test_ocr_snippet_recall_tolerates_ocr_noise() -> None:
     noisy = chunk("la s0mma di euro 1.000,00 oitre interessi")
-    assert (
-        m.ocr_snippet_recall([expected()], {"a/b.pdf": [noisy]}, threshold=0.9) == 1.0
-    )
-    assert (
-        m.ocr_snippet_recall([expected()], {"a/b.pdf": [chunk("testo diverso")]}, 0.9)
-        == 0.0
-    )
+    assert m.ocr_snippet_recall([expected()], {"a/b.pdf": [noisy]}, threshold=0.9) == 1.0
+    assert m.ocr_snippet_recall([expected()], {"a/b.pdf": [chunk("testo diverso")]}, 0.9) == 0.0
     assert m.ocr_snippet_recall([], {}, 0.9) == 0.0
 
 

@@ -121,9 +121,7 @@ def recall_at_k(
     return _fraction(sum(r is not None and r <= k for r in ranks), len(ranks))
 
 
-def mrr(
-    ranked_lists: Sequence[Sequence[Chunk]], expected: Sequence[Mapping[str, Any]]
-) -> float:
+def mrr(ranked_lists: Sequence[Sequence[Chunk]], expected: Sequence[Mapping[str, Any]]) -> float:
     ranks = [_rank_of(r, e) for r, e in zip(ranked_lists, expected, strict=True)]
     return sum(1 / r for r in ranks if r) / len(ranks) if ranks else 0.0
 

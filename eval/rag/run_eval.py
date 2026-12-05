@@ -19,15 +19,11 @@ from llw_eval_rag import report as rep
 
 def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser()
-    parser.add_argument(
-        "--report", type=Path, default=HERE.parents[1] / ".cache/llw-rag-eval/out"
-    )
+    parser.add_argument("--report", type=Path, default=HERE.parents[1] / ".cache/llw-rag-eval/out")
     parser.add_argument("--baseline", type=Path, default=HERE / "baseline.json")
     parser.add_argument("--thresholds", type=Path, default=HERE / "thresholds.json")
     args = parser.parse_args(argv)
-    report_files = (
-        sorted(args.report.glob("report-*.json")) if args.report.is_dir() else []
-    )
+    report_files = sorted(args.report.glob("report-*.json")) if args.report.is_dir() else []
     if args.report.is_file():
         report_files = [args.report]
     if not report_files:
@@ -35,9 +31,7 @@ def main(argv: list[str]) -> int:
         return 2
     thresholds = json.loads(args.thresholds.read_text(encoding="utf-8"))
     baselines = (
-        json.loads(args.baseline.read_text(encoding="utf-8"))
-        if args.baseline.is_file()
-        else None
+        json.loads(args.baseline.read_text(encoding="utf-8")) if args.baseline.is_file() else None
     )
     status = 0
     for path in report_files:
@@ -45,16 +39,9 @@ def main(argv: list[str]) -> int:
         rep.assert_no_content(report)
         base = None
         if baselines is not None:
-            base = (
-                baselines.get(report["split"])
-                if "split" not in baselines
-                else baselines
-            )
+            base = baselines.get(report["split"]) if "split" not in baselines else baselines
         code = rep.compare(report, base, thresholds)
-        print(
-            f"{report['split']}: "
-            + ", ".join(f"{k}={v}" for k, v in report["metrics"].items())
-        )
+        print(f"{report['split']}: " + ", ".join(f"{k}={v}" for k, v in report["metrics"].items()))
         print(f"{report['split']}: esito {code}")
         status = max(status, code) if code != 3 else (3 if status == 0 else status)
     return status

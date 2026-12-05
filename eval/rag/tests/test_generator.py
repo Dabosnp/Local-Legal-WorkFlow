@@ -26,9 +26,7 @@ def test_same_seed_same_bytes() -> None:
 def test_different_seed_changes_files() -> None:
     first = generator.build_corpus(limit=4)
     other = generator.build_corpus(seed=1, limit=4)
-    assert {sha(v) for v in first.files.values()} != {
-        sha(v) for v in other.files.values()
-    }
+    assert {sha(v) for v in first.files.values()} != {sha(v) for v in other.files.values()}
 
 
 def test_manifest_lists_every_file_with_sha(corpus: generator.Corpus) -> None:
@@ -81,17 +79,13 @@ def test_tables_and_page_crossing(corpus: generator.Corpus) -> None:
 
     for e in corpus.manifest["files"]:
         if e["type"] == "docx":
-            xml = zipfile.ZipFile(io.BytesIO(corpus.files[e["path"]])).read(
-                "word/document.xml"
-            )
+            xml = zipfile.ZipFile(io.BytesIO(corpus.files[e["path"]])).read("word/document.xml")
             docx_with_table += b"<w:tbl>" in xml
     assert docx_with_table >= 2
 
 
 def test_encrypted_and_corrupted(corpus: generator.Corpus) -> None:
-    by_type = {
-        e["type"]: e["path"] for e in corpus.manifest["files"] if "pdf-" in e["type"]
-    }
+    by_type = {e["type"]: e["path"] for e in corpus.manifest["files"] if "pdf-" in e["type"]}
     assert b"/Encrypt" in corpus.files[by_type["pdf-encrypted"]]
     assert corpus.files[by_type["pdf-corrupt"]][:5] == b"%PDF-"
     assert b"%%EOF" not in corpus.files[by_type["pdf-corrupt"]][-20:]
@@ -104,8 +98,7 @@ def test_codes_are_synthetic(corpus: generator.Corpus) -> None:
 
     path = next(e["path"] for e in corpus.manifest["files"] if e["type"] == "pdf-text")
     text = "".join(
-        p.get_textpage().get_text_range()
-        for p in pdfium.PdfDocument(corpus.files[path])
+        p.get_textpage().get_text_range() for p in pdfium.PdfDocument(corpus.files[path])
     )
     cfs = re.findall(r"codice fiscale ([A-Z0-9]{16})", text)
     assert cfs
@@ -115,12 +108,8 @@ def test_codes_are_synthetic(corpus: generator.Corpus) -> None:
 
 def test_committed_files_match_generator(corpus: generator.Corpus) -> None:
     base = Path(__file__).resolve().parents[1]
-    assert (base / "corpus.manifest.json").read_bytes() == generator.dump_json(
-        corpus.manifest
-    )
-    assert (base / "gold_questions.json").read_bytes() == generator.dump_json(
-        corpus.gold["dev"]
-    )
+    assert (base / "corpus.manifest.json").read_bytes() == generator.dump_json(corpus.manifest)
+    assert (base / "gold_questions.json").read_bytes() == generator.dump_json(corpus.gold["dev"])
     assert (base / "holdout_questions.json").read_bytes() == generator.dump_json(
         corpus.gold["holdout"]
     )

@@ -146,16 +146,12 @@ def _fiscal_line(rng: random.Random) -> str:
     )
 
 
-def build_content(
-    kind: str, index: int, rng: random.Random, with_table: bool
-) -> DocContent:
+def build_content(kind: str, index: int, rng: random.Random, with_table: bool) -> DocContent:
     """Build the blocks of one synthetic document (deterministic given ``rng``)."""
     _, surname, full = person(rng)
     city = rng.choice(vocab.CITIES)
     rg = f"{rng.randint(100, 9999)}/{rng.randint(2019, 2026)}"
-    doc = DocContent(
-        kind=kind, title=KIND_TITLES[kind], party=surname, city=city[0], rg=rg
-    )
+    doc = DocContent(kind=kind, title=KIND_TITLES[kind], party=surname, city=city[0], rg=rg)
     counterparty = company(rng)
     sections = KIND_SECTIONS[kind]
     amount = euro(rng.randint(1_200, 98_000), rng.randint(0, 99))
@@ -187,22 +183,16 @@ def build_content(
         f"{counterparty}. " + _fiscal_line(rng)
     )
     doc.blocks.append(Block("para", lead))
-    fact_sections = (
-        rng.sample(range(len(sections)), 2) if len(sections) >= 2 else [0, 0]
-    )
+    fact_sections = rng.sample(range(len(sections)), 2) if len(sections) >= 2 else [0, 0]
     table_section = rng.randrange(len(sections))
     for s_index, heading in enumerate(sections):
         doc.blocks.append(Block("heading", heading))
         for p_index in range(rng.randint(5, 9)):
             doc.blocks.append(Block("para", _paragraph(rng)))
             if p_index == 2 and s_index == fact_sections[0]:
-                doc.blocks.append(
-                    Block("para", amount_fact.sentence, fact=amount_fact.fact_id)
-                )
+                doc.blocks.append(Block("para", amount_fact.sentence, fact=amount_fact.fact_id))
             if p_index == 3 and s_index == fact_sections[1]:
-                doc.blocks.append(
-                    Block("para", deadline_fact.sentence, fact=deadline_fact.fact_id)
-                )
+                doc.blocks.append(Block("para", deadline_fact.sentence, fact=deadline_fact.fact_id))
         if with_table and s_index == table_section:
             rows = [("Voce", "Importo (euro)")]
             for label in ("Capitale", "Interessi", "Spese"):
