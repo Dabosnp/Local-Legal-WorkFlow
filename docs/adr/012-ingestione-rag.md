@@ -47,7 +47,7 @@ non montato.
 ## Conseguenze
 
 - L'immagine del core cresce di alcuni GB (PyTorch CPU, Docling, modelli) e il core richiede più
-  memoria (`mem_limit` 4g).
+  memoria (`mem_limit` 4g; budget del worker 4 GB, alzato dall'owner il 2026-12-05 dopo il picco misurato di 3,7 GiB).
 - Il backup del volume `rag-index` contiene testo e percorsi in chiaro: va protetto come
   l'archivio.
 - Le citazioni dei DOCX indicano sezione e paragrafo, non la pagina.

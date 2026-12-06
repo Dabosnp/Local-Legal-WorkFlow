@@ -143,7 +143,7 @@ Il RAG è un modulo del core (`services/core/llw_core/rag/`) con due parti: un *
 | Embedding | `bge-m3:567m` via Ollama `/api/embed`, a lotti (16), 3 tentativi con backoff | Se Ollama non risponde il documento resta in coda senza consumare tentativi |
 | Indice | **LanceDB embedded** (0.42.1) nel volume `rag-index`: tabella `chunks` con vettori (1024) e indice full-text italiano (BM25) sugli stessi brani | Sostituzione dei brani di un documento in un'unica operazione (`merge_insert`); cambio di modello, digest, dimensione o chunker → ricostruzione completa. Pre-filtro di accesso obbligatorio nella query (INV-8). Nessun servizio aggiuntivo (ADR 006) |
 | Stato | SQLite `state.db` (WAL) nel volume `rag-index`; unico scrittore il worker (blocco esclusivo) | Ripresa dopo riavvio: i `processing` tornano in coda contando un tentativo |
-| Risorse | `RAG_NUM_THREADS` (4), priorità bassa (`nice`), `mem_limit` del core 4g | Documenti con OCR rallentano la chat finché dura l'indicizzazione; `INGEST_SCHEDULE` rinviato (DEBT T-29) |
+| Risorse | `RAG_NUM_THREADS` (4), priorità bassa (`nice`), `mem_limit` del core 4g (budget del worker 4 GB; picco misurato 3,7 GiB con la cache dei file) | Documenti con OCR rallentano la chat finché dura l'indicizzazione; `INGEST_SCHEDULE` rinviato (DEBT T-29) |
 
 Cancellazione di un file → rimozione dei relativi brani; rinomina o spostamento → aggiornamento dei soli metadati; un file modificato viene reindicizzato per intero. Un blocco di `.\run.ps1 reindex` ricostruisce tutto o una sottocartella.
 

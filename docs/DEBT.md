@@ -284,3 +284,18 @@ Stato: `aperta`, `in corso`, `decisa` (con data e scelta). Le voci decise restan
 - Oggi: le tabelle sono lette senza TableFormer (D2: solo layout), l'OCR usa Tesseract con la sola lingua italiana, nessun riconoscimento di formule o timbri; un documento a poco testo è segnalato (`low_text`) ma non reindicizzato in altro modo.
 - Da fare: valutare TableFormer e altre lingue sui documenti reali, con il costo in tempo e memoria misurato.
 - Origine: piano 008 (D1, D2).
+
+**T-33. Gate `page_accuracy` non rispettato (layout di Docling instabile)** — aperta, accettata dall'owner (2026-12-05)
+- Oggi: nel container `page_accuracy` sul dev è 0,9615 (25 snippet su 26) contro il gate 1,0 di D15: in `dev-013` Docling spezza un paragrafo in due blocchi; sull'host lo stesso file si converte intero (dipende dalla piattaforma). `eval-rag` resta rosso (exit 1). Gate, definizione e test non sono stati modificati.
+- Da fare: stabilizzare il layout (per esempio `create_orphan_clusters=False`, da misurare in container, o un'altra versione del modello) e ripetere la baseline; solo dopo valutare se la definizione della metrica va rivista.
+- Origine: piano 008 (D15, passo 16).
+
+**T-34. Ottimizzazioni dell'ingestione rinviate** — aperta
+- Oggi (misure sul PC dell'owner, 4 thread, CPU): PDF testuale ~1,4 s/pagina (layout ~0,6 s, embedding ~55 % a 2,7 brani/s), scansione ~3,9 s/pagina (OCR ~8,5 s su ~9,1 s di pipeline per 3 pagine), DOCX ~3 s a documento (quasi solo embedding); 5.000 pagine (70 % testo, 30 % scansioni) ≈ 3,0 h contro il budget di 8 h; picco di memoria 3,7 GiB nel container.
+- Da fare (in ordine di guadagno atteso): `num_thread` di Ollama e lotti più grandi (-20-30 %); più thread o pagine in parallelo per Tesseract (-30-40 % sulle scansioni, più memoria); percorso rapido `pypdfium2` senza layout per PDF con testo nativo (-40 % sui PDF testuali, perde la struttura); OCR solo sulle pagine senza testo (solo PDF misti); più `RAG_NUM_THREADS` (la chat rallenta).
+- Origine: piano 008 (D16).
+
+**T-35. Vuoto di 4347 s nell'indicizzazione e nessun watchdog** — aperta
+- Oggi: in una misura di ~79 min l'indicizzazione si è fermata per 4347 s senza consumare tentativi (probabile sospensione del PC o della VM di Docker, non dimostrato); poi è ripresa da sola. Non c'è un controllo che segnali un battito del worker troppo vecchio.
+- Da fare: se serve, un watchdog sul battito (`heartbeat_at` in `/rag/status` esiste già) che avvisi l'admin.
+- Origine: piano 008 (passo 16).

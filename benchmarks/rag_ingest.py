@@ -18,7 +18,7 @@ PAGES = 5000
 TEXT_SHARE = 0.7
 BUDGET_HOURS = 8.0
 BUDGET_MODIFIED_S = 300.0
-BUDGET_MEMORY_MB = 3072.0
+BUDGET_MEMORY_MB = 4096.0
 
 
 def _rate(entry: dict[str, float]) -> float | None:
@@ -52,7 +52,7 @@ def build(timing: dict[str, object]) -> dict[str, object]:
     result["budget"] = {
         "hours_le_8": hours is not None and hours <= BUDGET_HOURS,
         "modified_le_300s": isinstance(modified, int | float) and modified <= BUDGET_MODIFIED_S,
-        "memory_le_3gb": isinstance(memory, int | float) and memory <= BUDGET_MEMORY_MB,
+        "memory_le_4gb": isinstance(memory, int | float) and memory <= BUDGET_MEMORY_MB,
     }
     return result
 
