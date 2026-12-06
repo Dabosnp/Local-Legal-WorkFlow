@@ -18,10 +18,18 @@ Rendered = tuple[dict[str, Any], dict[str, str]]
 WRITERS = {"state.py", "index.py", "fsguard.py"}
 FORBIDDEN_METHODS = {
     "unlink", "rmdir", "rename", "touch", "chmod", "utime", "write_text", "write_bytes",
-    "symlink_to", "hardlink_to", "mkdir", "makedirs", "removedirs", "truncate", "rmtree",
+    "symlink_to", "hardlink_to", "link_to", "mkdir", "makedirs", "removedirs", "truncate",
+    "rmtree", "chown", "lchown", "renames",
 }  # fmt: skip
 FORBIDDEN_MODULES = {"shutil"}
-FORBIDDEN_OS = {"remove", "replace", "rename", "unlink", "rmdir", "mkdir", "makedirs", "chmod"}
+FORBIDDEN_OS = {
+    "remove", "replace", "rename", "renames", "unlink", "rmdir", "mkdir", "makedirs",
+    "removedirs", "chmod", "lchmod", "chown", "lchown", "utime", "truncate", "ftruncate",
+    "symlink", "link", "mkfifo", "mknod", "sync",
+}  # fmt: skip
+# Helpers of fsguard that write: only the evaluation CLI may call them (it works on a scratch copy).
+FSGUARD_WRITERS = {"write_text_under", "copy_under", "append_under", "remove_tree_under"}
+FSGUARD_CALLERS = {"eval_cli.py", "fsguard.py"}
 
 
 def _archive_mounts(rendered: Rendered) -> dict[str, list[dict[str, Any]]]:
@@ -94,6 +102,18 @@ def test_rag_code_has_no_mutating_file_calls(path: Path) -> None:
             pytest.fail(f"{path.name}: os.{name} is not allowed")
         if owner != "os" and name in FORBIDDEN_METHODS:
             pytest.fail(f"{path.name}: {name}() is not allowed")
+
+
+@pytest.mark.parametrize(
+    "path",
+    sorted(RAG_DIR.parent.rglob("*.py")),
+    ids=lambda p: p.relative_to(RAG_DIR.parent).as_posix(),
+)
+def test_fsguard_writers_are_called_only_by_the_evaluation_cli(path: Path) -> None:
+    if path.name in FSGUARD_CALLERS:
+        pytest.skip("allowed caller")
+    for _, name, _call in _calls(path):
+        assert name not in FSGUARD_WRITERS, f"{path.name}: {name}() is reserved to eval_cli"
 
 
 def test_writer_modules_accept_only_index_paths(tmp_path: Path) -> None:

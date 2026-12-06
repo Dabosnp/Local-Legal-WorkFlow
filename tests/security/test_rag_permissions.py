@@ -28,9 +28,9 @@ def vec(hot: int) -> list[float]:
     return v
 
 
-def chunk(doc_id: int, n: int) -> Chunk:
+def chunk(doc_id: int, n: int, text: str = "t") -> Chunk:
     return Chunk(
-        chunk_id=f"c-{doc_id}-{n}", doc_id=doc_id, ordinal=n, text="t", body="t",
+        chunk_id=f"c-{doc_id}-{n}", doc_id=doc_id, ordinal=n, text=text, body=text,
         page_start=1, page_end=1, section=None, paragraph=None, paragraph_end=None,
         section_title="", token_count=1,
     )  # fmt: skip
@@ -84,10 +84,11 @@ def test_predicate_is_a_prefilter_inside_the_query(index: ChunkIndex) -> None:
     assert len(results) == 2
 
 
-def test_no_python_filtering_after_the_query() -> None:
+@pytest.mark.parametrize("function_name", ["search_dense", "search_text"])
+def test_no_python_filtering_after_the_query(function_name: str) -> None:
     tree = ast.parse((RAG_DIR / "index.py").read_text(encoding="utf-8"))
     function = next(
-        n for n in ast.walk(tree) if isinstance(n, ast.FunctionDef) and n.name == "search_dense"
+        n for n in ast.walk(tree) if isinstance(n, ast.FunctionDef) and n.name == function_name
     )
     for node in ast.walk(function):
         if isinstance(node, ast.ListComp | ast.GeneratorExp | ast.SetComp | ast.DictComp):
@@ -104,6 +105,25 @@ def test_no_python_filtering_after_the_query() -> None:
     assert prefilters and all(
         isinstance(k.value, ast.Constant) and k.value.value is True for k in prefilters
     )
+
+
+def test_full_text_predicate_is_a_prefilter_inside_the_query(tmp_path: Path) -> None:
+    state = StateDB(tmp_path / "state.db", index_dir=tmp_path)
+    idx = ChunkIndex.open(tmp_path, state, SPEC)
+    # Documents 1-4 match the query much better than document 9.
+    for doc_id, text in ((1, "contratto contratto contratto"), (2, "contratto contratto"),
+                         (3, "contratto contratto"), (4, "contratto contratto contratto"),
+                         (9, "contratto di locazione ad uso abitativo")):  # fmt: skip
+        idx.replace_document(
+            doc_id=doc_id, rel_path=f"C/F/{doc_id}.pdf", cliente="C", fascicolo="F",
+            file_type="pdf", ocr=False, chunks=[chunk(doc_id, 0, text)], vectors=[vec(doc_id)],
+        )  # fmt: skip
+    idx.ensure_fts_index()
+    unrestricted = idx.search_text("contratto", 1, AllowAllFilter())
+    assert len(unrestricted) == 1 and unrestricted[0]["doc_id"] != 9
+    results = idx.search_text("contratto", 1, SpyFilter("doc_id = 9"))
+    # With a post-filter the single best chunk (not document 9) would be removed: empty.
+    assert [r["doc_id"] for r in results] == [9]
 
 
 def test_only_the_index_module_searches_lancedb() -> None:

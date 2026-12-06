@@ -11,7 +11,6 @@ import json
 import logging
 import os
 import subprocess
-import sys
 from collections.abc import Iterator
 from pathlib import Path
 
@@ -116,8 +115,10 @@ def test_worker_logs_contain_no_folder_file_or_content(
     captured = capsys.readouterr()
     logs = stream.getvalue()
     for marker in MARKERS:
-        assert marker not in logs, "marker in log"
-        assert marker not in captured.out and marker not in captured.err, "marker in stdout/stderr"
+        if marker in logs:
+            pytest.fail("marker in log")
+        if marker in captured.out or marker in captured.err:
+            pytest.fail("marker in stdout/stderr")
     # positive control: the work really happened and the events carry the allowed fields only
     docs = {d.rel_path: d for d in state.all_documents()}
     assert sum(d.state == "indexed" for d in docs.values()) == 2
@@ -139,7 +140,8 @@ def test_state_repr_hides_paths(tmp_path: Path) -> None:
         rel_path=f"{M_FOLDER}/x/{M_FILE}.pdf", cliente=M_FOLDER, fascicolo="x", size=1,
         mtime_ns=1, sha256="0" * 64, file_type="pdf",
     )  # fmt: skip
-    assert M_FOLDER not in repr(doc) and M_FILE not in repr(doc)
+    if M_FOLDER in repr(doc) or M_FILE in repr(doc):
+        pytest.fail("path in the repr of the record")
 
 
 def _docker_available() -> bool:
@@ -160,8 +162,6 @@ def test_ocr_content_never_reaches_the_logs_in_the_image(tmp_path: Path) -> None
     )  # fmt: skip
     if probe.returncode != 0:
         pytest.skip("core image without Tesseract (rebuild llw-core)")
-    sys.path.insert(0, str(ROOT / "eval" / "rag"))  # llw_eval_rag lives outside the package
-    from llw_eval_rag.generator import build_corpus  # noqa: F401
     from PIL import Image, ImageDraw, ImageFont
     from reportlab.lib.pagesizes import A4
     from reportlab.pdfgen import canvas
@@ -200,4 +200,5 @@ def test_ocr_content_never_reaches_the_logs_in_the_image(tmp_path: Path) -> None
     assert run.returncode == 0, "conversion in the image failed"
     assert '"outcome": "ok"' in out, "positive control: the marker was not read by OCR"
     for marker in (*MARKERS, "MARKEROCRCONTENT"):
-        assert marker not in out
+        if marker in out:
+            pytest.fail("marker in the image output")

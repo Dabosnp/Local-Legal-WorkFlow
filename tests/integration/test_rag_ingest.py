@@ -181,6 +181,19 @@ def test_rag_ingestion_smoke(smoke: Smoke) -> None:
 
     # reindex of one folder (same row the API writes): only that folder is processed again
     folder = victim_modify.relative_to(SMOKE).parts[0]
+    sha_to_doc = {str(d[5]): int(str(d[0])) for d in docs2}  # type: ignore[call-overload]
+    inside: set[int] = set()
+    outside: set[int] = set()
+    for path in SMOKE.rglob("*"):
+        if path.is_file():
+            doc = sha_to_doc[_sha(path)[0]]
+            (inside if path.relative_to(SMOKE).parts[0] == folder else outside).add(doc)
+    assert len(inside) >= 2 and outside, "the corpus subset must span two top-level folders"
+
+    def events(doc_id: int) -> int:
+        return len(re.findall(rf'"doc_id": {doc_id}[,}}]', smoke.logs()))
+
+    before = {doc_id: events(doc_id) for doc_id in inside | outside}
     docker("exec", smoke.name, "/app/.venv/bin/python", "-c",
            "import sqlite3,time;c=sqlite3.connect('/data/rag-index/state.db',timeout=30);"
            "c.execute(\"insert into reindex_requests(scope,rel_prefix,requested_by,requested_at)"
@@ -188,6 +201,9 @@ def test_rag_ingestion_smoke(smoke: Smoke) -> None:
     time.sleep(12)
     state = smoke.wait_idle()
     assert state["counts"].get("indexed", 0) >= 5  # type: ignore[attr-defined]
+    after = {doc_id: events(doc_id) for doc_id in inside | outside}
+    assert {d: after[d] - before[d] for d in inside} == dict.fromkeys(inside, 1)
+    assert {d: after[d] - before[d] for d in outside} == dict.fromkeys(outside, 0)
 
     # restart in the middle of an indexing round: resume without duplicated chunks
     for rel in BY_TYPE["pdf-text"][4:6] + BY_TYPE["docx"][1:2]:
