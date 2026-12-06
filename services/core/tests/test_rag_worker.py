@@ -370,3 +370,56 @@ def test_rebuild_pending_does_not_block_deletions_and_renames(rig: Rig) -> None:
     assert len(rig.converter.calls) == base + 5  # a is not re-converted, the others are
     rig.worker.run_once()
     assert guarded.resets == 1
+
+
+class _Crash(Exception):
+    pass
+
+
+@pytest.mark.parametrize("crash_in", ["requeue", "reset"])
+def test_crash_during_a_rebuild_never_leaves_indexed_documents_without_rows(
+    rig: Rig, crash_in: str
+) -> None:
+    for name in "abc":
+        rig.add(f"C/F/{name}.pdf", name.encode())
+    rig.worker.run_once()
+    assert len(rig.index.docs) == 3
+    meta_current = {"ok": False, "crash_reset": crash_in == "reset"}  # persisted meta
+
+    class Persisting(FakeIndex):
+        def reset(self) -> None:
+            if meta_current["crash_reset"]:
+                raise _Crash
+            super().reset()
+            meta_current["ok"] = True
+
+    index = Persisting()
+    index.docs = dict(rig.index.docs)
+    index.rebuild_required = True
+    rig.worker._index = index
+    real = rig.state.update_fields
+    if crash_in == "requeue":
+        calls = 0
+
+        def crashing(*args: Any, **kwargs: Any) -> Any:
+            nonlocal calls
+            calls += 1
+            if calls == 2:
+                raise _Crash
+            return real(*args, **kwargs)
+
+        rig.state.update_fields = crashing  # type: ignore[method-assign]
+    with pytest.raises(_Crash):
+        rig.worker.run_once()
+    rig.state.update_fields = real  # type: ignore[method-assign]
+    meta_current["crash_reset"] = False
+    # Restart: a new index object reads the persisted meta.
+    restarted = Persisting()
+    restarted.rebuild_required = not meta_current["ok"]
+    restarted.docs = dict(index.docs)
+    rig.worker._index = restarted
+    rig.worker.run_once()
+    for doc in rig.state.all_documents():
+        if doc.state == "indexed":
+            assert doc.doc_id in restarted.docs
+    assert len(restarted.docs) == 3

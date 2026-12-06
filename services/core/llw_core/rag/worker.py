@@ -168,10 +168,13 @@ class Worker:
 
     def _rebuild_all(self) -> None:
         _log.info("rag_worker", extra={"outcome": "index_rebuild"})
-        self._index.reset()
+        # Requeue first: the persisted index meta is rewritten by ``reset()``, so a crash before
+        # it leaves the meta different and the rebuild runs again at restart. The opposite order
+        # would leave "indexed" documents without rows after a crash in between.
         for doc in self._state.all_documents():
             if doc.state in ("indexed", "failed", "processing"):
                 self._requeue(doc)
+        self._index.reset()
 
     def _requeue(self, doc: DocRecord) -> None:
         self._state.update_fields(doc.doc_id, attempts=0, chunker_version=None)
