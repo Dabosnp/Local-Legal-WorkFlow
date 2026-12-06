@@ -1,5 +1,6 @@
 """Supervisor of the ingestion worker (plan 008, step 13): restart, backoff, shutdown, D19."""
 
+import subprocess
 import sys
 import time
 from collections.abc import Callable
@@ -75,3 +76,22 @@ def test_worker_can_be_disabled_only_through_the_parameter(
         assert wait_for(lambda: sup.running)
     with TestClient(create_app(settings, start_rag_worker=False)) as client:
         assert client.get("/health").status_code == 200
+
+
+def test_popen_failure_does_not_kill_the_supervisor(caplog: pytest.LogCaptureFixture) -> None:
+    attempts: list[int] = []
+
+    def flaky_popen(command: list[str]) -> "subprocess.Popen[bytes]":
+        attempts.append(1)
+        if len(attempts) < 3:
+            raise OSError(12, "secret-marker")
+        return subprocess.Popen(command)
+
+    with caplog.at_level("WARNING"):
+        sup = WorkerSupervisor(SLEEPER, backoff_base_s=0.05, terminate_wait_s=5, popen=flaky_popen)
+        sup.start()
+        assert wait_for(lambda: sup.running)
+        sup.stop()
+    assert len(attempts) >= 3 and sup.delays[:2] == [0.05, 0.1]
+    assert "secret-marker" not in caplog.text
+    assert any(getattr(r, "error_type", None) == "OSError" for r in caplog.records)

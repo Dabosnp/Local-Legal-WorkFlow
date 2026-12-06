@@ -69,7 +69,17 @@ class WorkerSupervisor:
     def _loop(self) -> None:
         delay = self._base
         while not self._stop.is_set():
-            self._proc = self._popen(self._command)
+            try:
+                self._proc = self._popen(self._command)
+            except OSError as exc:  # e.g. out of memory or descriptors: back off and retry
+                delay = min(delay * 2 if self.delays else delay, self._max)
+                self.delays.append(delay)
+                _log.error(
+                    "rag_worker", extra={"outcome": "start_failed",
+                                         "error_type": type(exc).__name__}
+                )  # fmt: skip
+                self._stop.wait(delay)
+                continue
             outcome = "restarted" if self.starts else "started"
             self.starts += 1
             _log.info("rag_worker", extra={"outcome": outcome})
