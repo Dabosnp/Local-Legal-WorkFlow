@@ -5,7 +5,7 @@ from pathlib import Path
 import pytest
 
 from llw_core.rag.access import AllowAllFilter
-from llw_core.rag.chunking import Chunk
+from llw_core.rag.chunking import CHUNKER_VERSION, Chunk, chunk_id
 from llw_core.rag.index import (
     SCHEMA_FIELDS,
     ChunkIndex,
@@ -131,3 +131,22 @@ def test_optimize_keeps_data(index: ChunkIndex) -> None:
 def test_writes_only_under_the_index_dir(tmp_path: Path, state: StateDB) -> None:
     with pytest.raises(ValueError):
         ChunkIndex.open(Path("/archive/rag"), state, SPEC)
+
+
+def test_identical_copies_keep_their_own_rows(index: ChunkIndex) -> None:
+    """Same file hash in two folders: ids come from the chunker, rows must not overwrite."""
+    for doc_id, rel in ((1, "A/F/a.pdf"), (2, "B/F/a.pdf")):
+        chunks = [
+            Chunk(
+                chunk_id=chunk_id(doc_id, "samehash", CHUNKER_VERSION, n), doc_id=doc_id,
+                ordinal=n, text="uguale", body="uguale", page_start=1, page_end=1, section=None,
+                paragraph=None, paragraph_end=None, section_title="", token_count=1,
+            )
+            for n in range(2)
+        ]  # fmt: skip
+        index.replace_document(
+            doc_id=doc_id, rel_path=rel, cliente=None, fascicolo=None, file_type="pdf",
+            ocr=False, chunks=chunks, vectors=[vec(n) for n in range(2)],
+        )  # fmt: skip
+    assert len(index.rows_for_doc(1)) == 2 and len(index.rows_for_doc(2)) == 2
+    assert index.count() == 4

@@ -3,7 +3,7 @@
 The chunker is Docling's ``HybridChunker`` with the bge-m3 tokenizer shipped in the image. Every
 chunk carries its provenance: pages for PDFs, section and paragraph range for DOCX (D7). The
 section title is prepended to the indexed text; provenance stays that of the body.
-Chunk identifiers are stable: SHA-256 of (file hash, chunker version, ordinal).
+Chunk identifiers are stable: SHA-256 of (document id, file hash, chunker version, ordinal).
 """
 
 import hashlib
@@ -13,11 +13,13 @@ from typing import Any
 
 from llw_core.rag.convert import Block, ParsedDocument
 
-CHUNKER_VERSION = "hybrid-1"
+# hybrid-2: chunk ids now include the document id (bump forces a full rebuild of the index)
+CHUNKER_VERSION = "hybrid-2"
 
 
-def chunk_id(file_sha256: str, version: str, ordinal: int) -> str:
-    return hashlib.sha256(f"{file_sha256}:{version}:{ordinal}".encode()).hexdigest()
+def chunk_id(doc_id: int, file_sha256: str, version: str, ordinal: int) -> str:
+    """Stable per document; identical copies in other folders are other documents."""
+    return hashlib.sha256(f"{doc_id}:{file_sha256}:{version}:{ordinal}".encode()).hexdigest()
 
 
 @dataclass(frozen=True)
@@ -80,7 +82,7 @@ class DocChunker:
             ordinal = len(out)
             out.append(
                 Chunk(
-                    chunk_id=chunk_id(file_sha256, self.version, ordinal),
+                    chunk_id=chunk_id(doc_id, file_sha256, self.version, ordinal),
                     doc_id=doc_id,
                     ordinal=ordinal,
                     text=text,

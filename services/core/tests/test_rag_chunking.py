@@ -59,10 +59,16 @@ def sha(path: str) -> str:
 
 
 def test_chunk_id_is_stable_and_versioned() -> None:
-    expected = hashlib.sha256(f"abc:{CHUNKER_VERSION}:3".encode()).hexdigest()
-    assert chunk_id("abc", CHUNKER_VERSION, 3) == expected
-    assert chunk_id("abc", "other", 3) != expected
-    assert chunk_id("abc", CHUNKER_VERSION, 4) != expected
+    expected = hashlib.sha256(f"7:abc:{CHUNKER_VERSION}:3".encode()).hexdigest()
+    assert chunk_id(7, "abc", CHUNKER_VERSION, 3) == expected
+    assert chunk_id(7, "abc", "other", 3) != expected
+    assert chunk_id(7, "abc", CHUNKER_VERSION, 4) != expected
+
+
+def test_chunk_id_differs_between_documents_with_identical_content() -> None:
+    # Identical copies in different folders are distinct documents: ids must not collide.
+    assert chunk_id(1, "abc", CHUNKER_VERSION, 0) != chunk_id(2, "abc", CHUNKER_VERSION, 0)
+    assert chunk_id(1, "abc", CHUNKER_VERSION, 0) == chunk_id(1, "abc", CHUNKER_VERSION, 0)
 
 
 def test_same_input_same_ids_and_version_changes_ids(
