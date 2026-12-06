@@ -300,7 +300,8 @@ Stato: `aperta`, `in corso`, `decisa` (con data e scelta). Le voci decise restan
 - Da fare: se serve, un watchdog sul battito (`heartbeat_at` in `/rag/status` esiste già) che avvisi l'admin.
 - Origine: piano 008 (passo 16).
 
-**T-36. Nessuna uscita da `mass_deletion_paused` dopo una cancellazione reale** — aperta (domanda per l'owner)
+**T-36. Nessuna uscita da `mass_deletion_paused` dopo una cancellazione reale** — decisa (2026-12-06): comando admin di conferma, nel piano successivo (009)
 - Oggi: la guardia contro le cancellazioni di massa (più del 50 % dei documenti, con almeno 5 tracciati) sospende ogni cancellazione dall'indice a ogni giro finché la condizione dura. Se l'archivio è stato davvero svuotato o riorganizzato, i brani dei documenti spariti restano nell'indice e non c'è un comando per confermare.
 - Domanda per l'owner: serve un comando admin per confermare («cancella i documenti spariti»), o basta ricostruire l'indice con `.\run.ps1 reindex`? Finché non si decide, l'unica via è un intervento manuale sul volume `rag-index`.
+- Decisione dell'owner (2026-12-06): un comando admin di conferma che sblocca la pausa e rimuove i brani dei documenti spariti, da realizzare nel piano 009.
 - Origine: piano 008, review round 1 (finding 12).
