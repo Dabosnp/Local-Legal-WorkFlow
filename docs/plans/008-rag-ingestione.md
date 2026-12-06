@@ -629,6 +629,42 @@ Gate (stack attivo, 5 servizi sani):
 - `eval-rag`: non rieseguito (25 minuti; per decisione dell'owner resta rosso con `page_accuracy` 0,9615, DEBT T-33; baseline dev in `eval/rag/baseline.json`; gate, metriche e test non toccati).
 - `git diff --stat main -- services/anonymizer`: vuoto.
 
+
+### Correzioni dopo la review, round 1 (2026-12-06)
+
+Test prima (rosso verificato ripristinando il codice di produzione), poi correzione; un commit per gruppo logico (`94a1128`, `e90badd`, `a2f75d0`, `296b5e7`, `ba39653`, più i documenti). Il test di battito di `ConverterProcess` è stato scritto dopo il codice (rosso non verificato).
+
+- **Cambio di `CHUNKER_VERSION` (`hybrid-1` a `hybrid-2`).** Provoca la ricostruzione completa dell'indice all'avvio del core (comportamento previsto: meta dell'indice diverso, `reset` e riaccodamento di tutti i documenti). Il core dell'owner è stato ricostruito e riavviato (solo `core`, `--no-deps`, nessun volume toccato): l'indice reale si ricostruisce in background da solo. Di conseguenza anche i brani già indicizzati cambiano id.
+- **`.\run.ps1 test-security`.** Un primo giro ha avuto un timeout di `docker exec` sull'anonymizer in `test_runtime_proc_environ_clean_outside_litellm` (120 s, mentre il core ricostruiva l'indice); il test da solo passa (9 su 9 nel file) e un secondo giro completo è verde: ambientale.
+
+Gate (stack attivo, core ricostruito con il codice corretto):
+- `.\run.ps1 test`: ruff, ruff format e `mypy --strict` puliti; core 411 passati, 2 saltati; anonymizer 325 passati.
+- `.\run.ps1 test-security`: statici e unit 282 passati, 28 saltati; runtime 23 passati; `test_egress.ps1` Esito conforme.
+- `check_secrets.py`: 0. `check_image_pins.py`: 0.
+- Smoke `tests/integration/test_rag_ingest.py` (`LLW_RUNTIME_TESTS=1`): 2 passati in 157 s, con la nuova prova sul reindex di cartella.
+- `eval-rag`: non toccato (resta rosso per decisione dell'owner, DEBT T-33).
+
 ## Esito review
 
-(compilato dal reviewer)
+### Round 1 - CHANGES REQUESTED (2026-12-06)
+
+Dopo che l'owner ha ricreato i container `anonymizer` e `webui` (2026-12-06), `.\run.ps1 test-security` è risultato verde (statici 228 passati e 26 saltati, runtime 23 passati, egress conforme): il fallimento di `test_runtime_logs_contain_no_marker` del passo 18 era ambientale (log json-file corrotto), non del codice del piano.
+
+Finding e azioni:
+
+1. **HIGH - livelock se un file in coda scompare** (`worker.py`). Corretto: `claim_next(exclude=...)` e un insieme di documenti `file_missing` per il resto del ciclo; il giro successivo li segna `deleted`. Test: file cancellato tra scansione e conversione, il ciclo termina.
+2. **HIGH - id dei brani senza `doc_id`** (copie identiche in cartelle diverse si sovrascrivevano nell'indice). Corretto: `chunk_id(doc_id, sha, versione, ordinale)` e `CHUNKER_VERSION` a `hybrid-2` (ricostruzione completa dell'indice, documentata nel Log). Test: id diversi per documenti diversi e, a livello indice, due copie con le loro righe.
+3. **MEDIUM - blocco permanente con `rebuild_required`** (rinomine, cancellazioni e purge sollevavano `IndexMetaMismatchError`). Corretto: la ricostruzione ora precede rinomine e cancellazioni. Test con `rebuild_required` e un documento cancellato con brani.
+4. **MEDIUM - `OSError` nell'hash di un file fa fallire tutto lo scan.** Corretto: il file è trattato come `pending` e riprovato al giro successivo (nuovo e modificato); nel log nessun dettaglio. Test per entrambi i casi.
+5. **LOW - battito ogni 30 s non implementato.** Corretto: `ConverterProcess` batte durante l'attesa della conversione (`heartbeat_every_s`, 30 s dal worker); il timeout resta quello di prima. Due test. Il watchdog resta DEBT T-35.
+6. **LOW - INV-10, funzioni vietate.** Corretto: aggiunti a `FORBIDDEN_OS` `utime`, `truncate`, `symlink`, `link`, `chown`, `removedirs`, `renames` (e altri) e ai metodi `chown`, `link_to`, `renames`.
+7. **LOW - scritture di `fsguard` accettano qualsiasi base.** Corretto con test AST: `write_text_under`, `copy_under`, `append_under`, `remove_tree_under` si chiamano solo da `eval_cli.py` (e `fsguard.py`) in tutto `llw_core`.
+8. **LOW - INV-8, `search_text`.** Corretto: il controllo AST (nessun post-filtro, `prefilter=True`) copre `search_dense` e `search_text`; test comportamentale del pre-filtro sull'FTS (con `k=1` un post-filtro darebbe un risultato vuoto).
+9. **LOW - smoke, reindex di cartella.** Corretto: conteggio degli eventi `rag_doc` per `doc_id` prima e dopo (+1 esatto per i documenti della cartella, +0 per gli altri). Smoke rieseguito: 2 passati.
+10. **LOW - `test_logs_no_pii_rag.py`.** Corretto: `if marker in ...: pytest.fail("messaggio fisso")`; tolti l'import di `build_corpus` e l'inserimento in `sys.path` (e `import sys`, ora inutile).
+11. **LOW - README, frase su `reindex`.** Corretto: lo stato si legge con `GET /rag/status`; `reindex` accoda una reindicizzazione completa.
+12. **INFO - nessuna uscita da `mass_deletion_paused`.** Non esiste una procedura: registrata come DEBT T-36 con la domanda per l'owner e richiamata in `docs/operations.md`.
+13. **INFO - `mark_reindex_done` codice morto.** Rimosso (con la riga nel test); `take_reindex_requests` documenta che `done_at` è impostato alla presa in carico.
+14. **INFO - `OSError` da `Popen` uccide il thread del supervisore.** Corretto: `try`, log con solo `error_type`, backoff esponenziale come per la morte del worker. Test.
+
+(i round successivi sono compilati dal reviewer)

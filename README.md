@@ -21,7 +21,7 @@ Aprire `http://127.0.0.1:3000`, creare il primo account (admin) e scegliere il m
 
 ## Archivio e indicizzazione
 
-`ARCHIVE_PATH` in `.env` indica la cartella dell'archivio (percorso Windows): viene montata in sola lettura nel servizio `core`, che la indicizza in background (PDF testuali, scansioni con OCR e DOCX). Lo stato si legge con `.\run.ps1 reindex` (solo conteggi); `.\run.ps1 reindex -Path Cliente/Fascicolo` rifa una sottocartella. In questa fase l'indice esiste ma `archivio-locale` non lo usa ancora (arriva con il retrieval). Dettagli in [docs/operations.md](docs/operations.md).
+`ARCHIVE_PATH` in `.env` indica la cartella dell'archivio (percorso Windows): viene montata in sola lettura nel servizio `core`, che la indicizza in background (PDF testuali, scansioni con OCR e DOCX). Lo stato si legge con `GET /rag/status` (solo admin Open WebUI); `.\run.ps1 reindex` accoda una reindicizzazione completa (stampa solo conteggi e stato) e `.\run.ps1 reindex -Path Cliente/Fascicolo` rifa una sottocartella. In questa fase l'indice esiste ma `archivio-locale` non lo usa ancora (arriva con il retrieval). Dettagli in [docs/operations.md](docs/operations.md).
 
 ## Comandi di `run.ps1`
 
