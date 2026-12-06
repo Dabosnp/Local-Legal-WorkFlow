@@ -71,6 +71,21 @@ def _calls(path: Path) -> list[tuple[str, str, ast.Call]]:
     return out
 
 
+def _reserved_references(source: str) -> set[str]:
+    """Every way to name a reserved fsguard writer: calls, aliases, imports, getattr strings."""
+    found: set[str] = set()
+    for node in ast.walk(ast.parse(source)):
+        if isinstance(node, ast.alias) and node.name.split(".")[-1] in FSGUARD_WRITERS:
+            found.add(node.name.split(".")[-1])
+        elif isinstance(node, ast.Name) and node.id in FSGUARD_WRITERS:
+            found.add(node.id)
+        elif isinstance(node, ast.Attribute) and node.attr in FSGUARD_WRITERS:
+            found.add(node.attr)
+        elif isinstance(node, ast.Constant) and node.value in FSGUARD_WRITERS:
+            found.add(str(node.value))
+    return found
+
+
 def _rag_modules() -> list[Path]:
     return sorted(RAG_DIR.glob("*.py"))
 
@@ -112,8 +127,28 @@ def test_rag_code_has_no_mutating_file_calls(path: Path) -> None:
 def test_fsguard_writers_are_called_only_by_the_evaluation_cli(path: Path) -> None:
     if path.name in FSGUARD_CALLERS:
         pytest.skip("allowed caller")
-    for _, name, _call in _calls(path):
-        assert name not in FSGUARD_WRITERS, f"{path.name}: {name}() is reserved to eval_cli"
+    found = _reserved_references(path.read_text(encoding="utf-8"))
+    assert not found, f"{path.name}: {sorted(found)} is reserved to eval_cli"
+
+
+@pytest.mark.parametrize(
+    "source",
+    [
+        "from llw_core.rag.fsguard import write_text_under as w\nw(b, 'x', 'y')",
+        "from llw_core.rag.fsguard import copy_under",
+        "import llw_core.rag.fsguard as g\ng.append_under(b, 'x', 'y')",
+        "import llw_core.rag.fsguard as g\ngetattr(g, 'remove_tree_under')(b, 'x')",
+        "f = fsguard.write_text_under",
+        "x = {'k': 'write_text_under'}",
+    ],
+)
+def test_the_fsguard_check_catches_aliases_imports_and_getattr(source: str) -> None:
+    assert _reserved_references(source)
+
+
+def test_the_fsguard_check_ignores_unrelated_code() -> None:
+    source = "from llw_core.rag.fsguard import ensure_within\nensure_within(a, b)"
+    assert not _reserved_references(source)
 
 
 def test_writer_modules_accept_only_index_paths(tmp_path: Path) -> None:
