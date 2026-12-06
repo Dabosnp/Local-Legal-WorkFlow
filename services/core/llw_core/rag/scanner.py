@@ -169,6 +169,13 @@ class Scanner:
         self._handle_vanished(vanished, len(live), result)
         return result
 
+    def _try_hash(self, rel: str) -> str | None:
+        """SHA-256 of one file; an I/O error (permissions, busy, EIO) never fails the scan."""
+        try:
+            return self._hash(self._settings.archive_root / self._raw[rel])
+        except OSError:
+            return None
+
     def _existing(
         self, doc: DocRecord, rel: str, size: int, mtime_ns: int, now_ns: int, window_ns: int,
         result: ScanResult,
@@ -183,7 +190,10 @@ class Scanner:
             self._state.update_fields(doc.doc_id, size=size, mtime_ns=mtime_ns)
             result.skipped += 1
             return
-        digest = self._hash(self._settings.archive_root / self._raw[rel])
+        digest = self._try_hash(rel)
+        if digest is None:  # unreadable right now: retried at the next scan
+            result.pending += 1
+            return
         if digest == doc.sha256 and doc.state != "deleted":
             self._state.update_fields(doc.doc_id, size=size, mtime_ns=mtime_ns)
             result.unchanged += 1
@@ -211,7 +221,10 @@ class Scanner:
                 self._upsert(rel, cliente, fascicolo, size, mtime_ns, "", suffix.lstrip("."))
                 result.skipped += 1
                 continue
-            digest = self._hash(self._settings.archive_root / self._raw[rel])
+            digest = self._try_hash(rel)
+            if digest is None:  # unreadable right now: retried at the next scan
+                result.pending += 1
+                continue
             candidates = vanished_by_sha.get(digest)
             if candidates:
                 old = candidates.pop(0)

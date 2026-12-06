@@ -323,3 +323,38 @@ def test_log_event_has_counts_only(
     text = " ".join(f"{r.getMessage()} {r.__dict__}" for r in caplog.records)
     if "MARKER-PII" in text:
         pytest.fail("path in the scan log")
+
+
+def test_unreadable_new_file_is_pending_and_does_not_fail_the_scan(
+    root: Path, state: StateDB, caplog: pytest.LogCaptureFixture
+) -> None:
+    write(root, "C/F/ok.pdf", b"1")
+    write(root, "C/F/locked.pdf", b"2")
+
+    def flaky(path: Path) -> str:
+        if path.name == "locked.pdf":
+            raise PermissionError("secret-marker")
+        return hashlib.sha256(path.read_bytes()).hexdigest()
+
+    scanner = make_scanner(root, state, hash_file=flaky)
+    with caplog.at_level(logging.INFO):
+        result = scanner.scan()
+    assert result.outcome == "ok" and result.queued == 1 and result.pending == 1
+    assert state.get_by_path("C/F/ok.pdf") is not None
+    assert state.get_by_path("C/F/locked.pdf") is None
+    assert "secret-marker" not in caplog.text and "locked" not in caplog.text
+    scanner._hash = lambda p: hashlib.sha256(p.read_bytes()).hexdigest()  # file readable again
+    again = scanner.scan()
+    assert again.queued == 1 and state.get_by_path("C/F/locked.pdf") is not None
+
+
+def test_unreadable_changed_file_is_retried_at_the_next_scan(root: Path, state: StateDB) -> None:
+    path = write(root, "C/F/a.pdf", b"1")
+    scanner = make_scanner(root, state)
+    scanner.scan()
+    write(root, "C/F/a.pdf", b"22")
+    scanner._hash = lambda p: (_ for _ in ()).throw(OSError(5, "EIO"))
+    result = scanner.scan()
+    assert result.outcome == "ok" and result.pending == 1 and result.queued == 0
+    scanner._hash = lambda p: hashlib.sha256(p.read_bytes()).hexdigest()
+    assert scanner.scan().queued == 1 and path.exists()
