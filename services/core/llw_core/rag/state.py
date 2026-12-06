@@ -6,6 +6,7 @@ Records never expose paths in ``repr`` (paths contain client names, INV-5).
 
 import sqlite3
 import time
+from collections.abc import Collection
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -222,9 +223,13 @@ class StateDB:
             (new_state, code, time.time(), doc_id),
         )
 
-    def claim_next(self) -> DocRecord | None:
+    def claim_next(self, exclude: Collection[int] = ()) -> DocRecord | None:
+        marks = ",".join("?" for _ in exclude)
         row = self.connection.execute(
-            "SELECT doc_id FROM documents WHERE state='queued' ORDER BY updated_at, doc_id LIMIT 1"
+            "SELECT doc_id FROM documents WHERE state='queued'"
+            + (f" AND doc_id NOT IN ({marks})" if exclude else "")  # noqa: S608
+            + " ORDER BY updated_at, doc_id LIMIT 1",
+            tuple(exclude),
         ).fetchone()
         if row is None:
             return None
@@ -292,6 +297,8 @@ class StateDB:
         return row is not None
 
     def take_reindex_requests(self) -> list[ReindexRequest]:
+        """Take every new request; ``done_at`` is set at once because the worker only requeues
+        the documents (the queue then does the work): a request is "pending" until taken."""
         rows = self.connection.execute(
             "SELECT * FROM reindex_requests WHERE taken_at IS NULL ORDER BY id"
         ).fetchall()
@@ -307,11 +314,6 @@ class StateDB:
             )
             for r in rows
         ]
-
-    def mark_reindex_done(self, request_id: int) -> None:
-        self.connection.execute(
-            "UPDATE reindex_requests SET done_at=? WHERE id=?", (time.time(), request_id)
-        )
 
     # worker status and index meta ----------------------------------------------------------
 

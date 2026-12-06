@@ -132,7 +132,6 @@ def test_reindex_requests(db: StateDB) -> None:
     assert [t.id for t in taken] == [rid]
     assert db.take_reindex_requests() == []  # taken once only
     assert not db.has_pending_reindex("all", None)
-    db.mark_reindex_done(rid)
 
 
 def test_worker_status_single_row(db: StateDB) -> None:

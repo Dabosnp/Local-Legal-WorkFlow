@@ -131,13 +131,15 @@ class Worker:
         self._beat(state="scanning", pid=os.getpid())
         scan = self.scanner.scan()
         changed = bool(scan.deleted_doc_ids or scan.renamed_doc_ids)
+        # A pending rebuild comes first: the guarded index refuses renames and deletions until
+        # it is reset, and the rebuild re-creates every row from the state anyway.
+        if self._index.rebuild_required:
+            self._rebuild_all()
         for doc_id in scan.renamed_doc_ids:
             self._apply_rename(doc_id)
         for doc_id in scan.deleted_doc_ids:
             self._apply_delete(doc_id)
         self._purge_deleted()
-        if self._index.rebuild_required:
-            self._rebuild_all()
         self._apply_reindex_requests()
         indexed = self._process_queue()
         if changed or indexed:
@@ -207,14 +209,17 @@ class Worker:
             return 0
         self._state.set_worker_status(message_code=None)
         done = 0
+        vanished: set[int] = set()  # not retried in this cycle: the next scan marks them deleted
         while not self._stop.is_set():
-            doc = self._state.claim_next()
+            doc = self._state.claim_next(exclude=vanished)
             if doc is None:
                 break
             self._beat(state="indexing")
             outcome = self._process(doc)
             if outcome == "indexed":
                 done += 1
+            if outcome == "file_missing":
+                vanished.add(doc.doc_id)
             if outcome == "ollama_unavailable":
                 self._state.set_worker_status(message_code="ollama_unavailable")
                 break
@@ -308,6 +313,8 @@ def main() -> int:
     spec = IndexSpec(settings.embed_model, settings.embed_model_digest, 1024, chunker.version)
     index = ChunkIndex.open(settings.index_dir, state, spec, settings.archive_root)
     converter = ConverterProcess(settings, ocr_enabled=settings.ocr_enabled)
+    converter.heartbeat_every_s = HEARTBEAT_EVERY_S
+    converter.heartbeat = lambda: state.set_worker_status(heartbeat_at=time.time())
     worker = Worker(settings, state, converter, chunker, EmbedClient(settings), index)
     stop = threading.Event()
     signal.signal(signal.SIGTERM, lambda *_: stop.set())

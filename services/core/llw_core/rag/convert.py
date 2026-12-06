@@ -13,7 +13,9 @@ import queue
 import subprocess
 import sys
 import threading
+import time
 import zipfile
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -209,6 +211,9 @@ class ConverterProcess:
         self._ocr = ocr_enabled
         self._proc: subprocess.Popen[bytes] | None = None
         self._lines: queue.Queue[bytes | None] = queue.Queue()
+        # Called every ``heartbeat_every_s`` while waiting for a conversion (worker liveness).
+        self.heartbeat: Callable[[], None] | None = None
+        self.heartbeat_every_s = 30.0
 
     def _start(self) -> subprocess.Popen[bytes]:
         env_args = ["--no-ocr"] if not self._ocr else []
@@ -237,6 +242,19 @@ class ConverterProcess:
             proc.kill()
             proc.wait(timeout=10)
 
+    def _wait_for_reply(self) -> bytes | None:
+        deadline = time.monotonic() + self._settings.doc_timeout_s
+        while True:
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                self.close()
+                raise DocProcessingError(DocError.TIMEOUT)
+            try:
+                return self._lines.get(timeout=min(remaining, self.heartbeat_every_s))
+            except queue.Empty:
+                if self.heartbeat is not None:
+                    self.heartbeat()
+
     def convert(self, path: Path) -> ParsedDocument:
         proc = self._proc if self._proc and self._proc.poll() is None else self._start()
         assert proc.stdin is not None
@@ -247,11 +265,7 @@ class ConverterProcess:
         except OSError:
             self.close()
             raise DocProcessingError(DocError.CONVERSION_FAILED) from None
-        try:
-            line = self._lines.get(timeout=self._settings.doc_timeout_s)
-        except queue.Empty:
-            self.close()
-            raise DocProcessingError(DocError.TIMEOUT) from None
+        line = self._wait_for_reply()
         if line is None:
             self.close()
             raise DocProcessingError(DocError.CONVERSION_FAILED)

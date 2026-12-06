@@ -9,6 +9,7 @@ import json
 import logging
 import socket
 import tempfile
+import threading
 from pathlib import Path
 from typing import Any
 
@@ -215,3 +216,53 @@ def test_child_process_converts_and_timeout_kills_it(
         assert parsed.pages == BY_PATH[rel]["pages"] and parsed.blocks
     finally:
         healthy.close()
+
+
+def test_waiting_for_a_conversion_beats_the_heartbeat(monkeypatch: pytest.MonkeyPatch) -> None:
+    class FakeStdin:
+        def write(self, data: bytes) -> None: ...
+
+        def flush(self) -> None: ...
+
+    class FakeProc:
+        stdin = FakeStdin()
+
+        def poll(self) -> None:
+            return None
+
+    proc = ConverterProcess(RagSettings(doc_timeout_s=5), ocr_enabled=False)
+    proc._proc = FakeProc()  # type: ignore[assignment]
+    proc.heartbeat_every_s = 0.05
+    beats: list[int] = []
+    proc.heartbeat = lambda: beats.append(1)
+    reply = {
+        "status": "ok", "file_type": "pdf", "pages": 1, "blocks": [], "ocr": False,
+        "low_text": False, "document_json": "{}",
+    }  # fmt: skip
+    timer = threading.Timer(0.4, lambda: proc._lines.put(json.dumps(reply).encode()))
+    timer.start()
+    parsed = proc.convert(Path("x.pdf"))
+    assert parsed.pages == 1 and len(beats) >= 3
+
+
+def test_conversion_timeout_still_applies_with_a_heartbeat() -> None:
+    class FakeStdin:
+        def write(self, data: bytes) -> None: ...
+
+        def flush(self) -> None: ...
+
+    class FakeProc:
+        stdin = FakeStdin()
+
+        def poll(self) -> None:
+            return None
+
+        def kill(self) -> None: ...
+
+        def wait(self, timeout: float) -> None: ...
+
+    proc = ConverterProcess(RagSettings(doc_timeout_s=1), ocr_enabled=False)
+    proc._proc = FakeProc()  # type: ignore[assignment]
+    proc.heartbeat_every_s = 0.2
+    with pytest.raises(DocProcessingError):
+        proc.convert(Path("x.pdf"))

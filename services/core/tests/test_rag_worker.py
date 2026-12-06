@@ -305,3 +305,68 @@ def test_doc_event_has_ids_counts_and_outcome(rig: Rig, caplog: pytest.LogCaptur
     fields = doc_events[0].__dict__
     assert fields["outcome"] == "indexed" and fields["pages"] == 2 and fields["chunks"] == 2
     assert "doc_id" in fields and "duration_ms" in fields
+
+
+def test_file_vanishing_after_the_scan_does_not_livelock_the_cycle(rig: Rig) -> None:
+    rig.add("C/F/a.pdf", b"1")
+    rig.add("C/F/b.pdf", b"2")
+    original = rig.worker.scanner.scan
+
+    def scan_then_lose_a_file() -> Any:
+        result = original()
+        (rig.root / "C/F/a.pdf").unlink()
+        return result
+
+    rig.worker.scanner.scan = scan_then_lose_a_file  # type: ignore[method-assign]
+    claims = 0
+    real_claim = rig.state.claim_next
+
+    def counted(*args: Any, **kwargs: Any) -> Any:
+        nonlocal claims
+        claims += 1
+        assert claims < 10, "the worker keeps claiming the vanished document"
+        return real_claim(*args, **kwargs)
+
+    rig.state.claim_next = counted  # type: ignore[method-assign]
+    rig.worker.run_once()
+    b = rig.state.get_by_path("C/F/b.pdf")
+    assert b is not None and b.state == "indexed"
+    rig.worker.scanner.scan = original  # type: ignore[method-assign]
+    rig.worker.run_once()  # the next scan marks it deleted
+    a = rig.state.get_by_path("C/F/a.pdf")
+    assert a is not None and a.state == "deleted"
+
+
+def test_rebuild_pending_does_not_block_deletions_and_renames(rig: Rig) -> None:
+    for name in "abcdef":
+        rig.add(f"C/F/{name}.pdf", name.encode())
+    rig.worker.run_once()
+    base = len(rig.converter.calls)
+
+    class Guarded(FakeIndex):
+        def _guard(self) -> None:
+            if self.rebuild_required:
+                raise RuntimeError("index_meta_mismatch")
+
+        def delete_document(self, doc_id: int) -> None:
+            self._guard()
+            super().delete_document(doc_id)
+
+        def update_document_metadata(self, doc_id: int, **kw: Any) -> None:
+            self._guard()
+            super().update_document_metadata(doc_id, **kw)
+
+    guarded = Guarded()
+    guarded.docs = dict(rig.index.docs)
+    rig.worker._index = guarded
+    (rig.root / "C/F/a.pdf").unlink()
+    os.replace(rig.root / "C/F/b.pdf", rig.root / "C/F/z.pdf")
+    guarded.rebuild_required = True
+    rig.worker.run_once()  # must not raise, must rebuild
+    assert guarded.resets == 1
+    a = rig.state.get_by_path("C/F/a.pdf")
+    assert a is not None and a.state == "deleted" and a.chunks == 0
+    assert a.doc_id not in guarded.docs
+    assert len(rig.converter.calls) == base + 5  # a is not re-converted, the others are
+    rig.worker.run_once()
+    assert guarded.resets == 1
