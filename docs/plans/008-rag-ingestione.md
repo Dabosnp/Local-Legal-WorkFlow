@@ -1,6 +1,6 @@
 # 008 — RAG, ingestione dell'archivio: corpus e gold set sintetici, scanner incrementale, conversione e OCR, chunking con provenienza, embedding, indice LanceDB, worker e endpoint admin (fase 6)
 
-Stato: APPROVATO (2026-12-05, dall'owner)
+Stato: IN REVIEW
 Requisiti: F-40, F-41, F-42, F-44 (solo provenienza per le citazioni), F-47 (solo metadati), F-50, F-51, NF-02, NF-09, NF-11 (prima misura), NF-13, NF-14 (PRD) · Sezioni TRD: 1.2, 2.1, 2.3, 2.6 (Ingestione; dal Retrieval solo il pre-filtro), 3.3, 3.4, 5, 6, 7, 8
 Criticità: **critica** (permessi del RAG INV-8, archivio in sola lettura INV-10, log INV-5, pin dei modelli INV-6, nuove dipendenze pesanti con licenze da verificare, nuovo processo nel container `core`, limiti di memoria del compose)
 Branch: `feat/008-rag-ingestione`, da `main` a `72202c0`
@@ -614,6 +614,20 @@ Miglioramenti di prestazioni, in ordine di guadagno atteso: (1) embedding ~55 % 
 **Deviazione dal piano (voluta, per non inquinare l'indice reale dell'owner).** Il piano prevede di puntare `ARCHIVE_PATH` dello stack a una copia del corpus. Si è invece usato un container `llw-core` isolato (stessa immagine, rete `llw_internal` per raggiungere `ollama`, `--read-only`, `--cap-drop ALL`, utente 10001, `/archive` montato `ro` da `.cache/llw-rag-eval/archive-smoke/`, volume di prova creato e rimosso a fine test) con il worker reale; lo stack reale mantiene archivio e volume `rag-index` normali e non viene fermato né ricreato. `/rag/status` è sondato sullo stack reale tramite `_webui_probe` (solo metadati: 200 admin, 403 utente, 401 senza chiave). Il test legge dal container solo ID, conteggi, stati e codici di errore (INV-5).
 
 Verificato: 5 documenti indicizzati e 2 `failed` (`encrypted`, `corrupted`), brani unici e in numero pari a quello dichiarato; `/archive` in `ro` e SHA-256/mtime dei file invariati (INV-10); aggiunta, modifica, rinomina (senza nuovo `rag_doc` per quel `doc_id`) e cancellazione riflesse nello stato; reindex di una cartella tramite la stessa riga scritta dall'API (la verifica via `run.ps1 reindex` sullo stack reale è stata esclusa per non toccare l'indice dell'owner; la route è coperta dai test del passo 14/15); riavvio a metà indicizzazione senza brani duplicati; nei log del worker nessun nome di file o cartella del corpus (INV-5). Lo stack è rimasto in configurazione normale (5 servizi sani). Formattazione del test con la configurazione di `services/core` (ruff).
+
+### Passo 18 - documentazione, gate finali, Stato (2026-12-06)
+
+Documentazione: `docs/operations.md` (sezione «Archivio e indicizzazione»: configurazione, primo avvio e tempi misurati, lettura di `/rag/status`, `reindex`, cosa fare con `failed`, `skipped`, `low_text`, `mass_deletion_paused`, `embed_model_*`, `eval-rag` rosso e perché, memoria); `CLAUDE.md` (Stato e nota su `eval-rag`). ADR 012, TRD (§1.2, §2.1, §2.6, §5, §7, §9), README, `docs/licenses.md` e le voci DEBT (T-12 chiusa; T-28, T-29, T-30, T-31, T-32, F-25, F-26, F-27; T-33, T-34, T-35 dal passo 16) erano già allineati nei passi precedenti. Nessuna voce sugli obblighi AGPL: l'opzione D1-A (Docling con OCR AGPL) non è stata scelta, l'OCR è Tesseract.
+
+Correzione di un test (nessun indebolimento): `tests/security/test_logs_no_pii_rag.py::test_ocr_content_never_reaches_the_logs_in_the_image` importava `llw_eval_rag` senza averlo nel percorso (il ramo con Docker non era mai stato eseguito); ora aggiunge `eval/rag` a `sys.path` prima dell'import. Il test passa e verifica lo stesso contenuto di prima.
+
+Gate (stack attivo, 5 servizi sani):
+- `.\run.ps1 test`: ruff, format e `mypy --strict` puliti; core 402 passati, 2 saltati (marcatori Docker/runtime), anonymizer 325 passati.
+- `check_secrets.py`: 0. `check_image_pins.py`: 0.
+- `.\run.ps1 test-security`: statici e unit 227 passati, 26 saltati, 1 fallito (il test dell'OCR sopra, ora corretto: 3 passati nel file); runtime 22 passati, 1 fallito; `test_egress.ps1`: Esito conforme (core, anonymizer, ollama bloccati; litellm e webui raggiungono internet come da ADR 004; webui non raggiunge litellm; porta 127.0.0.1:3000).
+- **Aperto, non risolto:** `test_logs_no_pii.py::test_runtime_logs_contain_no_marker` fallisce con «sonda non eseguita». Causa diagnosticata, non è il codice del piano: `docker logs --since ...` restituisce 0 righe per i container `anonymizer` e `webui` (con `--tail` e `--since` di una data lontana i log ci sono), perché il file di log json-file di quei container si legge solo fino alle 18:23 del 2026-12-05 (988 righe) — probabile corruzione del file dopo la chiusura brusca di Docker Desktop. Il test usa `--since` e non vede l'`analyze_done` che il servizio ha invece scritto (la sonda funziona: risposta 200, `analyze_done` presente con `--tail`). Rimedio atteso: ricreare i container `anonymizer` (e `webui`) senza toccare i volumi, per esempio `docker compose -f compose.yml up -d --no-deps --force-recreate --wait anonymizer`; il classifier dell'ambiente ha negato il comando all'implementer, quindi non è stato eseguito. Dopo il rimedio rieseguire `.\run.ps1 test-security`.
+- `eval-rag`: non rieseguito (25 minuti; per decisione dell'owner resta rosso con `page_accuracy` 0,9615, DEBT T-33; baseline dev in `eval/rag/baseline.json`; gate, metriche e test non toccati).
+- `git diff --stat main -- services/anonymizer`: vuoto.
 
 ## Esito review
 

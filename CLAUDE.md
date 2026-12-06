@@ -55,7 +55,7 @@ Regole operative del progetto "AI privata per lo studio legale". Il cosa è in [
 | `.\run.ps1 models-pull` | Implementato (scarica `LOCAL_MODEL` ed `EMBED_MODEL`; egress temporaneo per ollama) |
 | `.\run.ps1 eval-anon` | Implementato (gold set sintetico, gate sulla recall) |
 | `.\run.ps1 audit-export` | Implementato (CSV del registro degli invii cloud in `exports\`, solo admin) |
-| `.\run.ps1 eval-rag` | Implementato (corpus sintetico, test, indicizzazione in un container usa-e-getta, metriche e gate; richiede lo stack attivo e `models-pull`) |
+| `.\run.ps1 eval-rag` | Implementato (corpus sintetico, test, indicizzazione in un container usa-e-getta, metriche e gate; richiede lo stack attivo e `models-pull`; esce con 1 per decisione dell'owner finché `page_accuracy` resta sotto il gate, DEBT T-33) |
 | `.\run.ps1 reindex` | Implementato (`-Path <sottocartella>` opzionale; stampa solo conteggi e stato del worker) |
 | `.\run.ps1 backup` | stub |
 
@@ -80,5 +80,5 @@ Regole operative del progetto "AI privata per lo studio legale". Il cosa è in [
 - Piano 005 (anonymizer: gold set, eval-anon, regole deterministiche, fase 4a): CHIUSO (merge in main).
 - Piano 006 (anonymizer, modello NER, fase 4b): CHIUSO (merge in main). Recall sotto NF-04 sugli holdout accettata con anteprima obbligatoria (DEBT T-15).
 - Piano 007 (flusso cloud: bozze, anteprima, approvazione, registro, fase 5): CHIUSO (merge in main). Test nel browser dell'owner ok (2026-12-05).
-- Piano 008 (ingestione RAG: scanner, Docling con OCR, chunking, bge-m3 fissato, indice LanceDB con pre-filtro, worker nel core, `/rag/status` e `/rag/reindex`, `eval-rag`, fase 6): IN REVIEW (branch `feat/008-rag-ingestione`). L'indice esiste ma `archivio-locale` resta un segnaposto (il retrieval e le citazioni sono il piano successivo).
+- Piano 008 (ingestione RAG: scanner, Docling con OCR, chunking, bge-m3 fissato, indice LanceDB con pre-filtro, worker nel core, `/rag/status` e `/rag/reindex`, `eval-rag`, fase 6): IN REVIEW (branch `feat/008-rag-ingestione`). Passi 0-18 eseguiti; `eval-rag` rosso per `page_accuracy` 0,9615 contro il gate 1,0 (DEBT T-33, accettato). L'indice esiste ma `archivio-locale` resta un segnaposto (il retrieval e le citazioni sono il piano successivo).
 - Servizi implementati: core con autenticazione con chiave interna, identità da header, /v1/models e /v1/chat/completions per studio-locale con prompt di sistema fisso (archivio come segnaposto); modalità cloud reale: bozza cifrata in SQLite, anteprima, `POST /drafts/{id}/approve` come unico percorso verso litellm, registro con catena HMAC e `/audit/export` solo admin; anonymizer con regole deterministiche, modello NER (rizzo-pii, PyTorch CPU, 12 thread di default) e `/analyze` operativo (fail-closed: 503/504/500 senza modello o in errore); ingestione dell'archivio nel core (worker supervisionato, sola lettura su `/archive`, indice LanceDB nel volume `rag-index`, `/rag/status` e `/rag/reindex` solo admin); stack Compose a 5 servizi e 4 reti.

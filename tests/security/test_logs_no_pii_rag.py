@@ -11,6 +11,7 @@ import json
 import logging
 import os
 import subprocess
+import sys
 from collections.abc import Iterator
 from pathlib import Path
 
@@ -159,7 +160,8 @@ def test_ocr_content_never_reaches_the_logs_in_the_image(tmp_path: Path) -> None
     )  # fmt: skip
     if probe.returncode != 0:
         pytest.skip("core image without Tesseract (rebuild llw-core)")
-    from llw_eval_rag.generator import build_corpus  # noqa: F401  (ensures eval/rag is on path)
+    sys.path.insert(0, str(ROOT / "eval" / "rag"))  # llw_eval_rag lives outside the package
+    from llw_eval_rag.generator import build_corpus  # noqa: F401
     from PIL import Image, ImageDraw, ImageFont
     from reportlab.lib.pagesizes import A4
     from reportlab.pdfgen import canvas
