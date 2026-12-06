@@ -7,6 +7,7 @@ OCR itself needs the Tesseract binary of the image: those checks are in
 import hashlib
 import json
 import logging
+import queue
 import socket
 import tempfile
 import threading
@@ -264,5 +265,79 @@ def test_conversion_timeout_still_applies_with_a_heartbeat() -> None:
     proc = ConverterProcess(RagSettings(doc_timeout_s=1), ocr_enabled=False)
     proc._proc = FakeProc()  # type: ignore[assignment]
     proc.heartbeat_every_s = 0.2
-    with pytest.raises(DocProcessingError):
+    with pytest.raises(DocProcessingError) as exc:
         proc.convert(Path("x.pdf"))
+    assert exc.value.code is DocError.TIMEOUT
+
+
+def _fake_proc() -> Any:
+    class FakeStdin:
+        def write(self, data: bytes) -> None: ...
+
+        def flush(self) -> None: ...
+
+    class FakeProc:
+        stdin = FakeStdin()
+        killed = False
+
+        def poll(self) -> int | None:
+            return 1 if self.killed else None
+
+        def kill(self) -> None:
+            self.killed = True
+
+        def wait(self, timeout: float) -> None: ...
+
+    return FakeProc()
+
+
+def _ok_reply(pages: int) -> bytes:
+    reply = {
+        "status": "ok", "file_type": "pdf", "pages": pages, "blocks": [], "ocr": False,
+        "low_text": False, "document_json": "{}",
+    }  # fmt: skip
+    return json.dumps(reply).encode()
+
+
+def test_a_failing_heartbeat_does_not_interrupt_the_conversion() -> None:
+    proc = ConverterProcess(RagSettings(doc_timeout_s=5), ocr_enabled=False)
+    proc._proc = _fake_proc()
+    proc.heartbeat_every_s = 0.05
+
+    def broken_beat() -> None:
+        raise RuntimeError("sqlite is locked")
+
+    proc.heartbeat = broken_beat
+    timer = threading.Timer(0.3, lambda: proc._lines.put(_ok_reply(1)))
+    timer.start()
+    assert proc.convert(Path("x.pdf")).pages == 1
+
+
+def test_an_exception_while_waiting_closes_the_child_and_never_leaks_the_reply() -> None:
+    first = _fake_proc()
+    proc = ConverterProcess(RagSettings(doc_timeout_s=5), ocr_enabled=False)
+    proc._proc = first
+    real_wait = proc._wait_for_reply
+
+    def interrupted() -> bytes | None:
+        raise KeyboardInterrupt
+
+    proc._wait_for_reply = interrupted  # type: ignore[method-assign]
+    with pytest.raises(KeyboardInterrupt):
+        proc.convert(Path("a.pdf"))
+    assert first.killed and proc._proc is None  # child closed: no pending reply can survive
+    # A late reply for A sits in the old queue; the next convert(B) starts a fresh child and queue.
+    proc._lines.put(_ok_reply(111))
+    proc._wait_for_reply = real_wait  # type: ignore[method-assign]
+    started: list[Any] = []
+
+    def fake_start() -> Any:
+        child = _fake_proc()
+        proc._lines = queue.Queue()
+        proc._proc = child
+        started.append(child)
+        threading.Timer(0.1, lambda: proc._lines.put(_ok_reply(222))).start()
+        return child
+
+    proc._start = fake_start  # type: ignore[method-assign]
+    assert proc.convert(Path("b.pdf")).pages == 222 and started

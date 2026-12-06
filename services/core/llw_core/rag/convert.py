@@ -253,7 +253,13 @@ class ConverterProcess:
                 return self._lines.get(timeout=min(remaining, self.heartbeat_every_s))
             except queue.Empty:
                 if self.heartbeat is not None:
-                    self.heartbeat()
+                    try:
+                        self.heartbeat()
+                    except Exception as exc:  # best effort: liveness must not break conversion
+                        _log.warning(
+                            "rag_convert", extra={"outcome": "heartbeat_failed",
+                                                  "error_type": type(exc).__name__}
+                        )  # fmt: skip
 
     def convert(self, path: Path) -> ParsedDocument:
         proc = self._proc if self._proc and self._proc.poll() is None else self._start()
@@ -265,7 +271,12 @@ class ConverterProcess:
         except OSError:
             self.close()
             raise DocProcessingError(DocError.CONVERSION_FAILED) from None
-        line = self._wait_for_reply()
+        try:
+            line = self._wait_for_reply()
+        except BaseException:
+            # Never leave a reply pending: the next document would receive this one's answer.
+            self.close()
+            raise
         if line is None:
             self.close()
             raise DocProcessingError(DocError.CONVERSION_FAILED)
