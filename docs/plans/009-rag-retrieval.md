@@ -615,7 +615,21 @@ INV-9; NF-11, NF-12; TRD §7; WORKFLOW §4, §5.
 
 L'owner ha approvato tutte le opzioni raccomandate D1–D24, la bozza di ADR 013 (accettata) e la struttura della bozza di ADR 007 (i numeri si accettano al passo 16). Scelte confermate esplicitamente: D2-A (nessun reranker in questo piano, decisione ripresa al passo 16 con le misure) e D10-A (nuovo modello `archivio-cloud-anonimizzato`; `studio-cloud-anonimizzato` resta senza archivio). Restano i punti di STOP dei passi 1 e 16.
 
-(compilato dall'implementer)
+### Passo 0 (implementer, 2026-12-09)
+
+ADR 013 archiviata come `docs/adr/013-retrieval-e-citazioni.md` (Accettata, commit 1c842d8). ADR 007 non esiste come file: resta in bozza in questo piano (struttura approvata), il file nasce al passo 16.
+
+### Passo 1: verifica di LanceDB, Ollama e artefatti (2026-12-09)
+
+Scratch fuori dal repository, `lancedb==0.42.1`, indice di prova da 1.200 brani (vettori casuali a 1024 dimensioni, FTS italiano). **Esito: le ipotesi reggono, si prosegue.**
+
+1. **Lettore e scrittore in processi distinti.** Il lettore (due modalità: `db.open_table` a ogni ricerca e `table.checkout_latest()`) ha eseguito 422 coppie di ricerche (densa + FTS, pre-filtro `(true)`) mentre lo scrittore faceva 12 cicli di `merge_insert` (con `when_not_matched_by_source_delete`), 4 `create_index(FTS, replace=True)`, 3 `optimize(cleanup_older_than=0)` (il caso peggiore, con avviso della libreria sui lettori concorrenti) e una `delete`. Zero eccezioni, zero brani duplicati nei risultati. Costo della riapertura: mediana 0,8 ms (max 6 ms); `checkout_latest` mediana 0,5 ms. Decisione di implementazione: il `ChunkReader` riapre la tabella (o fa `checkout_latest`) a ogni domanda, senza intervallo minimo; una ricerca che fallisce diventa `SearchFailedError` e l'utente può riprovare.
+2. **Query FTS ostili.** `art. 1453 c.c.`, `"`, `:`, `(`, `)`, `*`, `?`, `AND`, `-`, `n. 907/2026`, stringa vuota, 2.000 caratteri, `fattura AND`, `"fattura`, `a:b`, `title:foo`, `[`, `{`, `\`, NUL, `MARKER-ZZ9 (`: **nessuna solleva eccezioni** (0 risultati per i soli simboli e le stop word). Quindi nessuna eccezione con il testo della query in questa versione; la bonifica resta comunque (rimozione dei caratteri di controllo e dei simboli di sintassi, limite di lunghezza, `SearchFailedError` senza testo come difesa per versioni future). Tokenizzazione: `907/2026` si spezza in `907` e `2026` (la ricerca per `907` da sola non trova nulla nell'indice di prova perché il testo ha `n. <doc>/2026` con altri numeri; `2026` e `1453` trovano); l'operatore predefinito è OR, quindi `n. 907/2026` trova anche brani con il solo `2026`.
+3. **LIKE nel pre-filtro.** `lower(cliente) LIKE '%rossi%'` funziona in `search(vec).where(..., prefilter=True)` e in `search(q, query_type="fts").where(..., prefilter=True)` (densa 15 ms a freddo, 3-4 ms poi; FTS 1-2,5 ms su 1.200 righe). `ESCAPE` è supportato **solo con il carattere barra rovesciata** (`ESCAPE '!'` solleva errore): `%rossi\_%` non trova "Rossi Mario" (il `_` è letterale), `\%` e `\_` funzionano. Decisione: predicato `lower(col) LIKE '%<valore>%' ESCAPE '\'` con `\`, `%`, `_` del valore resi letterali, `'` raddoppiato; i caratteri di controllo e le barre rovesciate si scartano dal valore a monte (un `\\` non è affidabile). `' OR 1=1 --` come valore non cambia il predicato (nessun risultato extra). `NULL` ha la semantica SQL attesa (`lower(NULL)` non corrisponde).
+4. **Punteggi.** Ricerca densa con `metric("cosine")`: campo `_distance` (0 = identico; il vettore di un brano contro sé stesso dà 1,2e-7); similarità = `1 - _distance`. FTS: campo `_score` (BM25, più alto = migliore; 0,3-4,3 sull'indice di prova). Su vettori casuali la similarità è ~0,78: la soglia va tarata sul corpus reale (passo 15).
+5. **Ricerca ibrida nativa** (`query_type="hybrid"` + `RRFReranker(K=60)` + `where(..., prefilter=True)` con LIKE): funziona e restituisce `_relevance_score`, ma la fusione è opaca; si resta su D1-A (RRF nostro) come deciso.
+6. **Ollama sul PC dell'owner** (stack attivo, nessun volume toccato; misura con un client httpx lanciato in `docker exec` nel container `core`): `/api/embed` di una domanda con `bge-m3:567m`: 2,85 s a freddo (modello da caricare), poi 35-38 ms a caldo; con `qwen3:1.7b` (LOCAL_MODEL dell'owner) **e** bge-m3 caricati insieme (`OLLAMA_MAX_LOADED_MODELS=2`) l'embedding resta a 36-48 ms. `/api/tags` 1 ms. Misura con il worker in indicizzazione: rinviata al benchmark del passo 15.
+7. Non applicabile (D2-A, nessun reranker).
 
 ## Esito review
 
