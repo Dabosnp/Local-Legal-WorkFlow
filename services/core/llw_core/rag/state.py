@@ -14,7 +14,7 @@ from typing import Any
 from llw_core.rag.errors import DocError
 from llw_core.rag.fsguard import ensure_within
 
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
 MAX_ATTEMPTS = 3
 STATES = ("queued", "processing", "indexed", "failed", "skipped", "deleted")
 _ALLOWED: dict[str, set[str]] = {
@@ -30,7 +30,7 @@ _UPDATABLE = {
     "chunks", "ocr", "low_text", "chunker_version", "embed_digest", "error_code", "attempts",
 }  # fmt: skip
 
-_DDL = """
+_DDL_V1 = """
 CREATE TABLE documents (
     doc_id INTEGER PRIMARY KEY AUTOINCREMENT,
     rel_path TEXT NOT NULL UNIQUE,
@@ -66,6 +66,20 @@ CREATE TABLE index_meta (
     dim INTEGER NOT NULL, chunker_version TEXT NOT NULL
 );
 """
+
+# Incremental migrations (plan 009, D16): ``_MIGRATIONS[n]`` takes the file from n-1 to n.
+# Never edit an old entry: real files in the owner's volume have already gone through it.
+_DDL_V2 = """
+ALTER TABLE worker_status ADD COLUMN paused_deletions INTEGER;
+CREATE TABLE deletion_confirmations (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    expected_count INTEGER NOT NULL CHECK (expected_count >= 1),
+    requested_by TEXT NOT NULL, requested_at REAL NOT NULL, taken_at REAL,
+    outcome TEXT CHECK (outcome IS NULL OR outcome IN ('applied','stale','not_paused'))
+);
+"""
+_MIGRATIONS: dict[int, str] = {1: _DDL_V1, 2: _DDL_V2}
+DELETION_OUTCOMES = ("applied", "stale", "not_paused")
 
 
 class InvalidTransitionError(Exception):
@@ -113,6 +127,16 @@ class WorkerStatus:
     last_scan_ms: int | None
     archive_available: bool | None
     message_code: str | None
+    paused_deletions: int | None = None
+
+
+@dataclass(frozen=True)
+class DeletionConfirmation:
+    id: int
+    expected_count: int
+    requested_by: str = field(repr=False)
+    requested_at: float
+    outcome: str | None = None
 
 
 @dataclass(frozen=True)
@@ -149,13 +173,30 @@ class StateDB:
         self._migrate()
 
     def _migrate(self) -> None:
-        version = self.connection.execute("PRAGMA user_version").fetchone()[0]
-        if version == 0:
-            self.connection.executescript(
-                "BEGIN;" + _DDL + f"PRAGMA user_version={SCHEMA_VERSION};COMMIT;"
-            )
-        elif version != SCHEMA_VERSION:
-            raise RuntimeError("unsupported state schema version")
+        """Apply the missing migrations in one ``BEGIN IMMEDIATE`` transaction.
+
+        The version is read inside the lock, so the worker and the API opening the file at the
+        same time cannot both migrate it.
+        """
+        con = self.connection
+        if int(con.execute("PRAGMA user_version").fetchone()[0]) == SCHEMA_VERSION:
+            return  # common case: no write lock needed to open an up-to-date file
+        con.execute("BEGIN IMMEDIATE")
+        try:
+            version = int(con.execute("PRAGMA user_version").fetchone()[0])
+            if version > SCHEMA_VERSION or version < 0:
+                raise RuntimeError("unsupported state schema version")
+            for target in range(version + 1, SCHEMA_VERSION + 1):
+                for statement in _MIGRATIONS[target].split(";"):
+                    if statement.strip():
+                        con.execute(statement)
+            if version != SCHEMA_VERSION:
+                con.execute(f"PRAGMA user_version={SCHEMA_VERSION}")
+            con.execute("COMMIT")
+        except BaseException:
+            if con.in_transaction:
+                con.execute("ROLLBACK")
+            raise
 
     def close(self) -> None:
         self.connection.close()
@@ -315,12 +356,63 @@ class StateDB:
             for r in rows
         ]
 
+    # deletion confirmations (T-36) ---------------------------------------------------------
+
+    def add_deletion_confirmation(self, expected_count: int, requested_by: str) -> int:
+        if expected_count < 1:
+            raise ValueError("expected_count must be positive")
+        cur = self.connection.execute(
+            "INSERT INTO deletion_confirmations(expected_count, requested_by, requested_at) "
+            "VALUES (?,?,?)",
+            (expected_count, requested_by, time.time()),
+        )
+        return int(cur.lastrowid or 0)
+
+    def has_pending_deletion_confirmation(self) -> bool:
+        """True from the request until the worker has recorded an outcome."""
+        row = self.connection.execute(
+            "SELECT 1 FROM deletion_confirmations WHERE outcome IS NULL LIMIT 1"
+        ).fetchone()
+        return row is not None
+
+    def take_deletion_confirmation(self) -> DeletionConfirmation | None:
+        """The oldest confirmation not taken yet, marked as taken: it is used once only."""
+        row = self.connection.execute(
+            "SELECT * FROM deletion_confirmations WHERE taken_at IS NULL ORDER BY id LIMIT 1"
+        ).fetchone()
+        if row is None:
+            return None
+        self.connection.execute(
+            "UPDATE deletion_confirmations SET taken_at=? WHERE id=?", (time.time(), row["id"])
+        )
+        return DeletionConfirmation(
+            row["id"], row["expected_count"], row["requested_by"], row["requested_at"], None
+        )
+
+    def finish_deletion_confirmation(self, confirmation_id: int, outcome: str) -> None:
+        if outcome not in DELETION_OUTCOMES:
+            raise ValueError("unknown outcome")
+        self.connection.execute(
+            "UPDATE deletion_confirmations SET outcome=? WHERE id=?", (outcome, confirmation_id)
+        )
+
+    def latest_deletion_confirmation(self) -> DeletionConfirmation | None:
+        row = self.connection.execute(
+            "SELECT * FROM deletion_confirmations ORDER BY id DESC LIMIT 1"
+        ).fetchone()
+        if row is None:
+            return None
+        return DeletionConfirmation(
+            row["id"], row["expected_count"], row["requested_by"], row["requested_at"],
+            row["outcome"],
+        )  # fmt: skip
+
     # worker status and index meta ----------------------------------------------------------
 
     def set_worker_status(self, **fields: Any) -> None:
         allowed = {
             "pid", "state", "heartbeat_at", "last_scan_at", "last_scan_ms", "archive_available",
-            "message_code",
+            "message_code", "paused_deletions",
         }  # fmt: skip
         if not fields or set(fields) - allowed:
             raise ValueError("field not updatable")
@@ -337,7 +429,7 @@ class StateDB:
             pid=row["pid"], state=row["state"], heartbeat_at=row["heartbeat_at"],
             last_scan_at=row["last_scan_at"], last_scan_ms=row["last_scan_ms"],
             archive_available=None if available is None else bool(available),
-            message_code=row["message_code"],
+            message_code=row["message_code"], paused_deletions=row["paused_deletions"],
         )  # fmt: skip
 
     def get_index_meta(self) -> IndexMeta | None:

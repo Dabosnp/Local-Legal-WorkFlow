@@ -156,3 +156,51 @@ def test_repr_has_no_path(db: StateDB) -> None:
     text = repr(r) + str(r)
     if "Segreto" in text or "riservato" in text:
         pytest.fail("path in repr")
+
+
+# deletion confirmations (plan 009, step 2; D15, T-36) ------------------------------------------
+
+
+def test_deletion_confirmation_lifecycle(db: StateDB) -> None:
+    assert db.has_pending_deletion_confirmation() is False
+    assert db.take_deletion_confirmation() is None
+    cid = db.add_deletion_confirmation(expected_count=7, requested_by="u-1")
+    assert db.has_pending_deletion_confirmation() is True
+    taken = db.take_deletion_confirmation()
+    assert taken is not None and taken.id == cid and taken.expected_count == 7
+    assert taken.requested_by == "u-1"
+    assert db.take_deletion_confirmation() is None  # taken once only
+    assert db.has_pending_deletion_confirmation() is True  # until finished
+    db.finish_deletion_confirmation(cid, "applied")
+    assert db.has_pending_deletion_confirmation() is False
+    latest = db.latest_deletion_confirmation()
+    assert latest is not None and latest.id == cid and latest.outcome == "applied"
+
+
+def test_deletion_confirmation_outcome_is_checked(db: StateDB) -> None:
+    cid = db.add_deletion_confirmation(expected_count=1, requested_by="u")
+    with pytest.raises(ValueError):
+        db.finish_deletion_confirmation(cid, "bogus")
+    with pytest.raises(sqlite3.IntegrityError):
+        db.connection.execute("update deletion_confirmations set outcome='bogus'")
+
+
+def test_deletion_confirmation_count_must_be_positive(db: StateDB) -> None:
+    with pytest.raises(ValueError):
+        db.add_deletion_confirmation(expected_count=0, requested_by="u")
+
+
+def test_paused_deletions_in_worker_status(db: StateDB) -> None:
+    assert db.get_worker_status().paused_deletions is None
+    db.set_worker_status(paused_deletions=12)
+    assert db.get_worker_status().paused_deletions == 12
+    db.set_worker_status(paused_deletions=None)
+    assert db.get_worker_status().paused_deletions is None
+
+
+def test_deletion_confirmation_repr_has_no_user(db: StateDB) -> None:
+    db.add_deletion_confirmation(expected_count=3, requested_by="MARKER-USER")
+    taken = db.take_deletion_confirmation()
+    assert taken is not None
+    if "MARKER-USER" in repr(taken):
+        pytest.fail("user in repr")
