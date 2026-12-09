@@ -305,3 +305,8 @@ Stato: `aperta`, `in corso`, `decisa` (con data e scelta). Le voci decise restan
 - Domanda per l'owner: serve un comando admin per confermare («cancella i documenti spariti»), o basta ricostruire l'indice con `.\run.ps1 reindex`? Finché non si decide, l'unica via è un intervento manuale sul volume `rag-index`.
 - Decisione dell'owner (2026-12-06): un comando admin di conferma che sblocca la pausa e rimuove i brani dei documenti spariti, da realizzare nel piano 009.
 - Origine: piano 008, review round 1 (finding 12).
+
+**T-37. `test_egress.ps1` sceglie un container a caso tra quelli con la stessa etichetta di servizio** — aperta
+- Oggi: lo smoke `tests/integration/test_rag_ingest.py` crea container usa-e-getta con le etichette Compose del servizio `core`; se il test viene interrotto (Docker chiuso, uscita 137) il container resta. `test_egress.ps1` prende allora il container fermo e segnala `core: container non in esecuzione` e una violazione sulle reti (falso positivo, 2026-12-09; risolto rimuovendo a mano il container e il volume `llw_rag-smoke-*`).
+- Da fare: in `test_egress.ps1` filtrare per `com.docker.compose.oneoff=False` o per il container in esecuzione, e far pulire allo smoke i container rimasti da esecuzioni precedenti.
+- Origine: piano 008, gate dopo il round 3.

@@ -652,7 +652,7 @@ Round 3 limitato ai finding del round 2, autorizzato dall'owner. Test prima, poi
 - **Finestra di crash nella ricostruzione completa** (`worker.py`). I documenti si riaccodano prima di `reset()`: un crash in mezzo lascia il meta dell'indice diverso e la ricostruzione riparte al riavvio, invece di lasciare documenti `indexed` senza righe. Test.
 - **Test.** Controllo AST di `fsguard` più stretto e asserzione esplicita su `TIMEOUT` in `tests/security/test_archive_readonly.py`.
 
-Gate (2026-12-09, Docker spento all'inizio): `.un.ps1 test` pulito (core 415 passati e 2 saltati, anonymizer 325 passati); `.un.ps1 test-security` statici e unit 288 passati e 29 saltati. Runtime ed egress: vedi sotto.
+Gate (2026-12-09, Docker spento all'inizio): `.un.ps1 test` pulito (core 415 passati e 2 saltati, anonymizer 325 passati); `.un.ps1 test-security` statici e unit 288 passati e 29 saltati. Con lo stack attivo (core già ricostruito con il codice del round 3): runtime 23 passati, `test_egress.ps1` Esito conforme dopo aver rimosso un container dello smoke rimasto da una esecuzione interrotta (falso positivo, DEBT T-37).
 
 ## Esito review
 
