@@ -1,6 +1,6 @@
 # Punto di ingresso unico per i comandi del progetto (PowerShell 5.1).
 # File ASCII puro: PowerShell 5.1 legge come ANSI i file senza BOM.
-param([Parameter(Position=0)][string]$Command)
+param([Parameter(Position=0)][string]$Command, [string]$Path)
 
 $ErrorActionPreference = 'Stop'
 $Root = $PSScriptRoot
@@ -20,8 +20,8 @@ function Show-Usage {
     Write-Host '  models-pull        Scarica i modelli (LOCAL_MODEL, EMBED_MODEL) in Ollama'
     Write-Host '  eval-anon          Valutazione anonymizer: precision e recall sul gold set sintetico'
     Write-Host '  audit-export       Esporta il registro degli invii cloud in exports/registro-<data>.csv'
-    Write-Host '  eval-rag           Valutazione RAG (non ancora implementato)'
-    Write-Host '  reindex            Reindicizzazione archivio (non ancora implementato)'
+    Write-Host '  eval-rag           Valutazione RAG (corpus sintetico, test, misura)'
+    Write-Host '  reindex            Reindicizza l''archivio (opzionale: -Path Cliente/Fascicolo)'
     Write-Host '  backup             Backup (non ancora implementato)'
 }
 
@@ -119,13 +119,18 @@ function Invoke-ModelsPull {
     $a = Get-ComposeArgs
     $envFile = Join-Path $Root '.env'
     $local = 'qwen3:1.7b'
-    $embed = 'bge-m3'
+    # Embedding model: tag and digest are fixed in config/ollama/models.lock.json (INV-6, ADR 012).
+    $lockFile = Join-Path $Root 'config\ollama\models.lock.json'
+    $embed = (Select-String -Path $lockFile -Pattern '^\s*"([a-z0-9._/-]+:[A-Za-z0-9._-]+)": \{' | Select-Object -First 1).Matches[0].Groups[1].Value
+    $expectedDigest = (Select-String -Path $lockFile -Pattern '^\s*"digest": "(sha256:[0-9a-f]{64})"' | Select-Object -First 1).Matches[0].Groups[1].Value
     if (Test-Path $envFile) {
         # Si leggono soltanto le righe LOCAL_MODEL ed EMBED_MODEL.
         $v = Get-EnvValue -EnvFile $envFile -Name 'LOCAL_MODEL'
         if ($v) { $local = $v }
         $v = Get-EnvValue -EnvFile $envFile -Name 'EMBED_MODEL'
-        if ($v) { $embed = $v }
+        if ($v -and $v -ne $embed) {
+            Write-Host ("EMBED_MODEL in .env non coincide con il modello fissato ({0}): si usa quello fissato." -f $embed)
+        }
     }
     $id = (Get-DockerOutput ($a + @('ps', '-q', 'ollama')) | Select-Object -First 1)
     if (-not $id) {
@@ -159,6 +164,30 @@ function Invoke-ModelsPull {
         exit 1
     }
     if ($failed) { exit 1 }
+    # The pulled embedding model must be the locked one (tag and manifest digest, /api/tags).
+    $webui = (Get-DockerOutput ($a + @('ps', '-q', 'webui')) | Select-Object -First 1)
+    $py = @'
+import json, sys, urllib.request
+d = json.load(urllib.request.urlopen("http://ollama:11434/api/tags", timeout=20))
+for m in d["models"]:
+    if m["name"] == sys.argv[1]:
+        print(m["digest"])
+'@
+    $prev = $ErrorActionPreference
+    $ErrorActionPreference = 'Continue'
+    try {
+        $digest = ($py | & docker exec -i $webui python - $embed 2>$null | Select-Object -First 1)
+    }
+    finally {
+        $ErrorActionPreference = $prev
+    }
+    $want = $expectedDigest -replace '^sha256:', ''
+    if (-not $webui -or ([string]$digest).Trim() -ne $want) {
+        Write-Host ("Modello {0}: esito verifica digest negativo." -f $embed)
+        Write-Host 'Il modello scaricato non corrisponde alla versione fissata'
+        exit 1
+    }
+    Write-Host ("Modello {0}: digest verificato." -f $embed)
     Write-Host 'Modelli scaricati; ollama non e collegato a egress.'
     exit 0
 }
@@ -260,6 +289,68 @@ function Invoke-EvalAnon {
     }
 }
 
+function Invoke-EvalRag {
+    # Corpus sintetico (solo in .cache), controllo di coerenza, test di eval/rag e poi la misura:
+    # run_eval.py esce con 2 se la misura non e disponibile, 3 senza baseline (mai 0).
+    Push-Location $Root
+    try {
+        & uv run --project services/core python eval/rag/generate.py
+        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+        & uv run --project services/core python eval/rag/generate.py --check
+        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+        & uv run --project services/core pytest eval/rag/tests
+        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+        $rc = Invoke-EvalRagMeasure
+        if ($rc -ne 0) { exit $rc }
+        & uv run --project services/core python eval/rag/run_eval.py
+        exit $LASTEXITCODE
+    }
+    finally {
+        Pop-Location
+    }
+}
+
+function Invoke-EvalRagMeasure {
+    # Indicizza il corpus sintetico (montato in sola lettura) in un volume di prova e misura le
+    # metriche. Il contenitore sta sulla rete interna (nessun egress), senza segreti.
+    $a = Get-ComposeArgs
+    $ollama = (Get-DockerOutput ($a + @('ps', '-q', 'ollama')) | Select-Object -First 1)
+    if (-not $ollama) {
+        Write-Host 'Stack non attivo: avviare con .\run.ps1 up e scaricare i modelli con .\run.ps1 models-pull.'
+        return 1
+    }
+    $image = $env:LLW_CORE_IMAGE
+    if (-not $image) { $image = 'llw-core:local' }
+    $cache = Join-Path $Root '.cache\llw-rag-eval'
+    $out = Join-Path $cache 'out'
+    if (Test-Path $out) { Remove-Item -Recurse -Force $out }
+    New-Item -ItemType Directory -Path $out | Out-Null
+    $vol = ('{0}_rag-eval' -f $Project)
+    [void](Invoke-Docker @('volume', 'rm', '-f', $vol))
+    [void](Invoke-Docker @('volume', 'create', $vol))
+    $rc = Invoke-Docker @('run', '--rm', '--network', 'none', '-v', ('{0}:/v' -f $vol), $Busybox, 'chown', '-R', '10001:10001', '/v')
+    if ($rc -ne 0) { return 1 }
+    $splits = $env:LLW_EVAL_SPLITS
+    if (-not $splits) { $splits = 'dev,holdout' }
+    $cli = @('/app/.venv/bin/python', '-m', 'llw_core.rag.eval_cli', '--splits', $splits)
+    if ($env:LLW_EVAL_BENCH) { $cli += '--bench' }
+    if ($env:LLW_EVAL_CHUNK_TOKENS) { $cli += @('--chunk-max-tokens', $env:LLW_EVAL_CHUNK_TOKENS) }
+    $run = @('run', '--rm', '--network', ('{0}_internal' -f $Project), '--read-only', '--tmpfs', '/tmp',
+        '--cap-drop', 'ALL', '--security-opt', 'no-new-privileges', '--user', '10001:10001', '--memory', '4g',
+        '-v', ('{0}:/archive:ro' -f (Join-Path $cache 'corpus')),
+        '-v', ('{0}:/data/rag-index' -f $vol),
+        '-v', ('{0}:/eval:ro' -f (Join-Path $Root 'eval\rag')),
+        '-v', ('{0}:/app/models.lock.json:ro' -f (Join-Path $Root 'config\ollama\models.lock.json')),
+        '-v', ('{0}:/out' -f $out),
+        $image) + $cli
+    $rc = Invoke-Docker $run
+    if ($rc -ne 0) {
+        Write-Host 'Misura non riuscita (controllare che ollama abbia bge-m3: .\run.ps1 models-pull).'
+        return 1
+    }
+    return 0
+}
+
 function Invoke-AuditExport {
     # Esporta il registro degli invii (CSV) chiamando il core dal namespace di webui, che
     # conosce la chiave interna. Il contenuto non viene mai stampato: va solo nel file.
@@ -298,6 +389,59 @@ print(base64.b64encode(urllib.request.urlopen(req, timeout=60).read()).decode("a
     Write-Host ('Registro esportato in {0}' -f $file)
 }
 
+function Invoke-Reindex {
+    # Chiede la reindicizzazione al core dal namespace di webui (chiave interna, utente tecnico
+    # admin) e stampa solo conteggi e stato del worker: mai percorsi ne contenuti.
+    $webui = (Get-DockerOutput ((Get-ComposeArgs) + @('ps', '-q', 'webui')) | Select-Object -First 1)
+    if (-not $webui) {
+        Write-Host 'Stack non attivo: avviare con .\run.ps1 up.'
+        exit 1
+    }
+    $scope = 'all'
+    $sub = ''
+    if ($Path) { $scope = 'folder'; $sub = $Path }
+    $py = @'
+import json, sys, urllib.error, urllib.request
+key = open("/run/secrets/core_internal_key").read().strip()
+hdr = {"Authorization": "Bearer " + key, "X-OpenWebUI-User-Id": "reindex-cli",
+       "X-OpenWebUI-User-Role": "admin", "Content-Type": "application/json"}
+body = {"scope": sys.argv[1]}
+if sys.argv[1] == "folder":
+    body["path"] = sys.argv[2]
+req = urllib.request.Request("http://core:8000/rag/reindex", data=json.dumps(body).encode(),
+                             headers=hdr, method="POST")
+try:
+    urllib.request.urlopen(req, timeout=30)
+    outcome = "accepted"
+except urllib.error.HTTPError as err:
+    outcome = {409: "pending", 422: "invalid"}.get(err.code, "error")
+st = urllib.request.Request("http://core:8000/rag/status?limit=1", headers=hdr)
+data = json.load(urllib.request.urlopen(st, timeout=30))
+c, w = data["counts"], data["worker"]
+print(outcome, w["state"], w["message_code"] or "-", *[c[k] for k in (
+    "indexed", "queued", "processing", "failed", "skipped", "deleted", "low_text")])
+'@
+    $prev = $ErrorActionPreference
+    $ErrorActionPreference = 'Continue'
+    try {
+        $out = $py | & docker exec -i $webui python - $scope $sub 2>$null
+        $rc = $LASTEXITCODE
+    }
+    finally {
+        $ErrorActionPreference = $prev
+    }
+    $f = ([string]$out).Trim().Split(' ')
+    if ($rc -ne 0 -or $f.Count -lt 10) {
+        Write-Host 'Reindicizzazione non riuscita.'
+        exit 1
+    }
+    $msg = @{ accepted = 'Richiesta accettata.'; pending = 'Richiesta gia in attesa per questo ambito.'; invalid = 'Percorso non valido.'; error = 'Richiesta non riuscita.' }[$f[0]]
+    Write-Host $msg
+    Write-Host ('Worker: {0} (messaggio: {1})' -f $f[1], $f[2])
+    Write-Host ('Documenti: indicizzati {0}, in coda {1}, in lavorazione {2}, falliti {3}, saltati {4}, cancellati {5}, poco testo {6}' -f $f[3], $f[4], $f[5], $f[6], $f[7], $f[8], $f[9])
+    if ($f[0] -in @('invalid', 'error')) { exit 1 }
+}
+
 switch ($Command) {
     'up' { Invoke-Up }
     'down' {
@@ -316,7 +460,9 @@ switch ($Command) {
     'models-pull' { Invoke-ModelsPull }
     'eval-anon' { Invoke-EvalAnon }
     'audit-export' { Invoke-AuditExport }
-    { $_ -in @('eval-rag', 'reindex', 'backup') } {
+    'eval-rag' { Invoke-EvalRag }
+    'reindex' { Invoke-Reindex }
+    { $_ -in @('backup') } {
         Write-Host ("Comando '{0}' non ancora implementato (vedi docs/plans)." -f $Command)
         exit 1
     }

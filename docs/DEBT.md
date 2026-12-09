@@ -102,6 +102,21 @@ Stato: `aperta`, `in corso`, `decisa` (con data e scelta). Le voci decise restan
 - Domanda: lo studio è disposto a eseguire una valutazione locale su documenti propri? Si fa sulla macchina dello studio, i dati non escono e non entrano nel repository (INV-7).
 - Origine: piano 005 R1.
 
+**F-25. Formati dell'archivio non supportati** — aperta
+- Oggi: si indicizzano solo PDF (testuali e scansioni con OCR) e DOCX; `.doc`, `.odt`, `.rtf`, email (`.eml`, `.msg`), `.p7m` e altro sono ignorati e contati come `skipped`.
+- Domanda: quali formati usa davvero lo studio? Quanti file ricadono fuori da PDF e DOCX (soprattutto `.doc`, email e firmati `.p7m`)?
+- Origine: piano 008 (D11).
+
+**F-26. I DOCX non hanno pagine** — aperta
+- Oggi: un DOCX si cita per sezione e numero di paragrafo (solo corpo del testo, numerazione progressiva nel documento), non per pagina: la paginazione dipende dal programma che lo apre.
+- Domanda: la citazione per sezione e paragrafo è sufficiente per gli atti in Word, o servono le pagine (e quindi la conversione in PDF)?
+- Origine: piano 008 (D7).
+
+**F-27. Archivio su NAS o cartella di rete** — aperta
+- Oggi: l'archivio è una cartella locale montata in sola lettura (`ARCHIVE_PATH`); cartelle di rete, NAS e sincronizzazioni non sono verificati (notifiche, blocchi, percorsi lunghi, nomi con caratteri non supportati).
+- Domanda: dove sta l'archivio dello studio (disco locale, NAS, server, cloud sincronizzato)? Quanti documenti e quante pagine?
+- Origine: piano 008, ADR 008 (ancora aperta).
+
 ---
 
 ## B. Tecniche: debito da ripagare
@@ -180,10 +195,10 @@ Stato: `aperta`, `in corso`, `decisa` (con data e scelta). Le voci decise restan
 - Da fare: correggerlo.
 - Origine: piano 004.
 
-**T-12. `bge-m3` con tag `latest`** — aperta
-- Oggi: il modello di embedding è scaricato col tag `latest`.
-- Da fare: fissare la versione nel piano RAG (fase 6), per INV-6.
-- Origine: piano 004.
+**T-12. `bge-m3` con tag `latest`** — decisa (piano 008, 2026-12-05)
+- Oggi: il modello di embedding è fissato per tag (`bge-m3:567m`) e per digest del manifest in `config/ollama/models.lock.json`; `models-pull` e il worker verificano il digest (`embed_model_mismatch` se non coincide).
+- Da fare: se l'`.env` contiene `EMBED_MODEL=bge-m3` va portato a `bge-m3:567m` o tolto (il core non lo legge più).
+- Origine: piano 004; chiusa dal piano 008 (D9).
 
 **T-13. Header d'identità non firmati** — aperta
 - Oggi: gli header utente non hanno una firma (JWT). Questa protezione è fuori dall'MVP per decisione dell'owner.
@@ -242,3 +257,56 @@ Stato: `aperta`, `in corso`, `decisa` (con data e scelta). Le voci decise restan
 - Oggi: se l'ultima bozza della chat è in stato `failed`, un nuovo "Approva e invia" (o "Modifica mascherature") risponde "Questa bozza è già stata approvata: nessun nuovo invio." È vero, ma non dice all'utente che per riprovare deve inviare di nuovo il messaggio.
 - Da fare: un messaggio dedicato per lo stato `failed`.
 - Origine: piano 007, review limitata post-R3 (`4ec147e`).
+
+### B4. Ingestione RAG (piano 008)
+
+**T-28. Indice e stato dell'ingestione non cifrati a riposo** — aperta
+- Oggi: il volume `rag-index` (indice LanceDB con il testo dei brani e `state.db` con i percorsi relativi) non è cifrato dall'applicazione, a differenza del registro (ADR 003); la protezione è quella del disco e del volume Docker (D5).
+- Da fare: decidere con i clienti se serve la cifratura del disco o dell'indice (BitLocker o equivalente sul PC), da documentare in `docs/operations.md`.
+- Origine: piano 008 (D5).
+
+**T-29. `INGEST_SCHEDULE` (indicizzazione solo fuori orario) rinviata** — aperta
+- Oggi: il worker gira sempre, con priorità bassa e pochi thread (`RAG_NUM_THREADS`, default 4); non c'è una fascia oraria.
+- Da fare: introdurre la pianificazione se i clienti lamentano rallentamenti della chat durante l'indicizzazione.
+- Origine: piano 008 (D12).
+
+**T-30. Budget di prestazioni misurato su dati sintetici** — aperta
+- Oggi: il benchmark (pagine al minuto, tempo di aggiornamento, memoria) è stato eseguito sul PC dell'owner con il corpus sintetico; le scansioni reali (risoluzione, rumore, inclinazione, timbri) rallentano l'OCR e ne abbassano la qualità, e gli atti reali sono più lunghi.
+- Da fare: ripetere la misura su un archivio reale della macchina dello studio, senza esportare dati (INV-7).
+- Origine: piano 008 (D16).
+
+**T-31. Metriche dell'ingestione su dati sintetici** — aperta (collegata a F-24)
+- Oggi: `eval-rag` misura copertura dei brani, pagine, OCR e recupero su un corpus inventato: sovrastima i risultati reali.
+- Da fare: valutazione locale sul corpus dello studio con l'ambito e la baseline di `eval/rag/baseline.json` come riferimento.
+- Origine: piano 008 (D13, D15).
+
+**T-32. Formati e OCR non coperti** — aperta
+- Oggi: le tabelle sono lette senza TableFormer (D2: solo layout), l'OCR usa Tesseract con la sola lingua italiana, nessun riconoscimento di formule o timbri; un documento a poco testo è segnalato (`low_text`) ma non reindicizzato in altro modo.
+- Da fare: valutare TableFormer e altre lingue sui documenti reali, con il costo in tempo e memoria misurato.
+- Origine: piano 008 (D1, D2).
+
+**T-33. Gate `page_accuracy` non rispettato (layout di Docling instabile)** — aperta, accettata dall'owner (2026-12-05)
+- Oggi: nel container `page_accuracy` sul dev è 0,9615 (25 snippet su 26) contro il gate 1,0 di D15: in `dev-013` Docling spezza un paragrafo in due blocchi; sull'host lo stesso file si converte intero (dipende dalla piattaforma). `eval-rag` resta rosso (exit 1). Gate, definizione e test non sono stati modificati.
+- Da fare: stabilizzare il layout (per esempio `create_orphan_clusters=False`, da misurare in container, o un'altra versione del modello) e ripetere la baseline; solo dopo valutare se la definizione della metrica va rivista.
+- Origine: piano 008 (D15, passo 16).
+
+**T-34. Ottimizzazioni dell'ingestione rinviate** — aperta
+- Oggi (misure sul PC dell'owner, 4 thread, CPU): PDF testuale ~1,4 s/pagina (layout ~0,6 s, embedding ~55 % a 2,7 brani/s), scansione ~3,9 s/pagina (OCR ~8,5 s su ~9,1 s di pipeline per 3 pagine), DOCX ~3 s a documento (quasi solo embedding); 5.000 pagine (70 % testo, 30 % scansioni) ≈ 3,0 h contro il budget di 8 h; picco di memoria 3,7 GiB nel container.
+- Da fare (in ordine di guadagno atteso): `num_thread` di Ollama e lotti più grandi (-20-30 %); più thread o pagine in parallelo per Tesseract (-30-40 % sulle scansioni, più memoria); percorso rapido `pypdfium2` senza layout per PDF con testo nativo (-40 % sui PDF testuali, perde la struttura); OCR solo sulle pagine senza testo (solo PDF misti); più `RAG_NUM_THREADS` (la chat rallenta).
+- Origine: piano 008 (D16).
+
+**T-35. Vuoto di 4347 s nell'indicizzazione e nessun watchdog** — aperta
+- Oggi: in una misura di ~79 min l'indicizzazione si è fermata per 4347 s senza consumare tentativi (probabile sospensione del PC o della VM di Docker, non dimostrato); poi è ripresa da sola. Non c'è un controllo che segnali un battito del worker troppo vecchio.
+- Da fare: se serve, un watchdog sul battito (`heartbeat_at` in `/rag/status` esiste già) che avvisi l'admin.
+- Origine: piano 008 (passo 16).
+
+**T-36. Nessuna uscita da `mass_deletion_paused` dopo una cancellazione reale** — decisa (2026-12-06): comando admin di conferma, nel piano successivo (009)
+- Oggi: la guardia contro le cancellazioni di massa (più del 50 % dei documenti, con almeno 5 tracciati) sospende ogni cancellazione dall'indice a ogni giro finché la condizione dura. Se l'archivio è stato davvero svuotato o riorganizzato, i brani dei documenti spariti restano nell'indice e non c'è un comando per confermare.
+- Domanda per l'owner: serve un comando admin per confermare («cancella i documenti spariti»), o basta ricostruire l'indice con `.\run.ps1 reindex`? Finché non si decide, l'unica via è un intervento manuale sul volume `rag-index`.
+- Decisione dell'owner (2026-12-06): un comando admin di conferma che sblocca la pausa e rimuove i brani dei documenti spariti, da realizzare nel piano 009.
+- Origine: piano 008, review round 1 (finding 12).
+
+**T-37. `test_egress.ps1` sceglie un container a caso tra quelli con la stessa etichetta di servizio** — aperta
+- Oggi: lo smoke `tests/integration/test_rag_ingest.py` crea container usa-e-getta con le etichette Compose del servizio `core`; se il test viene interrotto (Docker chiuso, uscita 137) il container resta. `test_egress.ps1` prende allora il container fermo e segnala `core: container non in esecuzione` e una violazione sulle reti (falso positivo, 2026-12-09; risolto rimuovendo a mano il container e il volume `llw_rag-smoke-*`).
+- Da fare: in `test_egress.ps1` filtrare per `com.docker.compose.oneoff=False` o per il container in esecuzione, e far pulire allo smoke i container rimasti da esecuzioni precedenti.
+- Origine: piano 008, gate dopo il round 3.

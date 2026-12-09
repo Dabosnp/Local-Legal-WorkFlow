@@ -1,0 +1,2047 @@
+{
+ "files": [
+  {
+   "act": "citazione",
+   "in_schema": false,
+   "low_text": false,
+   "pages": 3,
+   "path": "Atto di citazione 000.pdf",
+   "sha256": "f4a1e8810328dc4b17948a2e4a37a34aa5133eeb743b7b714943569d80bedd15",
+   "split": "dev",
+   "type": "pdf-text"
+  },
+  {
+   "act": "citazione",
+   "in_schema": false,
+   "low_text": false,
+   "pages": 3,
+   "path": "Atto di citazione 170.pdf",
+   "sha256": "161404c1e96ef74aec99630dfba7b2c6346f28466470e6e94402afef5a6c86b0",
+   "split": "dev",
+   "type": "pdf-text"
+  },
+  {
+   "act": "citazione",
+   "in_schema": true,
+   "low_text": false,
+   "pages": 3,
+   "path": "Barbieri Roberto 06/Fascicolo 2023-001/Atto di citazione 005 - copia (Pirrò) n. 2.pdf",
+   "sha256": "8f91f9488bd2180bf509233a178581eddc0f2ef62320051da56bb567bbabe5eb",
+   "split": "dev",
+   "type": "pdf-scan"
+  },
+  {
+   "act": "citazione",
+   "in_schema": true,
+   "low_text": false,
+   "pages": 4,
+   "path": "Barbieri Roberto 06/Fascicolo 2023-010/Atto di citazione 065.pdf",
+   "sha256": "e8c9afa5e0bf4294a061aa96920ada6fd3930a256dd024b44ce63f44e94a23f4",
+   "split": "dev",
+   "type": "pdf-text"
+  },
+  {
+   "act": "citazione",
+   "in_schema": true,
+   "low_text": false,
+   "pages": null,
+   "path": "Barbieri Roberto 06/Fascicolo 2023-018/Atto di citazione 125.docx",
+   "sha256": "b35ddcb1f84e492719c8f9a0b68c58da7387497091798070b91b1c7bc0f6a4e2",
+   "split": "holdout",
+   "type": "docx"
+  },
+  {
+   "act": "citazione",
+   "in_schema": true,
+   "low_text": false,
+   "pages": 3,
+   "path": "Barbieri Roberto 06/Fascicolo 2023-027/Atto di citazione 185.pdf",
+   "sha256": "947f035e65b41c603948eb40cb19eca75a040ae173df2345d4e98f7e0c8a2549",
+   "split": "holdout",
+   "type": "pdf-text"
+  },
+  {
+   "act": "citazione",
+   "in_schema": true,
+   "low_text": false,
+   "pages": 3,
+   "path": "Barbieri Roberto 06/Fascicolo 2024-004/Atto di citazione 025.pdf",
+   "sha256": "3b4cf36701aa6c02efb23c6a4819e53b5adf911c3121215101fdf53de6973a04",
+   "split": "holdout",
+   "type": "pdf-scan"
+  },
+  {
+   "act": "citazione",
+   "in_schema": true,
+   "low_text": false,
+   "pages": null,
+   "path": "Barbieri Roberto 06/Fascicolo 2024-021/Atto di citazione 145.docx",
+   "sha256": "c96cb056a1352f09e661fe2de7ddfeb40e93f0347aa06c904ce307f81ab06799",
+   "split": "holdout",
+   "type": "docx"
+  },
+  {
+   "act": "citazione",
+   "in_schema": true,
+   "low_text": false,
+   "pages": 4,
+   "path": "Barbieri Roberto 06/Fascicolo 2025-007/Atto di citazione 045.pdf",
+   "sha256": "f25027cfc89b4fa34d8f49d6bbbff38278effb69a8432136698192e3de86574c",
+   "split": "dev",
+   "type": "pdf-scan"
+  },
+  {
+   "act": "citazione",
+   "in_schema": true,
+   "low_text": false,
+   "pages": 3,
+   "path": "Barbieri Roberto 06/Fascicolo 2025-016/Atto di citazione 105.pdf",
+   "sha256": "9340bdb5b8aac93748f10db95d5b1a55e85bb6444d52559457cb5916c0ba0980",
+   "split": "dev",
+   "type": "pdf-scan"
+  },
+  {
+   "act": "citazione",
+   "in_schema": true,
+   "low_text": false,
+   "pages": 3,
+   "path": "Barbieri Roberto 06/Fascicolo 2025-024/Atto di citazione 165.pdf",
+   "sha256": "da72f1fc426fbe5151d73de24042cf75bebc1c7b45abb789433798bd8fa25e4a",
+   "split": "dev",
+   "type": "pdf-scan"
+  },
+  {
+   "act": null,
+   "in_schema": true,
+   "low_text": false,
+   "pages": null,
+   "path": "Bianchi Davide 01/Fascicolo 2023-001/Atto cifrato.pdf",
+   "sha256": "846c0934b46d43ddfb899db57633319704d68b8da6ccbee2c367b6a9a152d6e8",
+   "split": "none",
+   "type": "pdf-encrypted"
+  },
+  {
+   "act": null,
+   "in_schema": true,
+   "low_text": false,
+   "pages": null,
+   "path": "Bianchi Davide 01/Fascicolo 2023-001/Atto corrotto.pdf",
+   "sha256": "1e45090195def727fff0321f2b8ead931ebaaec7c9faa8839e2e24eedd9b0fa6",
+   "split": "none",
+   "type": "pdf-corrupt"
+  },
+  {
+   "act": null,
+   "in_schema": true,
+   "low_text": false,
+   "pages": null,
+   "path": "Bianchi Davide 01/Fascicolo 2023-001/Vecchio formato.doc",
+   "sha256": "8747911416c480bf7416fce5f2dc921c45e9ab9709b5299247d44060ba18cc9b",
+   "split": "none",
+   "type": "unsupported"
+  },
+  {
+   "act": null,
+   "in_schema": true,
+   "low_text": false,
+   "pages": null,
+   "path": "Bianchi Davide 01/Fascicolo 2023-001/~$Atto temporaneo.docx",
+   "sha256": "3dde438a0e7399b5029b571f8f111525021044540a53450623e533d77ac30c34",
+   "split": "none",
+   "type": "temp"
+  },
+  {
+   "act": "citazione",
+   "in_schema": true,
+   "low_text": false,
+   "pages": 4,
+   "path": "Bianchi Davide 01/Fascicolo 2023-009/Atto di citazione 060.pdf",
+   "sha256": "711fe1b83c71b87a04c25f87751ccfbcb3ba5cc79e079487eebabce769009e5f",
+   "split": "holdout",
+   "type": "pdf-text"
+  },
+  {
+   "act": "citazione",
+   "in_schema": true,
+   "low_text": false,
+   "pages": null,
+   "path": "Bianchi Davide 01/Fascicolo 2023-018/Atto di citazione 120.docx",
+   "sha256": "77a60692d49146a9a23b11efe093ccaac8f42d68f17006909e33c9a55c109b8c",
+   "split": "holdout",
+   "type": "docx"
+  },
+  {
+   "act": "citazione",
+   "in_schema": true,
+   "low_text": false,
+   "pages": 3,
+   "path": "Bianchi Davide 01/Fascicolo 2023-026/Atto di citazione 180.pdf",
+   "sha256": "11687481c4b6ed9b26ccc9f5b3fc5660c79d54d3fef1bc003b37274800fd3f4a",
+   "split": "dev",
+   "type": "pdf-text"
+  },
+  {
+   "act": "citazione",
+   "in_schema": true,
+   "low_text": false,
+   "pages": 4,
+   "path": "Bianchi Davide 01/Fascicolo 2024-003/Atto di citazione 020.pdf",
+   "sha256": "55f924dab7f3bfedfae508d429c9d2af95f8e7c94565c65f357edc5022860399",
+   "split": "dev",
+   "type": "pdf-text"
+  },
+  {
+   "act": "citazione",
+   "in_schema": true,
+   "low_text": false,
+   "pages": 3,
+   "path": "Bianchi Davide 01/Fascicolo 2024-012/Atto di citazione 080.pdf",
+   "sha256": "abf1dbd2285007b04e7c6cc702cdd8daac770dff88aab511d43e149db36f64d5",
+   "split": "holdout",
+   "type": "pdf-text"
+  },
+  {
+   "act": "citazione",
+   "in_schema": true,
+   "low_text": false,
+   "pages": 3,
+   "path": "Bianchi Davide 01/Fascicolo 2024-021/Atto di citazione 140.pdf",
+   "sha256": "96aae77805afebf546f4c863fc238da87dd9aa8853bb0f4641a8ecee9b879d13",
+   "split": "dev",
+   "type": "pdf-scan"
+  },
+  {
+   "act": "citazione",
+   "in_schema": true,
+   "low_text": false,
+   "pages": 4,
+   "path": "Bianchi Davide 01/Fascicolo 2025-006/Atto di citazione 040.pdf",
+   "sha256": "32a986fcc81ed07a4c55144ff1a611514746d464f21117549b042ffbb9955b7c",
+   "split": "dev",
+   "type": "pdf-text"
+  },
+  {
+   "act": "citazione",
+   "in_schema": true,
+   "low_text": false,
+   "pages": 4,
+   "path": "Bianchi Davide 01/Fascicolo 2025-015/Atto di citazione 100.pdf",
+   "sha256": "fb17993d1a101196d1165d1653ab13cb8f40cfbc7e4dec1f30635cd9350fb4e4",
+   "split": "holdout",
+   "type": "pdf-scan"
+  },
+  {
+   "act": "citazione",
+   "in_schema": true,
+   "low_text": false,
+   "pages": 3,
+   "path": "Bianchi Davide 01/Fascicolo 2025-023/Atto di citazione 160.pdf",
+   "sha256": "930c1e94326108446caaeda18c0788578a160ee63ada691901747b0e6068d8e4",
+   "split": "holdout",
+   "type": "pdf-scan"
+  },
+  {
+   "act": "contratto",
+   "in_schema": true,
+   "low_text": false,
+   "pages": null,
+   "path": "Caruso Francesca 18/Fascicolo 2023-012/Contratto di fornitura 077.docx",
+   "sha256": "a6929fe575044d3e0666a9708ac6a307fb464ebea84b8dca39d8c22fd58818a4",
+   "split": "holdout",
+   "type": "docx"
+  },
+  {
+   "act": "contratto",
+   "in_schema": true,
+   "low_text": false,
+   "pages": 4,
+   "path": "Caruso Francesca 18/Fascicolo 2023-020/Contratto di fornitura 137.pdf",
+   "sha256": "175398ae340f4ecd57c0ba34de5ffbc29a0ec0d244e85a65b4f002cb492a6ff4",
+   "split": "holdout",
+   "type": "pdf-scan"
+  },
+  {
+   "act": "contratto",
+   "in_schema": true,
+   "low_text": false,
+   "pages": 4,
+   "path": "Caruso Francesca 18/Fascicolo 2023-029/Contratto di fornitura 197.pdf",
+   "sha256": "b7b3666d532ff7dee485a6908777e320b76704ed5a3476d38939b6526394838c",
+   "split": "dev",
+   "type": "pdf-text"
+  },
+  {
+   "act": "contratto",
+   "in_schema": true,
+   "low_text": false,
+   "pages": 4,
+   "path": "Caruso Francesca 18/Fascicolo 2024-006/Contratto di fornitura 037.pdf",
+   "sha256": "950b14a164d3eefe89c2a306927803ec9a78717463b8f13d88d8c2f45d899c5e",
+   "split": "dev",
+   "type": "pdf-text"
+  },
+  {
+   "act": "contratto",
+   "in_schema": true,
+   "low_text": false,
+   "pages": 4,
+   "path": "Caruso Francesca 18/Fascicolo 2024-014/Contratto di fornitura 097.pdf",
+   "sha256": "d726db9b15d7446fcc367267de2a830612768da723d431b548cb7d9046d7ab74",
+   "split": "holdout",
+   "type": "pdf-text"
+  },
+  {
+   "act": "contratto",
+   "in_schema": true,
+   "low_text": false,
+   "pages": 4,
+   "path": "Caruso Francesca 18/Fascicolo 2024-023/Contratto di fornitura 157.pdf",
+   "sha256": "f992ec2d0481e49405edae710d7be29bd83a9a7da0f77108b019760da04b5201",
+   "split": "dev",
+   "type": "pdf-text"
+  },
+  {
+   "act": "contratto",
+   "in_schema": true,
+   "low_text": false,
+   "pages": 4,
+   "path": "Caruso Francesca 18/Fascicolo 2025-009/Contratto di fornitura 057.pdf",
+   "sha256": "16b6f119be9c356271ffab7429703dd3c2badb9a5aab745de324672576d7631c",
+   "split": "dev",
+   "type": "pdf-text"
+  },
+  {
+   "act": "contratto",
+   "in_schema": true,
+   "low_text": false,
+   "pages": 4,
+   "path": "Caruso Francesca 18/Fascicolo 2025-017/Contratto di fornitura 117.pdf",
+   "sha256": "b41288cf388777ed5cfa277f2ba8c579341b78923599ac0bb71cb0cf38238b45",
+   "split": "holdout",
+   "type": "pdf-scan"
+  },
+  {
+   "act": "contratto",
+   "in_schema": true,
+   "low_text": false,
+   "pages": 4,
+   "path": "Caruso Francesca 18/Fascicolo 2025-026/Contratto di fornitura 177.pdf",
+   "sha256": "79b7ff476b20b53ff001b3ce74ee3bfd53ade8fa6d3314c7fd65e66314b95d1a",
+   "split": "dev",
+   "type": "pdf-text"
+  },
+  {
+   "act": "sentenza",
+   "in_schema": true,
+   "low_text": false,
+   "pages": 2,
+   "path": "Conti Daniele 05/Fascicolo 2023-001/Sentenza 004.pdf",
+   "sha256": "4e4b307beee15a90c6bae0de8ec370813d37f0198c7c891999e80e0cc3c2c42d",
+   "split": "dev",
+   "type": "pdf-text"
+  },
+  {
+   "act": "sentenza",
+   "in_schema": true,
+   "low_text": false,
+   "pages": 3,
+   "path": "Conti Daniele 05/Fascicolo 2023-010/Sentenza 064.pdf",
+   "sha256": "9b800ec1b70776da2d8c08f536ab51de84ed43485319007257f9d6502174f62a",
+   "split": "holdout",
+   "type": "pdf-text"
+  },
+  {
+   "act": "sentenza",
+   "in_schema": true,
+   "low_text": false,
+   "pages": null,
+   "path": "Conti Daniele 05/Fascicolo 2023-018/Sentenza 124.docx",
+   "sha256": "3b6c344d43b4c20fef587ebae13ad91ea1b1a5ce95060aff6b5e1d071813b4ba",
+   "split": "dev",
+   "type": "docx"
+  },
+  {
+   "act": "sentenza",
+   "in_schema": true,
+   "low_text": false,
+   "pages": null,
+   "path": "Conti Daniele 05/Fascicolo 2023-027/Sentenza 184.docx",
+   "sha256": "0a316ab80e6517f3867b7bea96a06f16af1eeb4d63b8c875d9cf64c0185e75a3",
+   "split": "dev",
+   "type": "docx"
+  },
+  {
+   "act": "sentenza",
+   "in_schema": true,
+   "low_text": false,
+   "pages": 3,
+   "path": "Conti Daniele 05/Fascicolo 2024-004/Sentenza 024.pdf",
+   "sha256": "f343d6ca838258936fb88f8c7847d308884e56ebe87c841ffca9e368144039c5",
+   "split": "dev",
+   "type": "pdf-text"
+  },
+  {
+   "act": "sentenza",
+   "in_schema": true,
+   "low_text": false,
+   "pages": null,
+   "path": "Conti Daniele 05/Fascicolo 2024-013/Sentenza 084.docx",
+   "sha256": "81167c1f33166ce794396781e0c2e929baf4000abc6fa16884e6b2125392eca9",
+   "split": "holdout",
+   "type": "docx"
+  },
+  {
+   "act": "sentenza",
+   "in_schema": true,
+   "low_text": false,
+   "pages": 3,
+   "path": "Conti Daniele 05/Fascicolo 2024-021/Sentenza 144.pdf",
+   "sha256": "9706f7a73b591607c0b9c326e4568361f164390a208ebf14a1ca7cd7be64df34",
+   "split": "dev",
+   "type": "pdf-scan"
+  },
+  {
+   "act": "sentenza",
+   "in_schema": true,
+   "low_text": false,
+   "pages": 3,
+   "path": "Conti Daniele 05/Fascicolo 2025-007/Sentenza 044.pdf",
+   "sha256": "98ea6ab3f43abb8e7f05070ada6d36b7a673f14cc3d62af8bcc2f08a99c8b9dc",
+   "split": "dev",
+   "type": "pdf-scan"
+  },
+  {
+   "act": "sentenza",
+   "in_schema": true,
+   "low_text": false,
+   "pages": 3,
+   "path": "Conti Daniele 05/Fascicolo 2025-015/Sentenza 104.pdf",
+   "sha256": "e949f48ad87fc81cd9074174c38909cfb12da24a95eedf76c9d8d6fc7540d0b9",
+   "split": "holdout",
+   "type": "pdf-scan"
+  },
+  {
+   "act": "sentenza",
+   "in_schema": true,
+   "low_text": false,
+   "pages": 3,
+   "path": "Conti Daniele 05/Fascicolo 2025-024/Sentenza 164.pdf",
+   "sha256": "5ae5aa56349b68240e4aea47e6a6ec2a61215b609fdc9f9cf99f5714b9fbc313",
+   "split": "dev",
+   "type": "pdf-text"
+  },
+  {
+   "act": "contratto",
+   "in_schema": false,
+   "low_text": false,
+   "pages": 4,
+   "path": "Contratto di fornitura 102.pdf",
+   "sha256": "7b839abd0320fc7845abfb67b844cbaf875b6efac5c5a0d7a2246a18f5fdedba",
+   "split": "dev",
+   "type": "pdf-text"
+  },
+  {
+   "act": "decreto",
+   "in_schema": true,
+   "low_text": false,
+   "pages": 3,
+   "path": "Coppola Sergio 02/Fascicolo 2023-001/Ricorso per decreto ingiuntivo 001.pdf",
+   "sha256": "63e2f48d89ed165ea6ad2dc22359c0c942a4d388d3cb0aaa0dcfb4b4e773a1e5",
+   "split": "dev",
+   "type": "pdf-text"
+  },
+  {
+   "act": "decreto",
+   "in_schema": true,
+   "low_text": false,
+   "pages": 3,
+   "path": "Coppola Sergio 02/Fascicolo 2023-009/Ricorso per decreto ingiuntivo 061.pdf",
+   "sha256": "22f619286155c1278a4a421462c29915ddccb9adf61b2af461575f5acaafa5df",
+   "split": "dev",
+   "type": "pdf-text"
+  },
+  {
+   "act": "decreto",
+   "in_schema": true,
+   "low_text": false,
+   "pages": 4,
+   "path": "Coppola Sergio 02/Fascicolo 2023-018/Ricorso per decreto ingiuntivo 121.pdf",
+   "sha256": "2466a4d66b6e079e469bbdf0477240e0ae801c4a3c527891529247f13c4205e9",
+   "split": "dev",
+   "type": "pdf-text"
+  },
+  {
+   "act": "decreto",
+   "in_schema": true,
+   "low_text": true,
+   "pages": 1,
+   "path": "Coppola Sergio 02/Fascicolo 2023-026/Ricorso per decreto ingiuntivo 181.pdf",
+   "sha256": "d20c7edfc062e403f5187a53c632ce48c8ab197baf22ed19a9f0a8512d09d49e",
+   "split": "dev",
+   "type": "pdf-scan"
+  },
+  {
+   "act": "decreto",
+   "in_schema": true,
+   "low_text": false,
+   "pages": 4,
+   "path": "Coppola Sergio 02/Fascicolo 2024-004/Ricorso per decreto ingiuntivo 021.pdf",
+   "sha256": "a5dbefb715b320037db8af94b8bbc74ff360f05933ad101c90d93e2341b040b1",
+   "split": "dev",
+   "type": "pdf-scan"
+  },
+  {
+   "act": "decreto",
+   "in_schema": true,
+   "low_text": false,
+   "pages": 3,
+   "path": "Coppola Sergio 02/Fascicolo 2024-012/Ricorso per decreto ingiuntivo 081.pdf",
+   "sha256": "24bce752b220c79d36646aaab373d76392ce0249e2737407bda860ed31f2cbae",
+   "split": "dev",
+   "type": "pdf-text"
+  },
+  {
+   "act": "decreto",
+   "in_schema": true,
+   "low_text": false,
+   "pages": 3,
+   "path": "Coppola Sergio 02/Fascicolo 2024-021/Ricorso per decreto ingiuntivo 141.pdf",
+   "sha256": "d24d5d531a62a8b763110090e8f9425a87ce06d1ccc17e42ec8fa52efc5ef5ac",
+   "split": "holdout",
+   "type": "pdf-text"
+  },
+  {
+   "act": "decreto",
+   "in_schema": true,
+   "low_text": false,
+   "pages": 3,
+   "path": "Coppola Sergio 02/Fascicolo 2025-006/Ricorso per decreto ingiuntivo 041.pdf",
+   "sha256": "941a2efb4db3b2c4bbaec14b1333db1fdff4e74da8a289fdf5779687adb765a2",
+   "split": "holdout",
+   "type": "pdf-text"
+  },
+  {
+   "act": "decreto",
+   "in_schema": true,
+   "low_text": false,
+   "pages": null,
+   "path": "Coppola Sergio 02/Fascicolo 2025-015/Ricorso per decreto ingiuntivo 101.docx",
+   "sha256": "6378f790c820d4bf562f4f79106979d1c38361a0bd588d0ebae6170c35e6da74",
+   "split": "dev",
+   "type": "docx"
+  },
+  {
+   "act": "decreto",
+   "in_schema": true,
+   "low_text": false,
+   "pages": 3,
+   "path": "Coppola Sergio 02/Fascicolo 2025-024/Ricorso per decreto ingiuntivo 161.pdf",
+   "sha256": "21477e10b9a5aac7545cffe0f32b3417a3666938a84e892fd27f16f16bd19694",
+   "split": "dev",
+   "type": "pdf-text"
+  },
+  {
+   "act": "decreto",
+   "in_schema": true,
+   "low_text": false,
+   "pages": 3,
+   "path": "De Angelis Fabio 12/Fascicolo 2023-002/Ricorso per decreto ingiuntivo 011.pdf",
+   "sha256": "cf6115644372a26b0823adaf916ac52b3e510ef2d832ebad1d5a13218eb1f229",
+   "split": "dev",
+   "type": "pdf-scan"
+  },
+  {
+   "act": "decreto",
+   "in_schema": true,
+   "low_text": false,
+   "pages": 3,
+   "path": "De Angelis Fabio 12/Fascicolo 2023-011/Ricorso per decreto ingiuntivo 071.pdf",
+   "sha256": "b164b102f39aa766d0d05fb617fcb5d6065bbf1213f0e2ce85ce5f4001bb36f4",
+   "split": "dev",
+   "type": "pdf-text"
+  },
+  {
+   "act": "decreto",
+   "in_schema": true,
+   "low_text": false,
+   "pages": 4,
+   "path": "De Angelis Fabio 12/Fascicolo 2023-019/Ricorso per decreto ingiuntivo 131.pdf",
+   "sha256": "09eed8b4a698c84d0e69812f2281a8162177ecd26323bdfbffd04a32a21f669e",
+   "split": "dev",
+   "type": "pdf-text"
+  },
+  {
+   "act": "decreto",
+   "in_schema": true,
+   "low_text": false,
+   "pages": null,
+   "path": "De Angelis Fabio 12/Fascicolo 2023-028/Ricorso per decreto ingiuntivo 191.docx",
+   "sha256": "e089db76b8922ce0ce8549800b22703f36be6b57166607c3dff878fd90861553",
+   "split": "dev",
+   "type": "docx"
+  },
+  {
+   "act": "decreto",
+   "in_schema": true,
+   "low_text": false,
+   "pages": null,
+   "path": "De Angelis Fabio 12/Fascicolo 2024-005/Ricorso per decreto ingiuntivo 031.docx",
+   "sha256": "29c5f7fd386b293087588a338ff7706c1c585f3579c6c68743a8db39fd26899f",
+   "split": "dev",
+   "type": "docx"
+  },
+  {
+   "act": "decreto",
+   "in_schema": true,
+   "low_text": false,
+   "pages": 3,
+   "path": "De Angelis Fabio 12/Fascicolo 2024-014/Ricorso per decreto ingiuntivo 091.pdf",
+   "sha256": "62657755298ad662cc35569472f0e7b686afd15770ae4c7db3b76c2aa831e6ea",
+   "split": "dev",
+   "type": "pdf-scan"
+  },
+  {
+   "act": "decreto",
+   "in_schema": true,
+   "low_text": false,
+   "pages": 3,
+   "path": "De Angelis Fabio 12/Fascicolo 2024-022/Ricorso per decreto ingiuntivo 151.pdf",
+   "sha256": "c85aa00a977b7485b7ec2eddb984922062fef27f10132e1f4e5fd58ba73eda75",
+   "split": "holdout",
+   "type": "pdf-text"
+  },
+  {
+   "act": "decreto",
+   "in_schema": true,
+   "low_text": false,
+   "pages": null,
+   "path": "De Angelis Fabio 12/Fascicolo 2025-016/Ricorso per decreto ingiuntivo 111.docx",
+   "sha256": "a60d24fceb13deff5fd79f2f0b845963ab407a46a0b7e9828e2695cfe2f419c7",
+   "split": "holdout",
+   "type": "docx"
+  },
+  {
+   "act": "decreto",
+   "in_schema": true,
+   "low_text": true,
+   "pages": 1,
+   "path": "De Angelis Fabio 12/Fascicolo 2025-025/Ricorso per decreto ingiuntivo 171.pdf",
+   "sha256": "8d1ce65a758dfaba4bc705c95836cf3ac6d9c3d38488c3c86a6670bf9acb4177",
+   "split": "holdout",
+   "type": "pdf-scan"
+  },
+  {
+   "act": "diffida",
+   "in_schema": false,
+   "low_text": false,
+   "pages": 4,
+   "path": "Diffida 068.pdf",
+   "sha256": "9cef86bc9e868630b9fbef57009332ef79cf2f7a2c2f4357b56540fea71239f6",
+   "split": "dev",
+   "type": "pdf-text"
+  },
+  {
+   "act": "decreto",
+   "in_schema": true,
+   "low_text": false,
+   "pages": null,
+   "path": "Fabbri Elena 07/Fascicolo 2023-001/Ricorso per decreto ingiuntivo 006.docx",
+   "sha256": "33eadd58d11e73ab4496fe85ca990cd46f92cb785231a41bcfc97d011a8f9553",
+   "split": "holdout",
+   "type": "docx"
+  },
+  {
+   "act": "decreto",
+   "in_schema": true,
+   "low_text": false,
+   "pages": 4,
+   "path": "Fabbri Elena 07/Fascicolo 2023-010/Ricorso per decreto ingiuntivo 066.pdf",
+   "sha256": "abcf3c047b7e198b796b06f6e6993357b4d590d8251a0291e8da2a79f8aa15ff",
+   "split": "dev",
+   "type": "pdf-text"
+  },
+  {
+   "act": "decreto",
+   "in_schema": true,
+   "low_text": false,
+   "pages": null,
+   "path": "Fabbri Elena 07/Fascicolo 2023-019/Ricorso per decreto ingiuntivo 126.docx",
+   "sha256": "7dc42728511b0fbdba49c748dbd372b29997582d495a3d6ec965c47352aa325c",
+   "split": "holdout",
+   "type": "docx"
+  },
+  {
+   "act": "decreto",
+   "in_schema": true,
+   "low_text": true,
+   "pages": 1,
+   "path": "Fabbri Elena 07/Fascicolo 2023-027/Ricorso per decreto ingiuntivo 186.pdf",
+   "sha256": "e66d65b47329ef14cd16962520384ace07477da11df432cc60f15e2c1034f405",
+   "split": "dev",
+   "type": "pdf-scan"
+  },
+  {
+   "act": "decreto",
+   "in_schema": true,
+   "low_text": false,
+   "pages": 3,
+   "path": "Fabbri Elena 07/Fascicolo 2024-004/Ricorso per decreto ingiuntivo 026.pdf",
+   "sha256": "0276f83d5aef46f0b836e3088d4ecdb0ac6f2d69dcc5b4946ce9300442a7899f",
+   "split": "dev",
+   "type": "pdf-text"
+  },
+  {
+   "act": "decreto",
+   "in_schema": true,
+   "low_text": false,
+   "pages": null,
+   "path": "Fabbri Elena 07/Fascicolo 2024-013/Ricorso per decreto ingiuntivo 086.docx",
+   "sha256": "9a3b52d98c129bacaf3cdb5cbcf9900f74803d78f3a6d70ecb04cc3c280e695f",
+   "split": "dev",
+   "type": "docx"
+  },
+  {
+   "act": "decreto",
+   "in_schema": true,
+   "low_text": false,
+   "pages": 4,
+   "path": "Fabbri Elena 07/Fascicolo 2024-021/Ricorso per decreto ingiuntivo 146.pdf",
+   "sha256": "2c635f8ba82077231005d01d6db231d917d7058eb2ff975931059e1a52acc253",
+   "split": "holdout",
+   "type": "pdf-scan"
+  },
+  {
+   "act": "decreto",
+   "in_schema": true,
+   "low_text": false,
+   "pages": null,
+   "path": "Fabbri Elena 07/Fascicolo 2025-007/Ricorso per decreto ingiuntivo 046.docx",
+   "sha256": "ae89ed27ee4a1374e9321368ffd2eda6c70b15b1db6e542c16ed18fc3c30e837",
+   "split": "dev",
+   "type": "docx"
+  },
+  {
+   "act": "decreto",
+   "in_schema": true,
+   "low_text": false,
+   "pages": 3,
+   "path": "Fabbri Elena 07/Fascicolo 2025-016/Ricorso per decreto ingiuntivo 106.pdf",
+   "sha256": "3d0518638424f8db67d87b63665c19547d64e204ad6c4edaf6cfc97f2d3371e1",
+   "split": "dev",
+   "type": "pdf-text"
+  },
+  {
+   "act": "decreto",
+   "in_schema": true,
+   "low_text": false,
+   "pages": 4,
+   "path": "Fabbri Elena 07/Fascicolo 2025-024/Ricorso per decreto ingiuntivo 166.pdf",
+   "sha256": "11f08d08007202ed737b3667b7116cec5ee51063a1b10e75a60c9c7a794cd1b7",
+   "split": "holdout",
+   "type": "pdf-scan"
+  },
+  {
+   "act": "contratto",
+   "in_schema": true,
+   "low_text": false,
+   "pages": 4,
+   "path": "Ferri Maria 13/Fascicolo 2023-002/Contratto di fornitura 012.pdf",
+   "sha256": "244944d566c614c98228e842f984431d7e5b5a3350fd757d818db68b2c45e6e6",
+   "split": "holdout",
+   "type": "pdf-text"
+  },
+  {
+   "act": "contratto",
+   "in_schema": true,
+   "low_text": false,
+   "pages": null,
+   "path": "Ferri Maria 13/Fascicolo 2023-011/Contratto di fornitura 072.docx",
+   "sha256": "c079bad1eb326868f9dc1b3cddd270197d86dd66a1afcb488f238495c067783f",
+   "split": "dev",
+   "type": "docx"
+  },
+  {
+   "act": "contratto",
+   "in_schema": true,
+   "low_text": false,
+   "pages": 4,
+   "path": "Ferri Maria 13/Fascicolo 2023-019/Contratto di fornitura 132.pdf",
+   "sha256": "71a022d7555318c1dd5e7e3c1f8952eef6f3d2b56ac4e8606876d3c301078426",
+   "split": "dev",
+   "type": "pdf-text"
+  },
+  {
+   "act": "contratto",
+   "in_schema": true,
+   "low_text": false,
+   "pages": 4,
+   "path": "Ferri Maria 13/Fascicolo 2023-028/Contratto di fornitura 192.pdf",
+   "sha256": "daee098c1c8c6b3da8761f4cbb52908f6d51b9882343866616f933f2d58e5610",
+   "split": "dev",
+   "type": "pdf-text"
+  },
+  {
+   "act": "contratto",
+   "in_schema": true,
+   "low_text": false,
+   "pages": 4,
+   "path": "Ferri Maria 13/Fascicolo 2024-005/Contratto di fornitura 032.pdf",
+   "sha256": "b1f0aa06c864fca81e9ab3fabd01255a8747db12b1e84e68c3a9da435fcdabf2",
+   "split": "dev",
+   "type": "pdf-text"
+  },
+  {
+   "act": "contratto",
+   "in_schema": true,
+   "low_text": false,
+   "pages": 5,
+   "path": "Ferri Maria 13/Fascicolo 2024-014/Contratto di fornitura 092.pdf",
+   "sha256": "4bd5d03ddf0c9a53529a8744fb8f72580d8536523fe3048da6cc3d9593e0cc40",
+   "split": "dev",
+   "type": "pdf-scan"
+  },
+  {
+   "act": "contratto",
+   "in_schema": true,
+   "low_text": false,
+   "pages": 4,
+   "path": "Ferri Maria 13/Fascicolo 2024-022/Contratto di fornitura 152.pdf",
+   "sha256": "df53d5a6b515582fa3e09ba34321c7aeba13d9e0c470e3003ffacde23fd23f52",
+   "split": "dev",
+   "type": "pdf-text"
+  },
+  {
+   "act": "contratto",
+   "in_schema": true,
+   "low_text": false,
+   "pages": 4,
+   "path": "Ferri Maria 13/Fascicolo 2025-008/Contratto di fornitura 052.pdf",
+   "sha256": "da11c78ce3158e1ed14c694a5034294cfbc594344a2e8cc6a4d031fefa6243c8",
+   "split": "dev",
+   "type": "pdf-text"
+  },
+  {
+   "act": "contratto",
+   "in_schema": true,
+   "low_text": false,
+   "pages": 4,
+   "path": "Ferri Maria 13/Fascicolo 2025-017/Contratto di fornitura 112.pdf",
+   "sha256": "6b73f94f2ddd18b39e49a8b94186da02890cb82eb8fa88247efe357fb6f15dec",
+   "split": "dev",
+   "type": "pdf-text"
+  },
+  {
+   "act": "contratto",
+   "in_schema": true,
+   "low_text": false,
+   "pages": 5,
+   "path": "Ferri Maria 13/Fascicolo 2025-025/Contratto di fornitura 172.pdf",
+   "sha256": "de8e784024c5727890b549b916b291149ae8b9a47167a5248bdf5268e4120182",
+   "split": "dev",
+   "type": "pdf-text"
+  },
+  {
+   "act": "citazione",
+   "in_schema": true,
+   "low_text": false,
+   "pages": 3,
+   "path": "Fontana Anna 11/Fascicolo 2023-002/Atto di citazione 010.pdf",
+   "sha256": "d8616af0cfa517afa8f3d66fa6122ee925c47f660c4d21dfd086f975e5894bd0",
+   "split": "dev",
+   "type": "pdf-scan"
+  },
+  {
+   "act": "citazione",
+   "in_schema": true,
+   "low_text": false,
+   "pages": 3,
+   "path": "Fontana Anna 11/Fascicolo 2023-011/Atto di citazione 070.pdf",
+   "sha256": "69b729f176f1be50d36d10d9974c49510b5b82575a1c4ee628e4e77424db1e3b",
+   "split": "holdout",
+   "type": "pdf-scan"
+  },
+  {
+   "act": "citazione",
+   "in_schema": true,
+   "low_text": false,
+   "pages": 4,
+   "path": "Fontana Anna 11/Fascicolo 2023-019/Atto di citazione 130.pdf",
+   "sha256": "7d6417b4be1898a2be314f7ccb52abe8faea9c3ab6a07bee4ec884b9cff99a42",
+   "split": "dev",
+   "type": "pdf-text"
+  },
+  {
+   "act": "citazione",
+   "in_schema": true,
+   "low_text": false,
+   "pages": null,
+   "path": "Fontana Anna 11/Fascicolo 2023-028/Atto di citazione 190.docx",
+   "sha256": "b3e845fb7e17b5fdf8e03bae542750826a249400539b1d47a1850d88a1802083",
+   "split": "dev",
+   "type": "docx"
+  },
+  {
+   "act": "citazione",
+   "in_schema": true,
+   "low_text": false,
+   "pages": 3,
+   "path": "Fontana Anna 11/Fascicolo 2024-005/Atto di citazione 030.pdf",
+   "sha256": "474f541900bfdb566d0e90343b3f4d07e5a59ba2f0d432085da98e516bd454b4",
+   "split": "holdout",
+   "type": "pdf-scan"
+  },
+  {
+   "act": "citazione",
+   "in_schema": true,
+   "low_text": false,
+   "pages": 4,
+   "path": "Fontana Anna 11/Fascicolo 2024-013/Atto di citazione 090.pdf",
+   "sha256": "10a82e53e03ae784aad85cc0c7044603e64a18e03847855885f7b514b44ee361",
+   "split": "dev",
+   "type": "pdf-text"
+  },
+  {
+   "act": "citazione",
+   "in_schema": true,
+   "low_text": false,
+   "pages": 4,
+   "path": "Fontana Anna 11/Fascicolo 2024-022/Atto di citazione 150.pdf",
+   "sha256": "d3ca6844c877978998ea6d612e4da61be71db0afffcc00cb0cec91ad7f9ab96e",
+   "split": "holdout",
+   "type": "pdf-text"
+  },
+  {
+   "act": "citazione",
+   "in_schema": true,
+   "low_text": false,
+   "pages": null,
+   "path": "Fontana Anna 11/Fascicolo 2025-008/Atto di citazione 050.docx",
+   "sha256": "d214cc03bf6129814751974999012c081c4c839fa48e14b9b4f2b2b17aa5f388",
+   "split": "dev",
+   "type": "docx"
+  },
+  {
+   "act": "citazione",
+   "in_schema": true,
+   "low_text": false,
+   "pages": 3,
+   "path": "Fontana Anna 11/Fascicolo 2025-016/Atto di citazione 110.pdf",
+   "sha256": "b3a2c8c887bb95b870904a1a8a30da90129cfb629da7d2a85c48496cf51399e4",
+   "split": "dev",
+   "type": "pdf-text"
+  },
+  {
+   "act": "sentenza",
+   "in_schema": true,
+   "low_text": false,
+   "pages": 3,
+   "path": "Galli Stefano 10/Fascicolo 2023-002/Sentenza 009.pdf",
+   "sha256": "cdec41a701c83317d1a23d5036297aadd37f174fc518221cdf7dce42d45ccb76",
+   "split": "holdout",
+   "type": "pdf-scan"
+  },
+  {
+   "act": "sentenza",
+   "in_schema": true,
+   "low_text": false,
+   "pages": 2,
+   "path": "Galli Stefano 10/Fascicolo 2023-010/Sentenza 069.pdf",
+   "sha256": "ec5949f806646c433c71e0f884010b7f7ba600716dbf994dcd78cf10e750e7d3",
+   "split": "holdout",
+   "type": "pdf-scan"
+  },
+  {
+   "act": "sentenza",
+   "in_schema": true,
+   "low_text": false,
+   "pages": 3,
+   "path": "Galli Stefano 10/Fascicolo 2023-019/Sentenza 129.pdf",
+   "sha256": "02ca538d248576d42781a69f81f02959702834a1cc40cdd2bd2bad8eb363622a",
+   "split": "dev",
+   "type": "pdf-scan"
+  },
+  {
+   "act": "sentenza",
+   "in_schema": true,
+   "low_text": false,
+   "pages": null,
+   "path": "Galli Stefano 10/Fascicolo 2023-028/Sentenza 189.docx",
+   "sha256": "c4c6fff40b9acc6ee5868242d1267f9e00895f850d7a042b5b2bb7acbe2390dd",
+   "split": "dev",
+   "type": "docx"
+  },
+  {
+   "act": "sentenza",
+   "in_schema": true,
+   "low_text": false,
+   "pages": 3,
+   "path": "Galli Stefano 10/Fascicolo 2024-005/Sentenza 029.pdf",
+   "sha256": "7159d8a14cb8c3f9ce33948efc2a412ae003855962b68b350efb08ee58d6c97a",
+   "split": "holdout",
+   "type": "pdf-text"
+  },
+  {
+   "act": "sentenza",
+   "in_schema": true,
+   "low_text": false,
+   "pages": null,
+   "path": "Galli Stefano 10/Fascicolo 2024-013/Sentenza 089.docx",
+   "sha256": "0267e7d68b61e94119a01f361885bccce3d15f5cb6824c6ff7c76b56a286c83c",
+   "split": "dev",
+   "type": "docx"
+  },
+  {
+   "act": "sentenza",
+   "in_schema": true,
+   "low_text": false,
+   "pages": null,
+   "path": "Galli Stefano 10/Fascicolo 2024-022/Sentenza 149.docx",
+   "sha256": "d19413e31baa1d0a52ad19381699de425afcb513b5f319ab064c9b6c5ab9c17f",
+   "split": "holdout",
+   "type": "docx"
+  },
+  {
+   "act": "sentenza",
+   "in_schema": true,
+   "low_text": false,
+   "pages": 3,
+   "path": "Galli Stefano 10/Fascicolo 2025-008/Sentenza 049.pdf",
+   "sha256": "71cbe5db37954f733f4083f2f77a5efb1455e6104b7b2c940973409fce80a400",
+   "split": "dev",
+   "type": "pdf-text"
+  },
+  {
+   "act": "sentenza",
+   "in_schema": true,
+   "low_text": false,
+   "pages": 3,
+   "path": "Galli Stefano 10/Fascicolo 2025-016/Sentenza 109.pdf",
+   "sha256": "f34b7be98083e075b3dcc73248318dbb9a90a314ba08631b86dacd0a0cec1b65",
+   "split": "dev",
+   "type": "pdf-scan"
+  },
+  {
+   "act": "sentenza",
+   "in_schema": true,
+   "low_text": false,
+   "pages": 2,
+   "path": "Galli Stefano 10/Fascicolo 2025-025/Sentenza 169.pdf",
+   "sha256": "af166fbc30cda081798897c6fd566b4a71e1eb555e0c201297701b1dd290cd2e",
+   "split": "dev",
+   "type": "pdf-text"
+  },
+  {
+   "act": "contratto",
+   "in_schema": true,
+   "low_text": false,
+   "pages": 4,
+   "path": "Gentile Paola 03/Fascicolo 2023-001/Contratto di fornitura 002.pdf",
+   "sha256": "2ddfb54f5fe0f46336ee3258736f518aecadc1bc27e471d1e22033169080cb5d",
+   "split": "dev",
+   "type": "pdf-text"
+  },
+  {
+   "act": "contratto",
+   "in_schema": true,
+   "low_text": false,
+   "pages": 4,
+   "path": "Gentile Paola 03/Fascicolo 2023-009/Contratto di fornitura 062.pdf",
+   "sha256": "baee8595afdff063c1368976f9e18dba6d97aa2cfc263b24f9e4d1269fbf26f7",
+   "split": "dev",
+   "type": "pdf-text"
+  },
+  {
+   "act": "contratto",
+   "in_schema": true,
+   "low_text": false,
+   "pages": 4,
+   "path": "Gentile Paola 03/Fascicolo 2023-018/Contratto di fornitura 122.pdf",
+   "sha256": "267252474706c1d02369a8da12a750098369e9b2ebcce4f7b59b44f4ee57a525",
+   "split": "dev",
+   "type": "pdf-text"
+  },
+  {
+   "act": "contratto",
+   "in_schema": true,
+   "low_text": false,
+   "pages": null,
+   "path": "Gentile Paola 03/Fascicolo 2023-027/Contratto di fornitura 182.docx",
+   "sha256": "379e3697b030e1820494a4575055d88c232470cff21b4990a6d6668ae7275b6f",
+   "split": "dev",
+   "type": "docx"
+  },
+  {
+   "act": "contratto",
+   "in_schema": true,
+   "low_text": false,
+   "pages": 4,
+   "path": "Gentile Paola 03/Fascicolo 2024-004/Contratto di fornitura 022.pdf",
+   "sha256": "237794f09770847b71df3c14c353cc023f5625a887839fa7abb6fb62c5e62c1a",
+   "split": "holdout",
+   "type": "pdf-text"
+  },
+  {
+   "act": "contratto",
+   "in_schema": true,
+   "low_text": false,
+   "pages": 4,
+   "path": "Gentile Paola 03/Fascicolo 2024-012/Contratto di fornitura 082.pdf",
+   "sha256": "c25ef43d9ed86a1a4239fd3f1494485d02355978b2c09be11bc98c67c9edb6cd",
+   "split": "dev",
+   "type": "pdf-text"
+  },
+  {
+   "act": "contratto",
+   "in_schema": true,
+   "low_text": false,
+   "pages": 4,
+   "path": "Gentile Paola 03/Fascicolo 2024-021/Contratto di fornitura 142.pdf",
+   "sha256": "71af03612df62cda35a2156e18e320a4d309452ef019c6c396772c54fb6a5034",
+   "split": "dev",
+   "type": "pdf-text"
+  },
+  {
+   "act": "contratto",
+   "in_schema": true,
+   "low_text": false,
+   "pages": 4,
+   "path": "Gentile Paola 03/Fascicolo 2025-007/Contratto di fornitura 042.pdf",
+   "sha256": "05e718c30336320b01d8ec9113977fa5b0b322b0b9154459df1b773f3d62560b",
+   "split": "dev",
+   "type": "pdf-text"
+  },
+  {
+   "act": "contratto",
+   "in_schema": true,
+   "low_text": false,
+   "pages": 4,
+   "path": "Gentile Paola 03/Fascicolo 2025-024/Contratto di fornitura 162.pdf",
+   "sha256": "2e7b00199d3c444220543a9dd74628d57a1cab8a8c6005cee41e0167176ca0f6",
+   "split": "dev",
+   "type": "pdf-text"
+  },
+  {
+   "act": "contratto",
+   "in_schema": true,
+   "low_text": false,
+   "pages": 4,
+   "path": "Giordano Simone 08/Fascicolo 2023-002/Contratto di fornitura 007.pdf",
+   "sha256": "b772351c856c50d046c4c5c05b9080e38ecd0e7c395c652f545e90dd32cdfd99",
+   "split": "dev",
+   "type": "pdf-text"
+  },
+  {
+   "act": "contratto",
+   "in_schema": true,
+   "low_text": false,
+   "pages": 4,
+   "path": "Giordano Simone 08/Fascicolo 2023-010/Contratto di fornitura 067.pdf",
+   "sha256": "0b2856200f1f55c5520e249455305ff94826e812ac68ca4905b9fdddcd557b63",
+   "split": "dev",
+   "type": "pdf-text"
+  },
+  {
+   "act": "contratto",
+   "in_schema": true,
+   "low_text": false,
+   "pages": 4,
+   "path": "Giordano Simone 08/Fascicolo 2023-019/Contratto di fornitura 127.pdf",
+   "sha256": "2bddd57d65f792e0adae5dae8cd83900f4848cc945ab45c3980546ec44eb7412",
+   "split": "dev",
+   "type": "pdf-text"
+  },
+  {
+   "act": "contratto",
+   "in_schema": true,
+   "low_text": false,
+   "pages": null,
+   "path": "Giordano Simone 08/Fascicolo 2024-004/Contratto di fornitura 027.docx",
+   "sha256": "56a2f3034b99710597f95607c1fee932dc47e0332bff5250cef2b064c2fd1dfe",
+   "split": "dev",
+   "type": "docx"
+  },
+  {
+   "act": "contratto",
+   "in_schema": true,
+   "low_text": false,
+   "pages": 4,
+   "path": "Giordano Simone 08/Fascicolo 2024-013/Contratto di fornitura 087.pdf",
+   "sha256": "e16633b900b725b6925a5383190d6af1ebd7b9ea1e74548c65c0219841b2f214",
+   "split": "dev",
+   "type": "pdf-text"
+  },
+  {
+   "act": "contratto",
+   "in_schema": true,
+   "low_text": false,
+   "pages": 5,
+   "path": "Giordano Simone 08/Fascicolo 2024-022/Contratto di fornitura 147.pdf",
+   "sha256": "0a61caef13b90c278b677fbd6acb1fcd5346ecf133f80429853332c650e36914",
+   "split": "holdout",
+   "type": "pdf-text"
+  },
+  {
+   "act": "contratto",
+   "in_schema": true,
+   "low_text": false,
+   "pages": null,
+   "path": "Giordano Simone 08/Fascicolo 2025-007/Contratto di fornitura 047.docx",
+   "sha256": "6e33df296a8b1e5bd4541492b8edc18c25b0124454a71bbae725e3111d4f9cbd",
+   "split": "dev",
+   "type": "docx"
+  },
+  {
+   "act": "contratto",
+   "in_schema": true,
+   "low_text": false,
+   "pages": 4,
+   "path": "Giordano Simone 08/Fascicolo 2025-016/Contratto di fornitura 107.pdf",
+   "sha256": "698b419a3e4fb5b604e7103484602401d14fc34df8727a7486e9e52017d739cd",
+   "split": "dev",
+   "type": "pdf-text"
+  },
+  {
+   "act": "contratto",
+   "in_schema": true,
+   "low_text": false,
+   "pages": null,
+   "path": "Giordano Simone 08/Fascicolo 2025-024/Contratto di fornitura 167.docx",
+   "sha256": "1fbb70d648096637e13dd3b9c9934b1ca616bb47039eb4c73038bd54bf54084c",
+   "split": "dev",
+   "type": "docx"
+  },
+  {
+   "act": "sentenza",
+   "in_schema": true,
+   "low_text": false,
+   "pages": 3,
+   "path": "Leone Alessia 15/Fascicolo 2023-003/Sentenza 014.pdf",
+   "sha256": "18eb6e9791211ddf897a2d62ec3e109c20d11d41fdd0a2c752dc2007d065febc",
+   "split": "dev",
+   "type": "pdf-text"
+  },
+  {
+   "act": "sentenza",
+   "in_schema": true,
+   "low_text": false,
+   "pages": 2,
+   "path": "Leone Alessia 15/Fascicolo 2023-011/Sentenza 074.pdf",
+   "sha256": "2fab9de79fdc4fc6c2bdea51912093607c9237b72004057d2d0f7457a3a28f69",
+   "split": "dev",
+   "type": "pdf-text"
+  },
+  {
+   "act": "sentenza",
+   "in_schema": true,
+   "low_text": false,
+   "pages": 3,
+   "path": "Leone Alessia 15/Fascicolo 2023-020/Sentenza 134.pdf",
+   "sha256": "fa47706c7b4a5a0ded20ae9ae3a93777e219c3edc7afe78d1be4fbfc4d2399dd",
+   "split": "holdout",
+   "type": "pdf-text"
+  },
+  {
+   "act": "sentenza",
+   "in_schema": true,
+   "low_text": false,
+   "pages": 3,
+   "path": "Leone Alessia 15/Fascicolo 2023-028/Sentenza 194.pdf",
+   "sha256": "2db0600ccb26c143de59efcc3016ff5d70d8fd3573954973de9b385d8150f045",
+   "split": "dev",
+   "type": "pdf-text"
+  },
+  {
+   "act": "sentenza",
+   "in_schema": true,
+   "low_text": false,
+   "pages": 3,
+   "path": "Leone Alessia 15/Fascicolo 2024-014/Sentenza 094.pdf",
+   "sha256": "71286205d23d54cc8ed6505f67f6e0242018808db85f5cc79ba37df528c53320",
+   "split": "dev",
+   "type": "pdf-scan"
+  },
+  {
+   "act": "sentenza",
+   "in_schema": true,
+   "low_text": false,
+   "pages": 3,
+   "path": "Leone Alessia 15/Fascicolo 2024-023/Sentenza 154.pdf",
+   "sha256": "7508a254a0596ba0be3de4681b051573d0c45f59c57eaa4fa0e405dd62957626",
+   "split": "dev",
+   "type": "pdf-text"
+  },
+  {
+   "act": "sentenza",
+   "in_schema": true,
+   "low_text": false,
+   "pages": 2,
+   "path": "Leone Alessia 15/Fascicolo 2025-008/Sentenza 054.pdf",
+   "sha256": "129256c80b928a06af57ed6c5993dc63cb92b82d8b4c500dafaa0d3df86b5191",
+   "split": "dev",
+   "type": "pdf-scan"
+  },
+  {
+   "act": "sentenza",
+   "in_schema": true,
+   "low_text": false,
+   "pages": 3,
+   "path": "Leone Alessia 15/Fascicolo 2025-017/Sentenza 114.pdf",
+   "sha256": "47fe05ab92d4df80192c1dc3dee64a92a295ad1d6f0bbf0209084ca966951a56",
+   "split": "holdout",
+   "type": "pdf-text"
+  },
+  {
+   "act": "sentenza",
+   "in_schema": true,
+   "low_text": false,
+   "pages": 3,
+   "path": "Leone Alessia 15/Fascicolo 2025-025/Sentenza 174.pdf",
+   "sha256": "ccccb708145ae448e7129a435d9c602ef70e580796b6fc03a21de36421ad719f",
+   "split": "dev",
+   "type": "pdf-text"
+  },
+  {
+   "act": "citazione",
+   "in_schema": true,
+   "low_text": false,
+   "pages": 4,
+   "path": "Marini Roberto 16/Fascicolo 2023-003/Atto di citazione 015.pdf",
+   "sha256": "cb64773eafde7c352ab6f20cbc9b85f4d24c53c1d9f2aed514d3f48f8195a118",
+   "split": "dev",
+   "type": "pdf-text"
+  },
+  {
+   "act": "citazione",
+   "in_schema": true,
+   "low_text": false,
+   "pages": 4,
+   "path": "Marini Roberto 16/Fascicolo 2023-011/Atto di citazione 075.pdf",
+   "sha256": "2321486cfbf10bff9673e311c8f4f4b9ee1daeb75103234348cd610d1aa52020",
+   "split": "dev",
+   "type": "pdf-text"
+  },
+  {
+   "act": "citazione",
+   "in_schema": true,
+   "low_text": false,
+   "pages": 3,
+   "path": "Marini Roberto 16/Fascicolo 2023-020/Atto di citazione 135.pdf",
+   "sha256": "9b6174547ad2bda2a4e6423bc6e44ab35bf4246680e1d045a5659007af1897d3",
+   "split": "dev",
+   "type": "pdf-scan"
+  },
+  {
+   "act": "citazione",
+   "in_schema": true,
+   "low_text": false,
+   "pages": 3,
+   "path": "Marini Roberto 16/Fascicolo 2023-028/Atto di citazione 195.pdf",
+   "sha256": "135f768f2fe0303648aa9f17d70d29ec63d0ca0b826c37a44fbf82b56c8a0347",
+   "split": "holdout",
+   "type": "pdf-text"
+  },
+  {
+   "act": "citazione",
+   "in_schema": true,
+   "low_text": false,
+   "pages": 4,
+   "path": "Marini Roberto 16/Fascicolo 2024-006/Atto di citazione 035.pdf",
+   "sha256": "76861d50dc4f62d3bb7bd14d1d96695cddd99ad27a4c867e03b8fa6f5fc7a81f",
+   "split": "dev",
+   "type": "pdf-scan"
+  },
+  {
+   "act": "citazione",
+   "in_schema": true,
+   "low_text": false,
+   "pages": 3,
+   "path": "Marini Roberto 16/Fascicolo 2024-014/Atto di citazione 095.pdf",
+   "sha256": "337542b788f1306562e527fbfca532b8642d48c1219070a32aba3b4189b05665",
+   "split": "dev",
+   "type": "pdf-text"
+  },
+  {
+   "act": "citazione",
+   "in_schema": true,
+   "low_text": false,
+   "pages": 4,
+   "path": "Marini Roberto 16/Fascicolo 2024-023/Atto di citazione 155.pdf",
+   "sha256": "0dc17dc44aa069a7598a101aebae24f0d1e9585a60bd698dfce5a667c6d44344",
+   "split": "dev",
+   "type": "pdf-scan"
+  },
+  {
+   "act": "citazione",
+   "in_schema": true,
+   "low_text": false,
+   "pages": 3,
+   "path": "Marini Roberto 16/Fascicolo 2025-008/Atto di citazione 055.pdf",
+   "sha256": "2880206088c0d6e9c4cc095af8fd0c8393827a70d38dc0d1a7a117fbc3d02300",
+   "split": "dev",
+   "type": "pdf-scan"
+  },
+  {
+   "act": "citazione",
+   "in_schema": true,
+   "low_text": false,
+   "pages": 3,
+   "path": "Marini Roberto 16/Fascicolo 2025-017/Atto di citazione 115.pdf",
+   "sha256": "b260339c2ca7c091c38beb2926240bb0e6f7f4f585dd0d12ae0df007e531aa02",
+   "split": "holdout",
+   "type": "pdf-scan"
+  },
+  {
+   "act": "citazione",
+   "in_schema": true,
+   "low_text": false,
+   "pages": null,
+   "path": "Marini Roberto 16/Fascicolo 2025-026/Atto di citazione 175.docx",
+   "sha256": "480f73fe11f93749ca1e8cf5ed55bc11e04671e42cafc87d244b459381ada9c7",
+   "split": "dev",
+   "type": "docx"
+  },
+  {
+   "act": "citazione",
+   "in_schema": false,
+   "low_text": false,
+   "pages": 3,
+   "path": "Modelli/Atto di citazione 085.pdf",
+   "sha256": "f2874bad3e618a1c3c61d4c626a90c6bf3d5792e0d49e5ecb6241dd196e30ad4",
+   "split": "dev",
+   "type": "pdf-text"
+  },
+  {
+   "act": "contratto",
+   "in_schema": false,
+   "low_text": false,
+   "pages": null,
+   "path": "Modelli/Contratto di fornitura 017.docx",
+   "sha256": "8ac33aabac75831c9e72b30283fc6b22f0cd490bcae8832af37c471e3b042b1c",
+   "split": "holdout",
+   "type": "docx"
+  },
+  {
+   "act": "contratto",
+   "in_schema": false,
+   "low_text": false,
+   "pages": 4,
+   "path": "Modelli/Contratto di fornitura 187.pdf",
+   "sha256": "bffb4c4d13141be6fae2fbb719e21e8893db16230a67af9274ef51fc2c64e52b",
+   "split": "dev",
+   "type": "pdf-text"
+  },
+  {
+   "act": "diffida",
+   "in_schema": false,
+   "low_text": false,
+   "pages": 4,
+   "path": "Modelli/Diffida 153.pdf",
+   "sha256": "ed4b99f1e3503dc4b0d6204fdf650125060dd21a0910783ecc52bcfe59ab2567",
+   "split": "holdout",
+   "type": "pdf-scan"
+  },
+  {
+   "act": "decreto",
+   "in_schema": false,
+   "low_text": false,
+   "pages": 3,
+   "path": "Modelli/Ricorso per decreto ingiuntivo 051.pdf",
+   "sha256": "5fccbecc4f18962fe1a9742b7f645560532ff1f3a698da04caf2a75d9f5c231c",
+   "split": "dev",
+   "type": "pdf-text"
+  },
+  {
+   "act": "sentenza",
+   "in_schema": false,
+   "low_text": false,
+   "pages": 2,
+   "path": "Modelli/Sentenza 119.pdf",
+   "sha256": "5e5828f8bc0c50ce2b0d145d23d6f5ce143cca8b16c498fd7c0c94e22c8f494a",
+   "split": "holdout",
+   "type": "pdf-text"
+  },
+  {
+   "act": "diffida",
+   "in_schema": true,
+   "low_text": false,
+   "pages": 3,
+   "path": "Monti Alberto 04/Fascicolo 2023-001/Diffida 003.pdf",
+   "sha256": "60715d0e7d3a3b3cf966669eecfdd38ab031498ec9252c77e4fc5007651cd696",
+   "split": "dev",
+   "type": "pdf-scan"
+  },
+  {
+   "act": "diffida",
+   "in_schema": true,
+   "low_text": false,
+   "pages": 4,
+   "path": "Monti Alberto 04/Fascicolo 2023-010/Diffida 063.pdf",
+   "sha256": "a5b64a5ffb9d52d4a119c10d6d57b0004c4596234ac0a9a9953f61de1aa1ccd3",
+   "split": "dev",
+   "type": "pdf-text"
+  },
+  {
+   "act": "diffida",
+   "in_schema": true,
+   "low_text": false,
+   "pages": 3,
+   "path": "Monti Alberto 04/Fascicolo 2023-018/Diffida 123.pdf",
+   "sha256": "b0989406d77529f7ed72c459f50c8fc10ee0f62739a579e1d56305d5815bb4c2",
+   "split": "dev",
+   "type": "pdf-text"
+  },
+  {
+   "act": "diffida",
+   "in_schema": true,
+   "low_text": false,
+   "pages": null,
+   "path": "Monti Alberto 04/Fascicolo 2023-027/Diffida 183.docx",
+   "sha256": "45a15fa1faeae9db31ef63dcd94cc581996fa89beed8d3365cbc4a23df828eaf",
+   "split": "dev",
+   "type": "docx"
+  },
+  {
+   "act": "diffida",
+   "in_schema": true,
+   "low_text": false,
+   "pages": 3,
+   "path": "Monti Alberto 04/Fascicolo 2024-004/Diffida 023.pdf",
+   "sha256": "16df9ab2f1770cdee24c56ce3f1dd55bd16e2ce47bfec85e8c097d50fae1f9c4",
+   "split": "holdout",
+   "type": "pdf-text"
+  },
+  {
+   "act": "diffida",
+   "in_schema": true,
+   "low_text": false,
+   "pages": 3,
+   "path": "Monti Alberto 04/Fascicolo 2024-012/Diffida 083.pdf",
+   "sha256": "b92f4ca4ca8b88da1d96872adcd8e9dc9f31dce33ab73f26dde32397b75da4eb",
+   "split": "holdout",
+   "type": "pdf-scan"
+  },
+  {
+   "act": "diffida",
+   "in_schema": true,
+   "low_text": false,
+   "pages": 4,
+   "path": "Monti Alberto 04/Fascicolo 2024-021/Diffida 143.pdf",
+   "sha256": "2385ac3da63789f22470b7417cb0f7a2e632583cb502a7cb0defb5d0c019191a",
+   "split": "dev",
+   "type": "pdf-text"
+  },
+  {
+   "act": "diffida",
+   "in_schema": true,
+   "low_text": false,
+   "pages": 4,
+   "path": "Monti Alberto 04/Fascicolo 2025-007/Diffida 043.pdf",
+   "sha256": "53eb273651a8446045424dd08aba617a0496aefda0575c7d89ac73da51e45ff6",
+   "split": "dev",
+   "type": "pdf-text"
+  },
+  {
+   "act": "diffida",
+   "in_schema": true,
+   "low_text": false,
+   "pages": 3,
+   "path": "Monti Alberto 04/Fascicolo 2025-015/Diffida 103.pdf",
+   "sha256": "f84c151424eaf56fa03fe365f9c38cf152fbbc16f5a8040429ba1e31a6b21f1e",
+   "split": "holdout",
+   "type": "pdf-text"
+  },
+  {
+   "act": "diffida",
+   "in_schema": true,
+   "low_text": false,
+   "pages": 3,
+   "path": "Monti Alberto 04/Fascicolo 2025-024/Diffida 163.pdf",
+   "sha256": "aa8fcdd11fc5cffac16f0ffc0f1c3fec75014916a3921db1fae5146604b18e87",
+   "split": "dev",
+   "type": "pdf-text"
+  },
+  {
+   "act": "diffida",
+   "in_schema": true,
+   "low_text": false,
+   "pages": 4,
+   "path": "Pirrò Sara 09/Fascicolo 2023-002/Diffida 008.pdf",
+   "sha256": "80a1199087a5fdfe03ad19151b5450cf8f5ccc4869dd3ac523985b499e937316",
+   "split": "holdout",
+   "type": "pdf-text"
+  },
+  {
+   "act": "diffida",
+   "in_schema": true,
+   "low_text": false,
+   "pages": 3,
+   "path": "Pirrò Sara 09/Fascicolo 2023-019/Diffida 128.pdf",
+   "sha256": "611a8bbcb7e015f082058bf99b2d02bb2848f85c7aa8dfb39531bf6d9ce320cf",
+   "split": "dev",
+   "type": "pdf-scan"
+  },
+  {
+   "act": "diffida",
+   "in_schema": true,
+   "low_text": false,
+   "pages": null,
+   "path": "Pirrò Sara 09/Fascicolo 2023-027/Diffida 188.docx",
+   "sha256": "49ea3e96e194f412f3898c88300b8990fa85dfa301027150d83567aae97d0f5a",
+   "split": "holdout",
+   "type": "docx"
+  },
+  {
+   "act": "diffida",
+   "in_schema": true,
+   "low_text": false,
+   "pages": null,
+   "path": "Pirrò Sara 09/Fascicolo 2024-005/Diffida 028.docx",
+   "sha256": "425bbc573b148f4db335918e10c5f587c15344d2c427f38eee57ca0591ba6371",
+   "split": "dev",
+   "type": "docx"
+  },
+  {
+   "act": "diffida",
+   "in_schema": true,
+   "low_text": false,
+   "pages": 3,
+   "path": "Pirrò Sara 09/Fascicolo 2024-013/Diffida 088.pdf",
+   "sha256": "3ea8283db848c96f33135896d5e070823b06de509b547094c77d030c6c5902cf",
+   "split": "dev",
+   "type": "pdf-scan"
+  },
+  {
+   "act": "diffida",
+   "in_schema": true,
+   "low_text": false,
+   "pages": 3,
+   "path": "Pirrò Sara 09/Fascicolo 2024-022/Diffida 148.pdf",
+   "sha256": "30c9c9d546e521da1d706572db800784c7e4c2408278b9c9e180b88a1e9ed7c6",
+   "split": "dev",
+   "type": "pdf-scan"
+  },
+  {
+   "act": "diffida",
+   "in_schema": true,
+   "low_text": false,
+   "pages": null,
+   "path": "Pirrò Sara 09/Fascicolo 2025-007/Diffida 048.docx",
+   "sha256": "2806e221a175f2ec2701c020d42785700bd0468d0047e691bc92de06e1e8ab3e",
+   "split": "dev",
+   "type": "docx"
+  },
+  {
+   "act": "diffida",
+   "in_schema": true,
+   "low_text": false,
+   "pages": 3,
+   "path": "Pirrò Sara 09/Fascicolo 2025-016/Diffida 108.pdf",
+   "sha256": "c4eaf3982a3c171e7647e6f8a2f475d86b8b71fafeabad894c51ed3147e2d03b",
+   "split": "dev",
+   "type": "pdf-text"
+  },
+  {
+   "act": "diffida",
+   "in_schema": true,
+   "low_text": false,
+   "pages": 4,
+   "path": "Pirrò Sara 09/Fascicolo 2025-025/Diffida 168.pdf",
+   "sha256": "488535910e24df173baaf305cb7fc5ced8d0bcfd9e4891dc21194674e7e046c9",
+   "split": "dev",
+   "type": "pdf-scan"
+  },
+  {
+   "act": "decreto",
+   "in_schema": false,
+   "low_text": false,
+   "pages": null,
+   "path": "Ricorso per decreto ingiuntivo 136.docx",
+   "sha256": "a2dbfba90dddd5bfb1a7e3a8dcb768044a0733354e848ca3effe9997cebff7c2",
+   "split": "dev",
+   "type": "docx"
+  },
+  {
+   "act": "sentenza",
+   "in_schema": false,
+   "low_text": false,
+   "pages": 3,
+   "path": "Sentenza 034.pdf",
+   "sha256": "be94f13e9fb89a961d00010aaaec70b1eb5289b70faba2487b9e78f07da3e0f8",
+   "split": "dev",
+   "type": "pdf-scan"
+  },
+  {
+   "act": "sentenza",
+   "in_schema": true,
+   "low_text": false,
+   "pages": 3,
+   "path": "Serra Franco 20/Fascicolo 2023-003/Sentenza 019.pdf",
+   "sha256": "4ee4290ace81c997529f34ac17e4b2b38a24d18adc33bebe8a3ec1ee2e3aaeb3",
+   "split": "dev",
+   "type": "pdf-text"
+  },
+  {
+   "act": "sentenza",
+   "in_schema": true,
+   "low_text": false,
+   "pages": 3,
+   "path": "Serra Franco 20/Fascicolo 2023-012/Sentenza 079.pdf",
+   "sha256": "0f468f6b081183f1280cd22d2d697f15c483d3b25d87448f7379897d737a0ef3",
+   "split": "dev",
+   "type": "pdf-text"
+  },
+  {
+   "act": "sentenza",
+   "in_schema": true,
+   "low_text": false,
+   "pages": 3,
+   "path": "Serra Franco 20/Fascicolo 2023-020/Sentenza 139.pdf",
+   "sha256": "7fb4a4ec071d9e91ecb37921464fb8e75409c1bfd343346014069b605fc58758",
+   "split": "dev",
+   "type": "pdf-text"
+  },
+  {
+   "act": "sentenza",
+   "in_schema": true,
+   "low_text": false,
+   "pages": null,
+   "path": "Serra Franco 20/Fascicolo 2023-029/Sentenza 199.docx",
+   "sha256": "a86361b09e99fe29974793669bb9270651a1b3acf9728f8b1b7160e09a6c7b1b",
+   "split": "dev",
+   "type": "docx"
+  },
+  {
+   "act": "sentenza",
+   "in_schema": true,
+   "low_text": false,
+   "pages": null,
+   "path": "Serra Franco 20/Fascicolo 2024-006/Sentenza 039.docx",
+   "sha256": "68a5c0bf1bd9deec373dd9f3dfcd6ef2def2638a6ad45523e5c21eb04605ba91",
+   "split": "dev",
+   "type": "docx"
+  },
+  {
+   "act": "sentenza",
+   "in_schema": true,
+   "low_text": false,
+   "pages": null,
+   "path": "Serra Franco 20/Fascicolo 2024-015/Sentenza 099.docx",
+   "sha256": "4c839299a4032f0b64252637982a3b760f8b9d3ac91b2ff779324c9fea16ce4c",
+   "split": "dev",
+   "type": "docx"
+  },
+  {
+   "act": "sentenza",
+   "in_schema": true,
+   "low_text": false,
+   "pages": null,
+   "path": "Serra Franco 20/Fascicolo 2024-023/Sentenza 159.docx",
+   "sha256": "fe894e42cdc1f6d70d61547f85761386b29034af04858fe7414994642cf64337",
+   "split": "dev",
+   "type": "docx"
+  },
+  {
+   "act": "sentenza",
+   "in_schema": true,
+   "low_text": false,
+   "pages": 3,
+   "path": "Serra Franco 20/Fascicolo 2025-009/Sentenza 059.pdf",
+   "sha256": "5a4714c57ff291cedfe59874a1ae03b19a9cd913189207b4f408037b0d1934d1",
+   "split": "dev",
+   "type": "pdf-text"
+  },
+  {
+   "act": "sentenza",
+   "in_schema": true,
+   "low_text": false,
+   "pages": null,
+   "path": "Serra Franco 20/Fascicolo 2025-026/Sentenza 179.docx",
+   "sha256": "419d64b342cef7e93d5d28c4fd84998e5b869338781404ab4599c3c7335019dc",
+   "split": "dev",
+   "type": "docx"
+  },
+  {
+   "act": "decreto",
+   "in_schema": true,
+   "low_text": false,
+   "pages": 4,
+   "path": "Tirò Maria 17/Fascicolo 2023-003/Ricorso per decreto ingiuntivo 016.pdf",
+   "sha256": "8d89e491ef79b172b68e0b2f8ac2c61d3f57789fa63f16edfe026362f72f6360",
+   "split": "dev",
+   "type": "pdf-text"
+  },
+  {
+   "act": "decreto",
+   "in_schema": true,
+   "low_text": false,
+   "pages": 4,
+   "path": "Tirò Maria 17/Fascicolo 2023-011/Ricorso per decreto ingiuntivo 076.pdf",
+   "sha256": "3980dc457fcd7276264d7221f708bd0a355711f5f1d33cba49e3d9ec076e969e",
+   "split": "dev",
+   "type": "pdf-scan"
+  },
+  {
+   "act": "decreto",
+   "in_schema": true,
+   "low_text": false,
+   "pages": 3,
+   "path": "Tirò Maria 17/Fascicolo 2023-029/Ricorso per decreto ingiuntivo 196.pdf",
+   "sha256": "2c3c958746b81da5b532b96437c58d79247a481d21dc4f6c1ee9e0d7b2622436",
+   "split": "dev",
+   "type": "pdf-text"
+  },
+  {
+   "act": "decreto",
+   "in_schema": true,
+   "low_text": false,
+   "pages": 3,
+   "path": "Tirò Maria 17/Fascicolo 2024-006/Ricorso per decreto ingiuntivo 036.pdf",
+   "sha256": "b44354bedd193a15b7af7a9b227d892fdb4d1f354f5117a5fe12d57e064a1ac1",
+   "split": "holdout",
+   "type": "pdf-text"
+  },
+  {
+   "act": "decreto",
+   "in_schema": true,
+   "low_text": false,
+   "pages": 4,
+   "path": "Tirò Maria 17/Fascicolo 2024-014/Ricorso per decreto ingiuntivo 096.pdf",
+   "sha256": "be9e852f07692624be23ead4e4118d52693b20146798062bb8379f4c7a49ffa7",
+   "split": "holdout",
+   "type": "pdf-text"
+  },
+  {
+   "act": "decreto",
+   "in_schema": true,
+   "low_text": false,
+   "pages": 3,
+   "path": "Tirò Maria 17/Fascicolo 2024-023/Ricorso per decreto ingiuntivo 156.pdf",
+   "sha256": "0de8fc02aa27d85dac360d55cefb289825e4d480eff388a1ce2065215546f071",
+   "split": "dev",
+   "type": "pdf-text"
+  },
+  {
+   "act": "decreto",
+   "in_schema": true,
+   "low_text": false,
+   "pages": 3,
+   "path": "Tirò Maria 17/Fascicolo 2025-009/Ricorso per decreto ingiuntivo 056.pdf",
+   "sha256": "dda63534ceef1c4782346822e044eed7a93a66685149bede754f873cb7e6965f",
+   "split": "dev",
+   "type": "pdf-scan"
+  },
+  {
+   "act": "decreto",
+   "in_schema": true,
+   "low_text": false,
+   "pages": 4,
+   "path": "Tirò Maria 17/Fascicolo 2025-017/Ricorso per decreto ingiuntivo 116.pdf",
+   "sha256": "18ef7706b7768586f106a7f495d57121554ccf75d72612f92e3149903983a340",
+   "split": "dev",
+   "type": "pdf-scan"
+  },
+  {
+   "act": "decreto",
+   "in_schema": true,
+   "low_text": false,
+   "pages": null,
+   "path": "Tirò Maria 17/Fascicolo 2025-026/Ricorso per decreto ingiuntivo 176.docx",
+   "sha256": "a2f202aee26cbf37b78f03c5bb4fc8447ccd1eb1e139421bfa669dfcac74ce69",
+   "split": "dev",
+   "type": "docx"
+  },
+  {
+   "act": "diffida",
+   "in_schema": true,
+   "low_text": false,
+   "pages": 4,
+   "path": "Verdi Sergio 14/Fascicolo 2023-002/Diffida 013.pdf",
+   "sha256": "40428f3be7f9c594ac6e4a6063a5b32217234482526a3743aedb8e3bb3fefa4f",
+   "split": "holdout",
+   "type": "pdf-text"
+  },
+  {
+   "act": "diffida",
+   "in_schema": true,
+   "low_text": false,
+   "pages": 3,
+   "path": "Verdi Sergio 14/Fascicolo 2023-011/Diffida 073.pdf",
+   "sha256": "5778cea6caf3ef036195d48af099e87e5d5afc56e676a03afa54def6988e1f8f",
+   "split": "dev",
+   "type": "pdf-text"
+  },
+  {
+   "act": "diffida",
+   "in_schema": true,
+   "low_text": false,
+   "pages": 3,
+   "path": "Verdi Sergio 14/Fascicolo 2023-020/Diffida 133.pdf",
+   "sha256": "20329bea6ade726ad679904756c7c7aa92f5ba78a6389cc4148133f479b257ce",
+   "split": "dev",
+   "type": "pdf-scan"
+  },
+  {
+   "act": "diffida",
+   "in_schema": true,
+   "low_text": true,
+   "pages": 1,
+   "path": "Verdi Sergio 14/Fascicolo 2023-028/Diffida 193.pdf",
+   "sha256": "f24b54142cd5a55e015a362951e4a4af36d4d28b9cea7651e9f25707a1d05901",
+   "split": "dev",
+   "type": "pdf-scan"
+  },
+  {
+   "act": "diffida",
+   "in_schema": true,
+   "low_text": false,
+   "pages": 4,
+   "path": "Verdi Sergio 14/Fascicolo 2024-005/Diffida 033.pdf",
+   "sha256": "55bfdd51277b08c08f096bb36b648529d41f9c2635fe9f0837aaf1a85982debc",
+   "split": "dev",
+   "type": "pdf-text"
+  },
+  {
+   "act": "diffida",
+   "in_schema": true,
+   "low_text": false,
+   "pages": null,
+   "path": "Verdi Sergio 14/Fascicolo 2024-014/Diffida 093.docx",
+   "sha256": "7ccb4a55ca0567c8493e38b12d99766222ae9c6c6a0e348e8a372a6a70f263be",
+   "split": "dev",
+   "type": "docx"
+  },
+  {
+   "act": "diffida",
+   "in_schema": true,
+   "low_text": false,
+   "pages": null,
+   "path": "Verdi Sergio 14/Fascicolo 2025-008/Diffida 053.docx",
+   "sha256": "4397d0bf23b89312a8f57bb4646e2997cb0671e4a51f703dbee732cee5f04949",
+   "split": "holdout",
+   "type": "docx"
+  },
+  {
+   "act": "diffida",
+   "in_schema": true,
+   "low_text": false,
+   "pages": 3,
+   "path": "Verdi Sergio 14/Fascicolo 2025-017/Diffida 113.pdf",
+   "sha256": "6ee9c5e0264c8e06b678be765f78c96e1fcd2e9ca5a8120a218de9511e940d5f",
+   "split": "dev",
+   "type": "pdf-text"
+  },
+  {
+   "act": "diffida",
+   "in_schema": true,
+   "low_text": false,
+   "pages": null,
+   "path": "Verdi Sergio 14/Fascicolo 2025-025/Diffida 173.docx",
+   "sha256": "ea865c8ab2511c01fd4200903b36ad9e88cc30733524d0d9911621682b231bd8",
+   "split": "holdout",
+   "type": "docx"
+  },
+  {
+   "act": "diffida",
+   "in_schema": true,
+   "low_text": false,
+   "pages": 4,
+   "path": "Vitale Franco 19/Fascicolo 2023-003/Diffida 018.pdf",
+   "sha256": "b6fb263e512651a7a155ddf6903fcf537b90be352f3c6b9666f17e32e0acf4f3",
+   "split": "dev",
+   "type": "pdf-text"
+  },
+  {
+   "act": "diffida",
+   "in_schema": true,
+   "low_text": false,
+   "pages": 3,
+   "path": "Vitale Franco 19/Fascicolo 2023-012/Diffida 078.pdf",
+   "sha256": "bdd4c77a2950fa976a3f380b2dc480f78ffd32321e1b392f8d6546a8f4c0ced6",
+   "split": "holdout",
+   "type": "pdf-text"
+  },
+  {
+   "act": "diffida",
+   "in_schema": true,
+   "low_text": false,
+   "pages": 4,
+   "path": "Vitale Franco 19/Fascicolo 2023-020/Diffida 138.pdf",
+   "sha256": "db7fba06c81155388383444cb2faf5082f9ed5b32b3c811ceb6e531d7117f2bb",
+   "split": "holdout",
+   "type": "pdf-scan"
+  },
+  {
+   "act": "diffida",
+   "in_schema": true,
+   "low_text": false,
+   "pages": null,
+   "path": "Vitale Franco 19/Fascicolo 2023-029/Diffida 198.docx",
+   "sha256": "23ed5280335b185e637484def7157beef928a467baeb39c81bada272bbab9a33",
+   "split": "dev",
+   "type": "docx"
+  },
+  {
+   "act": "diffida",
+   "in_schema": true,
+   "low_text": false,
+   "pages": 3,
+   "path": "Vitale Franco 19/Fascicolo 2024-006/Diffida 038.pdf",
+   "sha256": "9daa662d1fd07cd29ad7d4be843b54a442f5bfc5c925527bdb8887f47bd4b825",
+   "split": "dev",
+   "type": "pdf-scan"
+  },
+  {
+   "act": "diffida",
+   "in_schema": true,
+   "low_text": false,
+   "pages": null,
+   "path": "Vitale Franco 19/Fascicolo 2024-015/Diffida 098.docx",
+   "sha256": "920bf5a90987d22e43f24ff58cc7629278bfa5f122f4be4a099f9c919e1fa752",
+   "split": "holdout",
+   "type": "docx"
+  },
+  {
+   "act": "diffida",
+   "in_schema": true,
+   "low_text": false,
+   "pages": null,
+   "path": "Vitale Franco 19/Fascicolo 2024-023/Diffida 158.docx",
+   "sha256": "7e545269671b9832ac95c21fa29e2858e4d17e716e91c9edf3c44377b9f7e20a",
+   "split": "holdout",
+   "type": "docx"
+  },
+  {
+   "act": "diffida",
+   "in_schema": true,
+   "low_text": false,
+   "pages": 4,
+   "path": "Vitale Franco 19/Fascicolo 2025-009/Diffida 058.pdf",
+   "sha256": "5112591376b45a29993b5d1869450975991f5790310fa3c43456443a383bfcbd",
+   "split": "dev",
+   "type": "pdf-scan"
+  },
+  {
+   "act": "diffida",
+   "in_schema": true,
+   "low_text": false,
+   "pages": 3,
+   "path": "Vitale Franco 19/Fascicolo 2025-017/Diffida 118.pdf",
+   "sha256": "46852e8e7cce4d7ac7722194519c32318d0e8bdc5f1c780b1d7c9c04491f7134",
+   "split": "dev",
+   "type": "pdf-text"
+  },
+  {
+   "act": "diffida",
+   "in_schema": true,
+   "low_text": false,
+   "pages": 4,
+   "path": "Vitale Franco 19/Fascicolo 2025-026/Diffida 178.pdf",
+   "sha256": "43dde09693e2bff81039b10b6e36a16bea7a5ae2d0185479ccad8de1e3efefa2",
+   "split": "dev",
+   "type": "pdf-text"
+  }
+ ],
+ "schema_version": 1,
+ "seed": 8008,
+ "synthetic": true
+}

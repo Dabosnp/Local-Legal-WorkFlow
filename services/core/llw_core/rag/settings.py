@@ -1,0 +1,83 @@
+"""RAG settings (plan 008, step 4). No secrets: the worker never reads /run/secrets."""
+
+import json
+import logging
+import re
+import sys
+from pathlib import Path
+from typing import Any
+
+from pydantic import Field, ValidationError, field_validator, model_validator
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+_log = logging.getLogger("llw_core.rag.settings")
+_DIGEST = re.compile(r"^sha256:[0-9a-f]{64}$")
+_TAG = re.compile(r"^[a-z0-9][a-z0-9._/-]*:[A-Za-z0-9._-]+$")
+
+
+class RagSettings(BaseSettings):
+    model_config = SettingsConfigDict(extra="forbid")
+
+    archive_root: Path = Path("/archive")
+    index_dir: Path = Path("/data/rag-index")
+    archive_path_pattern: str = "{cliente}/{fascicolo}/**"
+    archive_scan_interval_s: int = Field(default=60, ge=1)
+    stability_window_s: int = Field(default=30, ge=0)
+    embed_model: str = "bge-m3:567m"
+    embed_model_digest: str = ""
+    models_lock_path: Path = Path("/app/models.lock.json")
+    embed_batch_size: int = Field(default=16, ge=1, le=256)
+    rag_num_threads: int = Field(default=4, ge=1, le=64)
+    max_file_mb: int = Field(default=100, ge=1)
+    max_pages: int = Field(default=2000, ge=1)
+    doc_timeout_s: int = Field(default=900, ge=1)
+    low_text_chars_per_page: int = Field(default=200, ge=1)
+    chunk_max_tokens: int = Field(default=512, ge=100, le=2000)
+    table_structure: bool = False
+    # Docling layout model and bge-m3 tokenizer (included in the image, DOCLING_ARTIFACTS_PATH).
+    docling_artifacts_path: Path = Path("/app/models")
+    ocr_enabled: bool = True
+    ollama_url: str = "http://ollama:11434"
+
+    @field_validator("embed_model")
+    @classmethod
+    def _pinned_tag(cls, value: str) -> str:
+        # D9 (INV-6): an explicit tag is required, `latest` and a bare name are rejected.
+        if not _TAG.match(value) or value.endswith(":latest"):
+            raise ValueError("embed model must carry an explicit tag")
+        return value
+
+    @field_validator("embed_model_digest")
+    @classmethod
+    def _digest_format(cls, value: str) -> str:
+        if value and not _DIGEST.match(value):
+            raise ValueError("digest must be sha256:<64 hex>")
+        return value
+
+    @model_validator(mode="after")
+    def _digest_from_lock(self) -> "RagSettings":
+        if not self.embed_model_digest:
+            self.embed_model_digest = _digest_from_lock(self.models_lock_path, self.embed_model)
+        return self
+
+
+def _digest_from_lock(path: Path, model: str) -> str:
+    try:
+        data: dict[str, Any] = json.loads(path.read_text(encoding="utf-8"))
+        digest = str(data["models"][model]["digest"])
+    except (OSError, ValueError, KeyError, TypeError):
+        return ""
+    return digest if _DIGEST.match(digest) else ""
+
+
+def load_rag_settings() -> RagSettings:
+    """Build the settings or exit(1) logging only field names and error types."""
+    try:
+        return RagSettings()
+    except ValidationError as exc:
+        for err in exc.errors(include_input=False, include_url=False, include_context=False):
+            _log.error(
+                "rag_settings_invalid",
+                extra={"check": ".".join(str(p) for p in err["loc"]), "error_type": err["type"]},
+            )
+        sys.exit(1)

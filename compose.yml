@@ -92,10 +92,17 @@ services:
       CLOUD_TIMEOUT_S: ${CLOUD_TIMEOUT_S:-120}
       DRAFT_TTL_S: ${DRAFT_TTL_S:-86400}
       PREVIEW_LEGEND: ${PREVIEW_LEGEND:-true}
+      # RAG ingestion (plan 008): no secrets here, defaults in llw_core/rag/settings.py.
+      ARCHIVE_PATH_PATTERN: ${ARCHIVE_PATH_PATTERN:-{cliente}/{fascicolo}/**}
+      ARCHIVE_SCAN_INTERVAL_S: ${ARCHIVE_SCAN_INTERVAL_S:-60}
+      # The embedding model is fixed by config/ollama/models.lock.json, not by .env (INV-6).
+      RAG_NUM_THREADS: ${RAG_NUM_THREADS:-4}
     secrets: [litellm_master_key, core_internal_key, audit_db_key]
     volumes:
       - core-data:/data/core
       - rag-index:/data/rag-index
+      # Pinned embedding model (tag and digest), read-only: the single source of truth (INV-6).
+      - ./config/ollama/models.lock.json:/app/models.lock.json:ro
       - type: bind
         source: ${ARCHIVE_PATH:-./archive-default}
         target: /archive
@@ -109,7 +116,8 @@ services:
       anonymizer: {condition: service_healthy}
       ollama: {condition: service_healthy}
       litellm: {condition: service_healthy}
-    mem_limit: 1g
+    # 4g (plan 008, D16): Docling and PyTorch CPU in the ingestion worker.
+    mem_limit: 4g
 
   anonymizer:
     <<: *hardening

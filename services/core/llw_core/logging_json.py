@@ -31,6 +31,17 @@ ALLOWED_FIELDS = (
     "draft_id",
     "audit_seq",
     "cost_usd",
+    # plan 008 (RAG ingestion): identifiers and counts only, never paths or names.
+    "doc_id",
+    "pages",
+    "chunks",
+    "queued",
+    "indexed",
+    "failed",
+    "deleted",
+    "renamed",
+    "skipped",
+    "unchanged",
 )
 
 

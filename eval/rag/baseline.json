@@ -1,0 +1,23 @@
+{
+ "dev": {
+  "schema_version": 1,
+  "split": "dev",
+  "counts": {
+   "questions": 36,
+   "chunks": 1484,
+   "failed": 2,
+   "skipped": 1
+  },
+  "metrics": {
+   "chunk_coverage": 0.9615,
+   "page_accuracy": 0.9615,
+   "ocr_snippet_recall": 1.0,
+   "recall_at_5": 0.0,
+   "mrr": 0.0,
+   "low_text_flagged": 1.0,
+   "doc_recall_at_10": 0.7778,
+   "fts_recall_at_5": 0.4444,
+   "fts_mrr": 0.2315
+  }
+ }
+}

@@ -15,6 +15,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from llw_core.api import admin as admin_api
 from llw_core.api import drafts as drafts_api
 from llw_core.api import openai_compat
+from llw_core.api import rag as rag_api
 from llw_core.audit.chain import AuditLog
 from llw_core.auth import key_digest
 from llw_core.cloud.anonymizer_client import AnonymizerClient
@@ -27,6 +28,8 @@ from llw_core.errors import CoreError, ErrorCode, error_response
 from llw_core.health import ClientFactory, default_client, router
 from llw_core.llm.ollama import OllamaClient
 from llw_core.logging_json import configure_logging
+from llw_core.rag.settings import RagSettings
+from llw_core.rag.supervisor import WorkerSupervisor
 from llw_core.settings import Settings, load_settings
 from storage.db import open_db
 from storage.field_cipher import FieldCipher, load_key
@@ -38,6 +41,9 @@ def create_app(
     settings: Settings | None = None,
     client_factory: ClientFactory = default_client,
     context_provider: ContextProvider | None = None,
+    start_rag_worker: bool = True,
+    rag_supervisor: WorkerSupervisor | None = None,
+    rag_settings: RagSettings | None = None,
 ) -> FastAPI:
     configure_logging()
     resolved = settings if settings is not None else load_settings()
@@ -81,7 +87,14 @@ def create_app(
 
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+        # Plan 008, D3/D19: the ingestion worker is a supervised child; its death never
+        # changes /health or /ready. Switched off only by this parameter (tests), not by env.
+        supervisor = (rag_supervisor or WorkerSupervisor()) if start_rag_worker else None
+        if supervisor is not None:
+            supervisor.start()
         yield
+        if supervisor is not None:
+            supervisor.stop()
         await ollama.aclose()
         await anonymizer.aclose()
         await close_gateway()
@@ -97,6 +110,7 @@ def create_app(
     app.state.audit = audit
     app.state.approver = approver
     app.state.drafts = drafts
+    app.state.rag_settings = rag_settings  # None: loaded lazily by the /rag routes
     # Only the digest is kept: the plaintext key is not stored in app.state.
     app.state.internal_key_digest = key_digest(
         app.state.settings.core_internal_key.get_secret_value()
@@ -162,6 +176,7 @@ def create_app(
     app.include_router(openai_compat.router)
     app.include_router(drafts_api.router)
     app.include_router(admin_api.router)
+    app.include_router(rag_api.router)
     return app
 
 

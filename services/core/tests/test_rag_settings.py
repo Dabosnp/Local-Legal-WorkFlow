@@ -1,0 +1,96 @@
+"""RagSettings (plan 008, step 4): defaults, validation, no secrets."""
+
+import json
+from pathlib import Path
+
+import pytest
+from pydantic import ValidationError
+
+from llw_core.rag.settings import RagSettings, load_rag_settings
+
+SECRET_FIELDS = ("secret", "password", "api_key", "_key", "auth_token")
+
+
+def test_defaults(monkeypatch: pytest.MonkeyPatch) -> None:
+    # Other tests point DOCLING_ARTIFACTS_PATH at the host cache for the whole session.
+    monkeypatch.delenv("DOCLING_ARTIFACTS_PATH", raising=False)
+    s = RagSettings()
+    assert s.archive_root == Path("/archive")
+    assert s.index_dir == Path("/data/rag-index")
+    assert s.archive_path_pattern == "{cliente}/{fascicolo}/**"
+    assert s.archive_scan_interval_s == 60
+    assert s.stability_window_s == 30
+    assert s.embed_model == "bge-m3:567m"
+    assert s.max_file_mb == 100
+    assert s.max_pages == 2000
+    assert s.doc_timeout_s == 900
+    assert s.chunk_max_tokens == 512
+    assert s.table_structure is False
+    assert s.rag_num_threads == 4
+    assert s.docling_artifacts_path == Path("/app/models") and s.ocr_enabled is True
+
+
+def test_no_secret_fields_and_extra_forbidden() -> None:
+    for name in RagSettings.model_fields:
+        assert not any(word in name for word in SECRET_FIELDS)
+    assert RagSettings.model_config.get("extra") == "forbid"
+    assert not RagSettings.model_config.get("secrets_dir")
+
+
+def test_env_overrides(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("ARCHIVE_SCAN_INTERVAL_S", "120")
+    monkeypatch.setenv("RAG_NUM_THREADS", "2")
+    monkeypatch.setenv("EMBED_MODEL", "bge-m3:567m")
+    s = RagSettings()
+    assert (s.archive_scan_interval_s, s.rag_num_threads) == (120, 2)
+
+
+@pytest.mark.parametrize(
+    ("name", "value"),
+    [
+        ("ARCHIVE_SCAN_INTERVAL_S", "0"),
+        ("RAG_NUM_THREADS", "-1"),
+        ("CHUNK_MAX_TOKENS", "50"),
+        ("MAX_FILE_MB", "0"),
+        ("EMBED_BATCH_SIZE", "0"),
+        ("EMBED_MODEL", ""),
+        ("EMBED_MODEL", "bge-m3"),
+        ("EMBED_MODEL", "bge-m3:latest"),
+    ],
+)
+def test_invalid_values_rejected(monkeypatch: pytest.MonkeyPatch, name: str, value: str) -> None:
+    monkeypatch.setenv(name, value)
+    with pytest.raises(ValidationError):
+        RagSettings()
+
+
+def test_invalid_values_exit_with_field_names_only(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    monkeypatch.setenv("RAG_NUM_THREADS", "MARKER-PII-3f2a")
+    with pytest.raises(SystemExit) as exc:
+        load_rag_settings()
+    assert exc.value.code == 1
+    text = " ".join(
+        f"{r.getMessage()} {getattr(r, 'check', '')} {getattr(r, 'error_type', '')}"
+        for r in caplog.records
+    )
+    if "MARKER-PII-3f2a" in text:
+        pytest.fail("value echoed in the log")
+    assert "rag_num_threads" in text
+
+
+def test_digest_comes_from_lock_file(tmp_path: Path) -> None:
+    digest = "sha256:" + "ab" * 32
+    lock = tmp_path / "models.lock.json"
+    lock.write_text(
+        json.dumps({"models": {"bge-m3:567m": {"digest": digest, "license": "MIT"}}}),
+        encoding="utf-8",
+    )
+    assert RagSettings(models_lock_path=lock).embed_model_digest == digest
+    assert RagSettings(models_lock_path=tmp_path / "missing.json").embed_model_digest == ""
+
+
+def test_digest_format_checked() -> None:
+    with pytest.raises(ValidationError):
+        RagSettings(embed_model_digest="sha256:short")

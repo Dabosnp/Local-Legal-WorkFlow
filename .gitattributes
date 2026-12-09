@@ -10,3 +10,5 @@ eval/anonymization/probe/** text eol=lf
 eval/anonymization/probe2/** text eol=lf
 eval/anonymization/holdout_v2/** text eol=lf
 eval/anonymization/holdout_v2_entities.json text eol=lf
+# Manifest and gold set of the RAG corpus (plan 008): compared byte for byte with the generator.
+eval/rag/*.json text eol=lf

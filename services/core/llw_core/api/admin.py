@@ -1,7 +1,7 @@
 """Admin routes (INV-8): internal key AND Open WebUI admin role.
 
-`/rag/status` and `/rag/reindex` arrive with the RAG plan; `/audit/export` is the first real
-admin endpoint (plan 007).
+`/audit/export` (plan 007) lives here; `/rag/status` and `/rag/reindex` (plan 008) are in
+`llw_core.api.rag`, built from `make_admin_router`.
 """
 
 import logging

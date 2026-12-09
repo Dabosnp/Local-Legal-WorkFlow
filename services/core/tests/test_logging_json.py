@@ -78,3 +78,19 @@ def test_chat_fields_are_whitelisted() -> None:
     data = json.loads(stream.getvalue())
     for name, value in fields.items():
         assert data[name] == value
+
+
+def test_rag_fields_are_whitelisted() -> None:
+    stream = io.StringIO()
+    fields = {
+        "doc_id": 7, "pages": 3, "chunks": 9, "queued": 2, "indexed": 5, "failed": 1,
+        "deleted": 1, "renamed": 1, "skipped": 4, "unchanged": 10,
+    }  # fmt: skip
+    _logger(stream).info("rag_scan", extra=fields)
+    data = json.loads(stream.getvalue())
+    for name, value in fields.items():
+        assert data[name] == value
+    stream = io.StringIO()
+    _logger(stream).info("rag_scan", extra={"rel_path": "Cliente X/a.pdf", "cliente": "X"})
+    if "Cliente" in stream.getvalue():
+        pytest.fail("path or client name logged")
