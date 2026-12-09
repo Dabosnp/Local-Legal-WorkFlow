@@ -7,7 +7,7 @@ import sys
 from pathlib import Path
 from typing import Any
 
-from pydantic import Field, ValidationError, field_validator, model_validator
+from pydantic import AliasChoices, Field, ValidationError, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 _log = logging.getLogger("llw_core.rag.settings")
@@ -38,6 +38,19 @@ class RagSettings(BaseSettings):
     docling_artifacts_path: Path = Path("/app/models")
     ocr_enabled: bool = True
     ollama_url: str = "http://ollama:11434"
+    # Retrieval (plan 009, D1-D4). The relevance threshold is provisional: tuned on the dev
+    # gold set at step 15 of the plan.
+    top_k: int = Field(default=6, ge=1, le=20)
+    retrieval_candidates: int = Field(default=30, ge=1, le=200)
+    rrf_k: int = Field(default=60, ge=1)
+    relevance_min_similarity: float = Field(
+        default=0.45, ge=0.0, le=1.0,
+        validation_alias=AliasChoices("RELEVANCE_THRESHOLD", "relevance_min_similarity"),
+    )  # fmt: skip
+    context_max_chars: int = Field(default=12_000, ge=1_000, le=100_000)
+    query_max_chars: int = Field(default=2_000, ge=1, le=20_000)
+    rerank_enabled: bool = False
+    query_embed_timeout_s: float = Field(default=10.0, gt=0, le=120)
 
     @field_validator("embed_model")
     @classmethod
@@ -53,6 +66,20 @@ class RagSettings(BaseSettings):
         if value and not _DIGEST.match(value):
             raise ValueError("digest must be sha256:<64 hex>")
         return value
+
+    @field_validator("rerank_enabled")
+    @classmethod
+    def _no_reranker_yet(cls, value: bool) -> bool:
+        # ADR 013 (D2): no reranker model in this phase; enabling it is a configuration error.
+        if value:
+            raise ValueError("no reranker is available")
+        return value
+
+    @model_validator(mode="after")
+    def _candidates_cover_top_k(self) -> "RagSettings":
+        if self.retrieval_candidates < self.top_k:
+            raise ValueError("retrieval_candidates must be at least top_k")
+        return self
 
     @model_validator(mode="after")
     def _digest_from_lock(self) -> "RagSettings":
