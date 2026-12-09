@@ -389,6 +389,14 @@ class StateDB:
             row["id"], row["expected_count"], row["requested_by"], row["requested_at"], None
         )
 
+    def abandon_taken_confirmations(self) -> int:
+        """After a crash: a confirmation taken but never finished is closed as ``stale``."""
+        cur = self.connection.execute(
+            "UPDATE deletion_confirmations SET outcome='stale' "
+            "WHERE taken_at IS NOT NULL AND outcome IS NULL"
+        )
+        return cur.rowcount
+
     def finish_deletion_confirmation(self, confirmation_id: int, outcome: str) -> None:
         if outcome not in DELETION_OUTCOMES:
             raise ValueError("unknown outcome")

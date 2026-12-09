@@ -48,6 +48,10 @@ class ScanResult:
     duration_ms: int = 0
     deleted_doc_ids: list[int] = field(default_factory=list)
     renamed_doc_ids: list[int] = field(default_factory=list)
+    # Documents missing while a mass deletion is paused (None outside a pause) and what
+    # happened to the admin confirmation given to this scan (None when there was none).
+    paused_deletions: int | None = None
+    confirmation_outcome: str | None = None  # applied | stale | not_paused
 
 
 def _ignored(name: str) -> bool:
@@ -99,9 +103,14 @@ class Scanner:
             raise _WalkIncompleteError from None
         return found
 
-    def scan(self) -> ScanResult:
+    def scan(self, confirmed_count: int | None = None) -> ScanResult:
+        """One scan. ``confirmed_count`` is an admin confirmation of a paused mass deletion
+        (plan 009, T-36): it applies only if exactly that many documents are missing now."""
         started = time.monotonic()
-        result = self._scan(ScanResult())
+        first = ScanResult()
+        if confirmed_count is not None:
+            first.confirmation_outcome = "not_paused"
+        result = self._scan(first, confirmed_count)
         result.duration_ms = int((time.monotonic() - started) * 1000)
         available = result.outcome != "archive_unavailable"
         self._state.set_worker_status(
@@ -109,6 +118,7 @@ class Scanner:
             last_scan_ms=result.duration_ms,
             archive_available=available,
             message_code=None if result.outcome == "ok" else result.outcome,
+            paused_deletions=result.paused_deletions,
         )
         _log.info(
             "rag_scan",
@@ -121,7 +131,7 @@ class Scanner:
         )  # fmt: skip
         return result
 
-    def _scan(self, result: ScanResult) -> ScanResult:
+    def _scan(self, result: ScanResult, confirmed_count: int | None = None) -> ScanResult:
         root = self._settings.archive_root
         if not root.is_dir():
             result.outcome = "archive_unavailable"
@@ -166,7 +176,7 @@ class Scanner:
             self._existing(doc, rel, size, mtime_ns, now_ns, window_ns, result)
         vanished = [d for d in live if d.doc_id not in seen]
         self._add_new(new_files, vanished, result)
-        self._handle_vanished(vanished, len(live), result)
+        self._handle_vanished(vanished, len(live), result, confirmed_count)
         return result
 
     def _try_hash(self, rel: str) -> str | None:
@@ -264,16 +274,22 @@ class Scanner:
             )
 
     def _handle_vanished(
-        self, vanished: list[DocRecord], live_count: int, result: ScanResult
-    ) -> None:
+        self, vanished: list[DocRecord], live_count: int, result: ScanResult,
+        confirmed_count: int | None = None,
+    ) -> None:  # fmt: skip
         if not vanished:
             return
         if (
             live_count >= MASS_DELETION_MIN_DOCS
             and len(vanished) / live_count > MASS_DELETION_RATIO
         ):
-            result.outcome = "mass_deletion_paused"
-            return
+            if confirmed_count is None or confirmed_count != len(vanished):
+                result.outcome = "mass_deletion_paused"
+                result.paused_deletions = len(vanished)
+                if confirmed_count is not None:
+                    result.confirmation_outcome = "stale"
+                return
+            result.confirmation_outcome = "applied"
         for doc in vanished:
             self._state.transition(doc.doc_id, "deleted")
             result.deleted_doc_ids.append(doc.doc_id)

@@ -128,8 +128,29 @@ class Worker:
     def run_once(self) -> None:
         """One cycle: recovery, scan, index housekeeping, reindex requests, queue."""
         self._state.recover_processing()
+        self._state.abandon_taken_confirmations()
+        confirmation = self._state.take_deletion_confirmation()
         self._beat(state="scanning", pid=os.getpid())
-        scan = self.scanner.scan()
+        try:
+            scan = (
+                self.scanner.scan()
+                if confirmation is None
+                else self.scanner.scan(confirmed_count=confirmation.expected_count)
+            )
+        except Exception:
+            if confirmation is not None:
+                self._state.finish_deletion_confirmation(confirmation.id, "stale")
+            raise
+        if confirmation is not None:
+            outcome = scan.confirmation_outcome or "not_paused"
+            self._state.finish_deletion_confirmation(confirmation.id, outcome)
+            _log.info(
+                "rag_deletions_confirmed",
+                extra={
+                    "count": scan.deleted if outcome == "applied" else 0, "outcome": outcome,
+                    "user_id": confirmation.requested_by,
+                },
+            )  # fmt: skip
         changed = bool(scan.deleted_doc_ids or scan.renamed_doc_ids)
         # A pending rebuild comes first: the guarded index refuses renames and deletions until
         # it is reset, and the rebuild re-creates every row from the state anyway.
@@ -141,7 +162,7 @@ class Worker:
             self._apply_delete(doc_id)
         self._purge_deleted()
         self._apply_reindex_requests()
-        indexed = self._process_queue()
+        indexed = self._process_queue(None if scan.outcome == "ok" else scan.outcome)
         if changed or indexed:
             self._refresh_index()
         status = self._state.get_worker_status()
@@ -205,12 +226,14 @@ class Worker:
 
     # queue ---------------------------------------------------------------------------------
 
-    def _process_queue(self) -> int:
+    def _process_queue(self, scan_code: str | None = None) -> int:
+        """``scan_code`` is the scanner's message (archive unavailable, paused mass deletion):
+        a healthy model must not hide it, a model problem takes precedence."""
         status = self._embedder.check_model()
         if status != "ok":
             self._state.set_worker_status(message_code=status)
             return 0
-        self._state.set_worker_status(message_code=None)
+        self._state.set_worker_status(message_code=scan_code)
         done = 0
         vanished: set[int] = set()  # not retried in this cycle: the next scan marks them deleted
         while not self._stop.is_set():

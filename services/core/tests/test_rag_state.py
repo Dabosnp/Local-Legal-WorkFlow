@@ -204,3 +204,13 @@ def test_deletion_confirmation_repr_has_no_user(db: StateDB) -> None:
     assert taken is not None
     if "MARKER-USER" in repr(taken):
         pytest.fail("user in repr")
+
+
+def test_taken_but_unfinished_confirmations_are_abandoned(db: StateDB) -> None:
+    db.add_deletion_confirmation(expected_count=4, requested_by="u")
+    assert db.abandon_taken_confirmations() == 0  # not taken yet: still waiting
+    assert db.take_deletion_confirmation() is not None
+    assert db.abandon_taken_confirmations() == 1  # the worker died before finishing
+    latest = db.latest_deletion_confirmation()
+    assert latest is not None and latest.outcome == "stale"
+    assert db.has_pending_deletion_confirmation() is False
