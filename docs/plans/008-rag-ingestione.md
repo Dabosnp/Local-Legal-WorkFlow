@@ -644,6 +644,16 @@ Gate (stack attivo, core ricostruito con il codice corretto):
 - Smoke `tests/integration/test_rag_ingest.py` (`LLW_RUNTIME_TESTS=1`): 2 passati in 157 s, con la nuova prova sul reindex di cartella.
 - `eval-rag`: non toccato (resta rosso per decisione dell'owner, DEBT T-33).
 
+### Correzioni dopo la review, round 3 limitato (2026-12-06, registrate il 2026-12-09)
+
+Round 3 limitato ai finding del round 2, autorizzato dall'owner. Test prima, poi correzione; un commit per gruppo (`c855756`, `d301237`, `b6b9af6`).
+
+- **Battito che solleva un'eccezione** (`convert.py`). Il battito ora è best effort: un'eccezione si registra con solo `error_type` e la conversione continua. Inoltre qualsiasi eccezione durante l'attesa della risposta chiude il processo figlio, così una risposta non resta mai in sospeso per il documento successivo. Test per entrambi i casi.
+- **Finestra di crash nella ricostruzione completa** (`worker.py`). I documenti si riaccodano prima di `reset()`: un crash in mezzo lascia il meta dell'indice diverso e la ricostruzione riparte al riavvio, invece di lasciare documenti `indexed` senza righe. Test.
+- **Test.** Controllo AST di `fsguard` più stretto e asserzione esplicita su `TIMEOUT` in `tests/security/test_archive_readonly.py`.
+
+Gate (2026-12-09, Docker spento all'inizio): `.un.ps1 test` pulito (core 415 passati e 2 saltati, anonymizer 325 passati); `.un.ps1 test-security` statici e unit 288 passati e 29 saltati. Runtime ed egress: vedi sotto.
+
 ## Esito review
 
 ### Round 1 - CHANGES REQUESTED (2026-12-06)
@@ -666,5 +676,13 @@ Finding e azioni:
 12. **INFO - nessuna uscita da `mass_deletion_paused`.** Non esiste una procedura: registrata come DEBT T-36 con la domanda per l'owner e richiamata in `docs/operations.md`.
 13. **INFO - `mark_reindex_done` codice morto.** Rimosso (con la riga nel test); `take_reindex_requests` documenta che `done_at` è impostato alla presa in carico.
 14. **INFO - `OSError` da `Popen` uccide il thread del supervisore.** Corretto: `try`, log con solo `error_type`, backoff esponenziale come per la morte del worker. Test.
+
+### Round 2 - CHANGES REQUESTED (2026-12-06)
+
+1. **HIGH - battito che solleva un'eccezione** lasciava il processo figlio di conversione con una risposta in sospeso: il documento successivo poteva ricevere il contenuto di quello precedente. Corretto nel round 3 (`c855756`).
+2. **MEDIUM - finestra di crash in `_rebuild_all`**: `reset()` prima del riaccodamento lasciava, dopo un crash, documenti `indexed` senza righe nell'indice. Corretto nel round 3 (`d301237`).
+3. **LOW - due test troppo larghi** (controllo AST di `fsguard`, asserzione su `TIMEOUT`). Corretti nel round 3 (`b6b9af6`).
+
+L'owner ha scelto un round 3 limitato a questi finding.
 
 (i round successivi sono compilati dal reviewer)
