@@ -1,6 +1,6 @@
 # 009 — RAG, retrieval e citazioni verificate: ricerca ibrida con pre-filtro, soglia di pertinenza, `archivio-locale` reale, archivio in modalità cloud, metriche di retrieval e ADR 007, conferma delle cancellazioni (fase 7)
 
-Stato: BOZZA
+Stato: APPROVATO (2026-12-09, dall'owner)
 Requisiti: F-43, F-44, F-45, F-46, F-47 (filtri cliente/fascicolo), F-49, F-50 (conferma delle cancellazioni, DEBT T-36), NF-02, NF-09, NF-11, NF-12, NF-14 (PRD) · Sezioni TRD: 1.2, 2.1, 2.5, 2.6 (Retrieval, Citazioni verificate, Modalità cloud), 3.3, 4.1b, 4.2, 5, 7, 8, 9
 Criticità: **critica** (permessi del RAG INV-8, citazioni INV-9, brani verso il cloud INV-11 e fail-closed INV-1, mapping INV-4, log INV-5, nuova colonna cifrata in `llw.db` (ADR 003), migrazioni di `llw.db` e `state.db`, endpoint admin che cancella brani dall'indice, modifica di un test di sicurezza (`test_egress.ps1`, DEBT T-37))
 Branch: `feat/009-rag-retrieval`, da `main` a `9fce867`
@@ -610,6 +610,10 @@ INV-9; NF-11, NF-12; TRD §7; WORKFLOW §4, §5.
 4. Un archivio svuotato davvero (zero file) resta `archive_unavailable` e non si conferma (D15): basta documentarlo, o serve un secondo comando?
 
 ## Log di implementazione
+
+### Approvazione (2026-12-09)
+
+L'owner ha approvato tutte le opzioni raccomandate D1–D24, la bozza di ADR 013 (accettata) e la struttura della bozza di ADR 007 (i numeri si accettano al passo 16). Scelte confermate esplicitamente: D2-A (nessun reranker in questo piano, decisione ripresa al passo 16 con le misure) e D10-A (nuovo modello `archivio-cloud-anonimizzato`; `studio-cloud-anonimizzato` resta senza archivio). Restano i punti di STOP dei passi 1 e 16.
 
 (compilato dall'implementer)
 
