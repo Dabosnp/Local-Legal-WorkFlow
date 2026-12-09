@@ -13,7 +13,7 @@ import pytest
 
 from llw_core.rag.access import AccessFilter, AllowAllFilter
 from llw_core.rag.chunking import Chunk
-from llw_core.rag.index import ChunkIndex, IndexSpec
+from llw_core.rag.index import ChunkIndex, ChunkReader, IndexSpec
 from llw_core.rag.state import StateDB
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -226,3 +226,102 @@ def test_confirm_deletions_with_admin_role_reaches_the_route(
     admin = {**headers, "X-OpenWebUI-User-Role": "admin"}
     r = client.post("/rag/confirm-deletions", json={"expected_count": 1}, headers=admin)
     assert r.status_code == 409 and r.json()["error"]["code"] == "rag_nothing_to_confirm"
+
+
+# --- reader part (plan 009, step 6; D14, D6): the API reads with a read-only reader -------------
+
+
+def _reader(tmp_path: Path) -> tuple[ChunkIndex, "ChunkReader"]:
+    state = StateDB(tmp_path / "state.db", index_dir=tmp_path)
+    idx = ChunkIndex.open(tmp_path, state, SPEC)
+    for doc_id, hot, cliente, text in (
+        (1, 0, "Rossi", "contratto contratto contratto"),
+        (2, 500, "Bianchi", "contratto"),
+    ):
+        idx.replace_document(
+            doc_id=doc_id, rel_path=f"{cliente}/F/{doc_id}.pdf", cliente=cliente, fascicolo="F",
+            file_type="pdf", ocr=False, chunks=[chunk(doc_id, 0, text)], vectors=[vec(hot)],
+        )  # fmt: skip
+    idx.ensure_fts_index()
+    return idx, ChunkReader.open(tmp_path, state, SPEC)
+
+
+def test_reader_requires_and_always_invokes_the_access_filter(tmp_path: Path) -> None:
+    from llw_core.auth import UserContext
+
+    _, reader = _reader(tmp_path)
+    user = UserContext(user_id="u-7", role="user")
+    with pytest.raises(TypeError):
+        reader.search_dense(vec(0), 3, None)  # type: ignore[arg-type]
+    with pytest.raises(TypeError):
+        reader.search_text("contratto", 3, None)  # type: ignore[arg-type]
+    seen: list[object] = []
+
+    class Recording:
+        def predicate(self, who: object) -> str:
+            seen.append(who)
+            return "true"
+
+    reader.search_dense(vec(0), 3, Recording(), user)
+    reader.search_text("contratto", 3, Recording(), user)
+    assert seen == [user, user]  # once per search, with the user of the request
+
+
+def test_reader_predicates_are_prefilters_for_access_and_user_filters(tmp_path: Path) -> None:
+    _, reader = _reader(tmp_path)
+    only_far = SpyFilter("doc_id = 2")
+    # k=1: with a post-filter the best chunk (document 1) would be removed and nothing returned.
+    assert [r["doc_id"] for r in reader.search_dense(vec(0), 1, only_far)] == [2]
+    assert [r["doc_id"] for r in reader.search_text("contratto", 1, only_far)] == [2]
+    allow = AllowAllFilter()
+    assert [r["doc_id"] for r in reader.search_dense(vec(0), 1, allow, None, {"cliente": "bianchi"})] == [2]
+    assert [r["doc_id"] for r in reader.search_text("contratto", 1, allow, None, {"cliente": "bianchi"})] == [2]  # fmt: skip
+
+
+def test_every_search_function_is_a_prefilter_without_post_filtering() -> None:
+    """The AST check covers every definition of the searches (writer and reader share one)."""
+    tree = ast.parse((RAG_DIR / "index.py").read_text(encoding="utf-8"))
+    functions = [
+        n
+        for n in ast.walk(tree)
+        if isinstance(n, ast.FunctionDef) and n.name in ("search_dense", "search_text")
+    ]
+    assert len(functions) >= 2
+    for function in functions:
+        for node in ast.walk(function):
+            if isinstance(node, ast.ListComp | ast.GeneratorExp | ast.SetComp | ast.DictComp):
+                assert not any(g.ifs for g in node.generators), "post-query filtering"
+        prefilters = [
+            kw
+            for node in ast.walk(function)
+            if isinstance(node, ast.Call)
+            for kw in node.keywords
+            if kw.arg == "prefilter"
+        ]
+        assert prefilters and all(
+            isinstance(k.value, ast.Constant) and k.value.value is True for k in prefilters
+        )
+    reader = next(
+        n for n in ast.walk(tree) if isinstance(n, ast.ClassDef) and n.name == "ChunkReader"
+    )
+    searchable = next(
+        n for n in ast.walk(tree) if isinstance(n, ast.ClassDef) and n.name == "_Searchable"
+    )
+    assert "_Searchable" in [ast.unparse(b) for b in reader.bases]
+    assert {f.name for f in functions} <= {
+        n.name for n in ast.walk(searchable) if isinstance(n, ast.FunctionDef)
+    }  # the searches live in the shared class only: no second, unchecked copy
+
+
+def test_reader_class_never_writes() -> None:
+    tree = ast.parse((RAG_DIR / "index.py").read_text(encoding="utf-8"))
+    reader = next(
+        n for n in ast.walk(tree) if isinstance(n, ast.ClassDef) and n.name == "ChunkReader"
+    )
+    forbidden = {
+        "mkdir", "create_table", "drop_table", "merge_insert", "add", "delete", "update",
+        "create_index", "optimize", "write_text", "write_bytes", "set_index_meta", "reset",
+    }  # fmt: skip
+    for node in ast.walk(reader):
+        if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute):
+            assert node.func.attr not in forbidden, node.func.attr
