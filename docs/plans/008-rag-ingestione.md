@@ -1,6 +1,6 @@
 # 008 — RAG, ingestione dell'archivio: corpus e gold set sintetici, scanner incrementale, conversione e OCR, chunking con provenienza, embedding, indice LanceDB, worker e endpoint admin (fase 6)
 
-Stato: IN REVIEW
+Stato: CHIUSO (2026-12-09; approvato dall'owner il 2026-12-05)
 Requisiti: F-40, F-41, F-42, F-44 (solo provenienza per le citazioni), F-47 (solo metadati), F-50, F-51, NF-02, NF-09, NF-11 (prima misura), NF-13, NF-14 (PRD) · Sezioni TRD: 1.2, 2.1, 2.3, 2.6 (Ingestione; dal Retrieval solo il pre-filtro), 3.3, 3.4, 5, 6, 7, 8
 Criticità: **critica** (permessi del RAG INV-8, archivio in sola lettura INV-10, log INV-5, pin dei modelli INV-6, nuove dipendenze pesanti con licenze da verificare, nuovo processo nel container `core`, limiti di memoria del compose)
 Branch: `feat/008-rag-ingestione`, da `main` a `72202c0`
@@ -388,22 +388,22 @@ Regole comuni a tutti i passi:
 
 ## Criteri di accettazione
 
-- [ ] Decisioni D1–D21 registrate e ADR 012 accettata prima del passo 1; esito della verifica delle licenze (passo 1) registrato in `docs/licenses.md` e nel Log, nessuna licenza non approvata nell'immagine.
-- [ ] `.\run.ps1 test` verde (ruff, format, `mypy --strict`, pytest di core e anonymizer); `git diff --stat main -- services/anonymizer` vuoto.
-- [ ] `.\run.ps1 test-security` verde con e senza stack, compresi `test_egress.ps1` e i test dei piani 003–007 **senza modifiche** che li indeboliscano.
-- [ ] `tests/security/test_archive_readonly.py` esiste e passa (statico, AST, runtime): `/archive` `ro`, nessuna scrittura possibile, corpus invariato dopo lo smoke.
-- [ ] `tests/security/test_rag_permissions.py` esiste e passa: pre-filtro sempre invocato e applicato nella query (`prefilter=True`, prova con `k=5`), 401 senza chiave, 403 senza ruolo admin su `/rag/status` e `/rag/reindex`.
-- [ ] `tests/security/test_logs_no_pii_rag.py` passa: nessun nome di file, cartella, contenuto o marker nei log, anche con Docling e Tesseract reali e con documenti che falliscono.
-- [ ] `bge-m3` fissato per tag e digest (`config/ollama/models.lock.json`), verificato da `models-pull` e dal worker; nessun `latest` nel repository (`test_model_pins.py`); DEBT T-12 chiusa.
-- [ ] Docling, LanceDB, pyarrow, torch CPU e pacchetti Debian fissati per versione; modelli Docling e tokenizer inclusi in build con SHA-256 (`docling.lock.json`); `check_image_pins.py` → 0.
-- [ ] Scanner: nuovi, modificati, rinominati (senza nuovo embedding), cancellati gestiti; guardia contro archivio assente o cancellazioni di massa (test unit e smoke).
-- [ ] Ogni brano ha provenienza (pagina per i PDF, sezione e paragrafo per i DOCX, D7) e `chunk_id` stabile.
+- [x] Decisioni D1–D21 registrate e ADR 012 accettata prima del passo 1; esito della verifica delle licenze (passo 1) registrato in `docs/licenses.md` e nel Log, nessuna licenza non approvata nell'immagine.
+- [x] `.\run.ps1 test` verde (ruff, format, `mypy --strict`, pytest di core e anonymizer); `git diff --stat main -- services/anonymizer` vuoto.
+- [x] `.\run.ps1 test-security` verde con e senza stack, compresi `test_egress.ps1` e i test dei piani 003–007 **senza modifiche** che li indeboliscano.
+- [x] `tests/security/test_archive_readonly.py` esiste e passa (statico, AST, runtime): `/archive` `ro`, nessuna scrittura possibile, corpus invariato dopo lo smoke.
+- [x] `tests/security/test_rag_permissions.py` esiste e passa: pre-filtro sempre invocato e applicato nella query (`prefilter=True`, prova con `k=5`), 401 senza chiave, 403 senza ruolo admin su `/rag/status` e `/rag/reindex`.
+- [x] `tests/security/test_logs_no_pii_rag.py` passa: nessun nome di file, cartella, contenuto o marker nei log, anche con Docling e Tesseract reali e con documenti che falliscono.
+- [x] `bge-m3` fissato per tag e digest (`config/ollama/models.lock.json`), verificato da `models-pull` e dal worker; nessun `latest` nel repository (`test_model_pins.py`); DEBT T-12 chiusa.
+- [x] Docling, LanceDB, pyarrow, torch CPU e pacchetti Debian fissati per versione; modelli Docling e tokenizer inclusi in build con SHA-256 (`docling.lock.json`); `check_image_pins.py` → 0.
+- [x] Scanner: nuovi, modificati, rinominati (senza nuovo embedding), cancellati gestiti; guardia contro archivio assente o cancellazioni di massa (test unit e smoke).
+- [x] Ogni brano ha provenienza (pagina per i PDF, sezione e paragrafo per i DOCX, D7) e `chunk_id` stabile.
 - [ ] **NON RISPETTATO, accettato dall'owner (2026-12-05):** `.\run.ps1 eval-rag` misura davvero (exit 0 solo con baseline e gate di D15 rispettati; 2 o 3 negli altri casi). `eval-rag` misura e resta rosso (exit 1) perché `page_accuracy` = 0,9615 < 1,0 sul dev (limite noto, DEBT T-33); `eval/rag/baseline.json` contiene solo il dev (holdout non misurato: la misura completa è stata interrotta).
-- [ ] `.\run.ps1 reindex` funziona (tutto e sottocartella) e stampa solo conteggi.
-- [ ] Benchmark sul PC dell'owner registrato nel Log con estrapolazione a 5.000 pagine e tempo di aggiornamento di un file modificato; esito rispetto a D16 annotato (rispettato, oppure voce DEBT con decisione dell'owner).
-- [ ] Smoke `tests/integration/test_rag_ingest.py` verde; stack riportato alla configurazione normale.
-- [ ] `docker compose config --quiet` ok; nessun nuovo servizio, rete, porta o segreto (`test_networks.py`, `test_secrets.py` invariati e verdi).
-- [ ] TRD, ADR 012, `operations.md`, `DEBT.md`, `licenses.md`, `README.md`, Stato di `CLAUDE.md` aggiornati.
+- [x] `.\run.ps1 reindex` funziona (tutto e sottocartella) e stampa solo conteggi.
+- [x] Benchmark sul PC dell'owner registrato nel Log con estrapolazione a 5.000 pagine e tempo di aggiornamento di un file modificato; esito rispetto a D16 annotato (rispettato, oppure voce DEBT con decisione dell'owner).
+- [x] Smoke `tests/integration/test_rag_ingest.py` verde; stack riportato alla configurazione normale.
+- [x] `docker compose config --quiet` ok; nessun nuovo servizio, rete, porta o segreto (`test_networks.py`, `test_secrets.py` invariati e verdi).
+- [x] TRD, ADR 012, `operations.md`, `DEBT.md`, `licenses.md`, `README.md`, Stato di `CLAUDE.md` aggiornati.
 
 ## Rischi e invarianti toccate
 
@@ -650,9 +650,9 @@ Round 3 limitato ai finding del round 2, autorizzato dall'owner. Test prima, poi
 
 - **Battito che solleva un'eccezione** (`convert.py`). Il battito ora è best effort: un'eccezione si registra con solo `error_type` e la conversione continua. Inoltre qualsiasi eccezione durante l'attesa della risposta chiude il processo figlio, così una risposta non resta mai in sospeso per il documento successivo. Test per entrambi i casi.
 - **Finestra di crash nella ricostruzione completa** (`worker.py`). I documenti si riaccodano prima di `reset()`: un crash in mezzo lascia il meta dell'indice diverso e la ricostruzione riparte al riavvio, invece di lasciare documenti `indexed` senza righe. Test.
-- **Test.** Controllo AST di `fsguard` più stretto e asserzione esplicita su `TIMEOUT` in `tests/security/test_archive_readonly.py`.
+- **Test.** Controllo AST di `fsguard` più stretto in `tests/security/test_archive_readonly.py`; asserzione esplicita su `TIMEOUT` in `services/core/tests/test_rag_convert.py`.
 
-Gate (2026-12-09, Docker spento all'inizio): `.un.ps1 test` pulito (core 415 passati e 2 saltati, anonymizer 325 passati); `.un.ps1 test-security` statici e unit 288 passati e 29 saltati. Con lo stack attivo (core già ricostruito con il codice del round 3): runtime 23 passati, `test_egress.ps1` Esito conforme dopo aver rimosso un container dello smoke rimasto da una esecuzione interrotta (falso positivo, DEBT T-37).
+Gate (2026-12-09, Docker spento all'inizio): `.\run.ps1 test` pulito (core 415 passati e 2 saltati, anonymizer 325 passati); `.\run.ps1 test-security` statici e unit 288 passati e 29 saltati. Con lo stack attivo (core già ricostruito con il codice del round 3): runtime 23 passati, `test_egress.ps1` Esito conforme dopo aver rimosso un container dello smoke rimasto da una esecuzione interrotta (falso positivo, DEBT T-37).
 
 ## Esito review
 
@@ -684,5 +684,18 @@ Finding e azioni:
 3. **LOW - due test troppo larghi** (controllo AST di `fsguard`, asserzione su `TIMEOUT`). Corretti nel round 3 (`b6b9af6`).
 
 L'owner ha scelto un round 3 limitato a questi finding.
+
+### Round 3 - APPROVED (2026-12-09)
+
+Review limitata ai tre finding del round 2 (diff `1a25dc1..HEAD`), con il modello Opus.
+
+1. **HIGH, battito che solleva un'eccezione: risolto** (`c855756`). Il battito è best effort e registra solo `error_type` (INV-5 rispettata). Qualsiasi eccezione durante l'attesa della risposta, anche `KeyboardInterrupt`, chiude il processo figlio. `close()` è idempotente e la conversione successiva avvia un figlio nuovo con una coda nuova, quindi una risposta tardiva non può raggiungere il documento successivo. I due test nuovi falliscono sul codice precedente e passano su quello corretto.
+2. **MEDIUM, finestra di crash in `_rebuild_all`: risolto** (`d301237`). Lo stato SQLite è in autocommit e il meta dell'indice si scrive solo alla fine di `reset()`. Un crash durante i riaccodamenti o dentro `reset()` lascia il meta diverso, `_check_meta` rimette `rebuild_required` all'avvio e la ricostruzione riparte. Nessun documento resta `indexed` senza righe. Il test parametrico `[requeue]` fallisce sul codice precedente; la variante `[reset]` fa da guardia di non regressione.
+3. **LOW, test troppo larghi: risolto** (`b6b9af6`). Il controllo AST di `fsguard` copre alias, import, attributi e stringhe passate a `getattr`, con casi positivi e negativi. `test_rag_convert.py` verifica esplicitamente `DocError.TIMEOUT`.
+4. **LOW, documentazione:** nella sezione "Correzioni dopo la review, round 3 limitato" `.\run.ps1` conteneva un carattere CR, e l'asserzione su `TIMEOUT` era attribuita al file sbagliato. Corretti alla registrazione di questo esito.
+
+Test eseguiti dal reviewer: `test_rag_convert.py` e `test_rag_worker.py` 37 passati; `tests/security/test_archive_readonly.py` 93 passati e 6 saltati (motivi legittimi). Nessuna invariante toccata, perimetro rispettato.
+
+Chiusura (2026-12-09): `check_secrets.py` 0, `check_image_pins.py` 0, `docker compose config --quiet` ok, nessuna modifica a `services/anonymizer` rispetto a `main`. Criteri di accettazione spuntati tranne `eval-rag` (non rispettato, accettato dall'owner, DEBT T-33).
 
 (i round successivi sono compilati dal reviewer)
