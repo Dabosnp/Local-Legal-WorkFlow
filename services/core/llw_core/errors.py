@@ -40,6 +40,9 @@ class ErrorCode(StrEnum):
     CLOUD_UNCERTAIN = "cloud_uncertain"
     RAG_REINDEX_PENDING = "rag_reindex_pending"
     RAG_UNAVAILABLE = "rag_unavailable"
+    RAG_NOTHING_TO_CONFIRM = "rag_nothing_to_confirm"
+    RAG_DELETIONS_CHANGED = "rag_deletions_changed"
+    RAG_CONFIRM_PENDING = "rag_confirm_pending"
 
 
 @dataclass(frozen=True)
@@ -167,6 +170,23 @@ CATALOG: Final[Mapping[ErrorCode, ErrorSpec]] = {
         "api_error",
         "Lo stato dell'indicizzazione non è leggibile. Verificare il volume dell'indice "
         "e i log del servizio core.",
+    ),
+    ErrorCode.RAG_NOTHING_TO_CONFIRM: ErrorSpec(
+        409,
+        "invalid_request_error",
+        "Nessuna cancellazione in attesa di conferma: l'indice è già allineato all'archivio "
+        "oppure l'archivio non è raggiungibile (in quel caso non c'è nulla da confermare).",
+    ),
+    ErrorCode.RAG_DELETIONS_CHANGED: ErrorSpec(
+        409,
+        "invalid_request_error",
+        "Il numero di cancellazioni in attesa è cambiato rispetto a quello indicato: "
+        "nessun documento è stato rimosso. Rileggere lo stato e riprovare.",
+    ),
+    ErrorCode.RAG_CONFIRM_PENDING: ErrorSpec(
+        409,
+        "invalid_request_error",
+        "Una conferma delle cancellazioni è già in attesa: attendere che il lavoro parta.",
     ),
 }
 

@@ -13,7 +13,7 @@ from typing import Annotated, Any, Literal
 
 from fastapi import Depends, Query, Request
 from fastapi.responses import JSONResponse
-from pydantic import BaseModel, ConfigDict, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from llw_core.api.admin import make_admin_router
 from llw_core.auth import UserContext, require_admin
@@ -55,6 +55,13 @@ class ReindexBody(BaseModel):
         return self
 
 
+class ConfirmDeletionsBody(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    # strict: "6", 6.5 and true are not the number the admin read in /rag/status
+    expected_count: Annotated[int, Field(strict=True, ge=1)]
+
+
 def _rag_settings(request: Request) -> RagSettings:
     settings = getattr(request.app.state, "rag_settings", None)
     if settings is None:
@@ -91,6 +98,7 @@ def rag_status(
     settings = _rag_settings(request)
     with _state(request) as db:
         worker = db.get_worker_status()
+        last_confirmation = db.latest_deletion_confirmation()
         counts = db.counts()
         failed = db.list_by_state("failed", limit, offset)
         low_text = db.list_low_text(limit, offset)
@@ -101,6 +109,15 @@ def rag_status(
             "last_scan_at": worker.last_scan_at,
             "archive_available": worker.archive_available,
             "message_code": worker.message_code,
+            # documents missing while the mass-deletion guard is paused (T-36), else null
+            "pending_deletions": (
+                worker.paused_deletions if worker.message_code == "mass_deletion_paused" else None
+            ),
+            "deletion_confirmation": (
+                None
+                if last_confirmation is None
+                else {"id": last_confirmation.id, "outcome": last_confirmation.outcome}
+            ),
         },
         "counts": {
             k: counts.get(k, 0)
@@ -147,4 +164,31 @@ def rag_reindex(
         "rag_reindex_requested",
         extra={"user_id": user.user_id, "count": request_id, "outcome": "accepted"},
     )
+    return JSONResponse(status_code=202, content={"request_id": request_id})
+
+
+@router.post("/confirm-deletions", status_code=202)
+def rag_confirm_deletions(
+    body: ConfirmDeletionsBody,
+    request: Request,
+    user: Annotated[UserContext, Depends(require_admin)],
+) -> JSONResponse:
+    """Confirm a paused mass deletion (T-36). Valid only while the guard is paused and only
+    for the number of missing documents the admin saw; the worker re-checks it and uses it once.
+    An unavailable archive (disk detached) is never confirmable."""
+    extra = {"user_id": user.user_id, "count": body.expected_count}
+    with _state(request) as db:
+        worker = db.get_worker_status()
+        paused = worker.paused_deletions if worker.message_code == "mass_deletion_paused" else None
+        if db.has_pending_deletion_confirmation():
+            _log.info("rag_deletions_confirm_requested", extra={**extra, "outcome": "pending"})
+            raise CoreError(ErrorCode.RAG_CONFIRM_PENDING)
+        if paused is None:
+            _log.info("rag_deletions_confirm_requested", extra={**extra, "outcome": "not_paused"})
+            raise CoreError(ErrorCode.RAG_NOTHING_TO_CONFIRM)
+        if paused != body.expected_count:
+            _log.info("rag_deletions_confirm_requested", extra={**extra, "outcome": "changed"})
+            raise CoreError(ErrorCode.RAG_DELETIONS_CHANGED)
+        request_id = db.add_deletion_confirmation(body.expected_count, user.user_id)
+    _log.info("rag_deletions_confirm_requested", extra={**extra, "outcome": "accepted"})
     return JSONResponse(status_code=202, content={"request_id": request_id})

@@ -145,6 +145,10 @@ def test_only_the_index_module_searches_lancedb() -> None:
 # --- endpoint part (plan 008, step 14): internal key AND admin role on both routes --------------
 
 ENDPOINTS = [("GET", "/rag/status", None), ("POST", "/rag/reindex", {"scope": "all"})]
+# plan 009: the deletion confirmation is admin only too. Without a paused mass deletion an
+# admin gets 409 (route reached, nothing to confirm), so it has its own "works" test below.
+CONFIRM = ("POST", "/rag/confirm-deletions", {"expected_count": 1})
+AUTH_ENDPOINTS = [*ENDPOINTS, CONFIRM]
 
 
 @pytest.fixture
@@ -174,7 +178,7 @@ def rag_client(tmp_path: Path) -> tuple[object, dict[str, str]]:
     return TestClient(app), {"Authorization": f"Bearer {key}", "X-OpenWebUI-User-Id": "u-1"}
 
 
-@pytest.mark.parametrize(("method", "path", "body"), ENDPOINTS)
+@pytest.mark.parametrize(("method", "path", "body"), AUTH_ENDPOINTS)
 def test_rag_endpoints_without_key_are_401(
     rag_client: tuple[TestClient, dict[str, str]], method: str, path: str, body: object
 ) -> None:
@@ -182,7 +186,7 @@ def test_rag_endpoints_without_key_are_401(
     assert client.request(method, path, json=body).status_code == 401
 
 
-@pytest.mark.parametrize(("method", "path", "body"), ENDPOINTS)
+@pytest.mark.parametrize(("method", "path", "body"), AUTH_ENDPOINTS)
 def test_rag_endpoints_with_wrong_key_and_admin_role_are_401(
     rag_client: tuple[TestClient, dict[str, str]], method: str, path: str, body: object
 ) -> None:
@@ -192,7 +196,7 @@ def test_rag_endpoints_with_wrong_key_and_admin_role_are_401(
 
 
 @pytest.mark.parametrize("role", ["user", "pending", None])
-@pytest.mark.parametrize(("method", "path", "body"), ENDPOINTS)
+@pytest.mark.parametrize(("method", "path", "body"), AUTH_ENDPOINTS)
 def test_rag_endpoints_without_admin_role_are_403(
     rag_client: tuple[TestClient, dict[str, str]],
     method: str,
@@ -213,3 +217,12 @@ def test_rag_endpoints_with_admin_role_work(
     client, headers = rag_client
     admin = {**headers, "X-OpenWebUI-User-Role": "admin"}
     assert client.request(method, path, json=body, headers=admin).status_code in (200, 202)
+
+
+def test_confirm_deletions_with_admin_role_reaches_the_route(
+    rag_client: tuple[TestClient, dict[str, str]],
+) -> None:
+    client, headers = rag_client
+    admin = {**headers, "X-OpenWebUI-User-Role": "admin"}
+    r = client.post("/rag/confirm-deletions", json={"expected_count": 1}, headers=admin)
+    assert r.status_code == 409 and r.json()["error"]["code"] == "rag_nothing_to_confirm"

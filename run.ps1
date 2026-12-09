@@ -22,6 +22,7 @@ function Show-Usage {
     Write-Host '  audit-export       Esporta il registro degli invii cloud in exports/registro-<data>.csv'
     Write-Host '  eval-rag           Valutazione RAG (corpus sintetico, test, misura)'
     Write-Host '  reindex            Reindicizza l''archivio (opzionale: -Path Cliente/Fascicolo)'
+    Write-Host '  confirm-deletions  Conferma le cancellazioni sospese dalla guardia (si digita il numero)'
     Write-Host '  backup             Backup (non ancora implementato)'
 }
 
@@ -442,6 +443,107 @@ print(outcome, w["state"], w["message_code"] or "-", *[c[k] for k in (
     if ($f[0] -in @('invalid', 'error')) { exit 1 }
 }
 
+function Invoke-ConfirmDeletions {
+    # Conferma le cancellazioni sospese dalla guardia (DEBT T-36). Mostra solo il NUMERO di
+    # documenti spariti e chiede di digitarlo: nessuna opzione per saltare la domanda. Chiama il
+    # core dal namespace di webui (chiave interna, utente tecnico admin). Stampa solo conteggi ed
+    # esiti: mai percorsi ne contenuti.
+    $webui = (Get-DockerOutput ((Get-ComposeArgs) + @('ps', '-q', 'webui')) | Select-Object -First 1)
+    if (-not $webui) {
+        Write-Host 'Stack non attivo: avviare con .\run.ps1 up.'
+        exit 1
+    }
+    $py = @'
+import json, sys, urllib.error, urllib.request
+key = open("/run/secrets/core_internal_key").read().strip()
+hdr = {"Authorization": "Bearer " + key, "X-OpenWebUI-User-Id": "confirm-cli",
+       "X-OpenWebUI-User-Role": "admin", "Content-Type": "application/json"}
+result, rid = "ok", "-"
+if sys.argv[1] == "confirm":
+    body = json.dumps({"expected_count": int(sys.argv[2])}).encode()
+    req = urllib.request.Request("http://core:8000/rag/confirm-deletions", data=body,
+                                 headers=hdr, method="POST")
+    try:
+        rid = str(json.load(urllib.request.urlopen(req, timeout=30))["request_id"])
+        result = "accepted"
+    except urllib.error.HTTPError as err:
+        try:
+            result = json.load(err)["error"]["code"]
+        except Exception:
+            result = "error"
+st = urllib.request.Request("http://core:8000/rag/status?limit=1", headers=hdr)
+w = json.load(urllib.request.urlopen(st, timeout=30))["worker"]
+dc = w["deletion_confirmation"] or {}
+pending = w["pending_deletions"]
+print(result, rid, w["state"], w["message_code"] or "-", "-" if pending is None else pending,
+      dc.get("id", "-"), dc.get("outcome") or "-")
+'@
+    $call = {
+        param($mode, $count)
+        $prev = $ErrorActionPreference
+        $ErrorActionPreference = 'Continue'
+        try {
+            $o = $py | & docker exec -i $webui python - $mode $count 2>$null
+            $rc = $LASTEXITCODE
+        }
+        finally {
+            $ErrorActionPreference = $prev
+        }
+        $f = ([string]$o).Trim().Split(' ')
+        if ($rc -ne 0 -or $f.Count -lt 7) { return $null }
+        return , $f
+    }
+    $s = & $call 'status' '0'
+    if (-not $s) {
+        Write-Host 'Stato del core non leggibile.'
+        exit 1
+    }
+    Write-Host ('Worker: {0} (messaggio: {1})' -f $s[2], $s[3])
+    $pending = [string]$s[4]
+    if ($pending -eq '-') {
+        if ($s[3] -eq 'archive_unavailable') {
+            Write-Host 'Archivio non raggiungibile: non c''e nulla da confermare. Verificare il disco o la cartella montata.'
+        }
+        else {
+            Write-Host 'Nessuna cancellazione in attesa di conferma.'
+        }
+        exit 0
+    }
+    Write-Host ('Cancellazioni sospese: {0} documenti non si trovano piu nell''archivio.' -f $pending)
+    Write-Host 'Confermando, i loro brani escono dall''indice (si recuperano con una reindicizzazione).'
+    $typed = Read-Host ('Per confermare digitare il numero {0}' -f $pending)
+    if ($typed.Trim() -ne $pending) {
+        Write-Host 'Numero non corrispondente: nessuna conferma.'
+        exit 1
+    }
+    $r = & $call 'confirm' $pending
+    if (-not $r) {
+        Write-Host 'Conferma non riuscita.'
+        exit 1
+    }
+    if ($r[0] -ne 'accepted') {
+        $why = @{ rag_deletions_changed = 'Il numero e cambiato: rileggere lo stato e riprovare.'; rag_nothing_to_confirm = 'Nessuna cancellazione in attesa.'; rag_confirm_pending = 'Una conferma e gia in attesa.' }[[string]$r[0]]
+        if (-not $why) { $why = 'Conferma non riuscita.' }
+        Write-Host $why
+        exit 1
+    }
+    Write-Host ('Conferma registrata (richiesta {0}): il worker la applica al prossimo giro.' -f $r[1])
+    $deadline = (Get-Date).AddSeconds(300)
+    $outcome = '-'
+    while ((Get-Date) -lt $deadline) {
+        Start-Sleep -Seconds 5
+        $p = & $call 'status' '0'
+        if ($p -and $p[5] -eq $r[1] -and $p[6] -ne '-') {
+            $outcome = $p[6]
+            break
+        }
+    }
+    $msg = @{ applied = 'Cancellazioni applicate: i brani sono usciti dall''indice.'; stale = 'Nessuna cancellazione: il numero di documenti spariti e cambiato. Rileggere lo stato.'; not_paused = 'Nessuna cancellazione: la guardia non era piu in pausa.' }[$outcome]
+    if (-not $msg) { $msg = 'Esito non ancora noto: ripetere il comando piu tardi per leggere lo stato.' }
+    Write-Host $msg
+    if ($outcome -ne 'applied') { exit 1 }
+}
+
 switch ($Command) {
     'up' { Invoke-Up }
     'down' {
@@ -462,6 +564,7 @@ switch ($Command) {
     'audit-export' { Invoke-AuditExport }
     'eval-rag' { Invoke-EvalRag }
     'reindex' { Invoke-Reindex }
+    'confirm-deletions' { Invoke-ConfirmDeletions }
     { $_ -in @('backup') } {
         Write-Host ("Comando '{0}' non ancora implementato (vedi docs/plans)." -f $Command)
         exit 1
