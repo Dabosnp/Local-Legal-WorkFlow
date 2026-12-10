@@ -20,7 +20,7 @@ from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
-from _compose import containers  # type: ignore[import-not-found]
+from _compose import SMOKE_LABEL, containers, remove_smoke_leftovers  # type: ignore[import-not-found]
 from _webui_probe import run_in_webui  # type: ignore[import-not-found]
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -104,6 +104,7 @@ def smoke() -> Iterator[Smoke]:
         pytest.fail("stack non attivo: .\\run.ps1 up e .\\run.ps1 models-pull")
     if not CORPUS.is_dir():
         pytest.fail("corpus assente: eseguire .\\run.ps1 eval-rag una volta")
+    remove_smoke_leftovers()
     shutil.rmtree(SMOKE, ignore_errors=True)
     suffix = uuid.uuid4().hex[:8]
     name, volume = f"llw-rag-smoke-{suffix}", f"llw_rag-smoke-{suffix}"
@@ -116,7 +117,8 @@ def smoke() -> Iterator[Smoke]:
         for rel in BY_TYPE["pdf-encrypted"] + BY_TYPE["pdf-corrupt"]:
             _copy(rel)
         docker(
-            "run", "-d", "--name", name, "--network", "llw_internal", "--read-only",
+            "run", "-d", "--name", name, "--label", SMOKE_LABEL, "--network", "llw_internal",
+            "--read-only",
             "--tmpfs", "/tmp", "--cap-drop", "ALL", "--security-opt", "no-new-privileges",
             "--user", "10001:10001", "--memory", "4g",
             "-e", "ARCHIVE_SCAN_INTERVAL_S=5", "-e", "STABILITY_WINDOW_S=0",

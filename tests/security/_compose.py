@@ -91,6 +91,19 @@ def walk_strings(node: Any) -> Iterator[str]:
             yield from walk_strings(item)
 
 
+SMOKE_LABEL = "llw.test=rag-smoke"  # own label of the throwaway RAG test containers (T-37)
+
+
+def remove_smoke_leftovers() -> None:
+    """Remove containers and volumes left by an interrupted RAG smoke (never the stack's)."""
+    ids = docker("ps", "-a", "-q", "--filter", f"label={SMOKE_LABEL}").stdout.decode().split()
+    for cid in ids:
+        docker("rm", "-f", cid)
+    volumes = docker("volume", "ls", "-q", "--filter", "name=llw_rag-smoke-").stdout.decode().split()
+    for name in volumes:
+        docker("volume", "rm", "-f", name)
+
+
 def docker(*args: str, timeout: int = 120) -> subprocess.CompletedProcess[bytes]:
     """Run the docker CLI capturing raw bytes. The caller must never print the output."""
     return subprocess.run(["docker", *args], capture_output=True, timeout=timeout, check=False)

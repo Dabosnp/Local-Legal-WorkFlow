@@ -163,3 +163,28 @@ def test_confirm_deletions_asks_to_type_the_count_and_never_prints_paths() -> No
     assert "'confirm-deletions' { Invoke-ConfirmDeletions" in dispatch
     assert "confirm-deletions" in RUN[RUN.index("function Show-Usage") : RUN.index("function Show-Usage") + 1500]
     RUN.encode("ascii")
+
+
+# --- DEBT T-37 (plan 009, step 17) ------------------------------------------------------------
+
+EGRESS = EGRESS_TEST.read_text(encoding="utf-8")
+
+
+def test_egress_get_id_ignores_oneoff_containers_and_never_picks_at_random() -> None:
+    body = _function_body(EGRESS, "Get-Id")
+    assert "com.docker.compose.oneoff=False" in body
+    assert "Select-Object -First 1" not in body  # no arbitrary pick among several containers
+    assert "piu di un container" in body
+    assert "$script:Errors.Add" in body
+    # a stopped container of the service is still looked up (`-a`): it stays a violation
+    assert "ps -a -q" in body
+
+
+def test_rag_smokes_label_their_containers_and_clean_leftovers() -> None:
+    compose = (ROOT / "tests" / "security" / "_compose.py").read_text(encoding="utf-8")
+    assert 'SMOKE_LABEL = "llw.test=rag-smoke"' in compose
+    assert "def remove_smoke_leftovers" in compose and "llw_rag-smoke-" in compose
+    for name in ("test_rag_ingest.py",):
+        text = (ROOT / "tests" / "integration" / name).read_text(encoding="utf-8")
+        assert "SMOKE_LABEL" in text and "remove_smoke_leftovers()" in text, name
+        assert "com.docker.compose" not in text, name  # never the labels of the `core` service
