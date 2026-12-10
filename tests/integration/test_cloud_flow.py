@@ -78,6 +78,29 @@ if cfg["mode"] == "flow":
     out["result_rows"] = len([r for r in mine if r[4] == "result"])
     out["integrity_ok"] = all(r[-1] == "OK" for r in rows)
     out["export_has_real_values"] = any(v in raw for v in (cfg["cf"], cfg["iban"]))
+elif cfg["mode"] == "archive":
+    st, raw = call("POST", "/v1/chat/completions", user, "user", {
+        "model": "archivio-cloud-anonimizzato", "stream": False,
+        "messages": [{"role": "user", "content": cfg["question"]}]}, chat)
+    preview = json.loads(raw)["choices"][0]["message"]["content"] if st == 200 else ""
+    out["chat_status"] = st
+    out["has_source_legend"] = "Fonti dell" in preview and ".pdf" in preview.replace("\\\\", "")
+    st, raw = call("GET", "/drafts/current", user, "user", None, chat)
+    draft = json.loads(raw) if st == 200 else {}
+    payload = json.dumps(draft.get("pseudonymized_messages", []))
+    out["payload_has_labels"] = "[S1]" in payload
+    out["payload_has_paths"] = ".pdf" in payload or ".docx" in payload
+    did, sha = draft.get("draft_id", ""), draft.get("payload_sha256", "")
+    st, raw = call("POST", "/drafts/" + did + "/approve", user, "user", {"draft_sha256": sha}, chat)
+    out["approve_status"] = st
+    if st == 200:
+        content = json.loads(raw)["content"]
+        out["answer_has_sources"] = "\\n\\nFonti:\\n[1] " in content and ".pdf" in content
+        out["answer_has_raw_label"] = "[S1]" in content.split("\\n\\nFonti:")[0]
+    st, raw = call("GET", "/audit/export?format=csv", "admin-smoke", "admin")
+    rows = list(csv.reader(io.StringIO(raw.lstrip("\ufeff")), delimiter=";"))[1:]
+    out["registry_has_paths"] = ".pdf" in raw
+    out["registry_rows"] = len([r for r in rows if len(r) > 11 and r[11] == sha])
 else:
     st, raw = call("POST", "/v1/chat/completions", user, "user", {
         "model": "studio-cloud-anonimizzato", "stream": False,
@@ -87,6 +110,9 @@ else:
     out["says_no_send"] = "Nessun invio" in raw
 print(json.dumps(out))
 """
+
+
+ARCHIVE_QUESTION = "Quale somma è richiesta per la fattura n. 907/2026 nel diffida riguardante Verdi?"
 
 
 def _probe(
@@ -103,6 +129,7 @@ def _probe(
         "marker": marker,
         "user": user,
         "chat": chat,
+        "question": ARCHIVE_QUESTION,
     }
     script = "CFG = " + repr(json.dumps(cfg)) + "\n" + SCRIPT
     result = subprocess.run(
@@ -214,3 +241,27 @@ def test_cloud_flow_with_mock_provider() -> None:
             timeout=180,
         )
         _wait_healthy("anonymizer")
+
+
+@pytest.mark.docker
+def test_archive_cloud_flow_with_mock_provider() -> None:
+    """Plan 009, step 13: archive passages through preview, approval and registry.
+
+    Same preconditions as above, plus an indexed archive: the stack of the test must index the
+    synthetic corpus of `eval-rag` (ARCHIVE_PATH pointing at it), never real documents.
+    """
+    _check_preconditions()
+    marker = f"MARKER-PII-{uuid.uuid4()}"
+    user, chat = f"smoke-{uuid.uuid4()}", f"chat-{uuid.uuid4()}"
+    since = (datetime.now(UTC) - timedelta(seconds=5)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    flow = _probe("archive", "Ottorino Bergamaschi", marker, user, chat)
+    assert flow["chat_status"] == 200
+    assert flow["has_source_legend"] is True  # the legend shows the file names locally
+    assert flow["payload_has_labels"] is True and flow["payload_has_paths"] is False
+    assert flow["approve_status"] == 200
+    assert flow["answer_has_sources"] is True and flow["answer_has_raw_label"] is False
+    assert flow["registry_has_paths"] is False and flow["registry_rows"] == 2
+    logs = _logs_since(since)
+    for secret in (marker, ".pdf", "Verdi Sergio"):
+        if secret in logs:
+            pytest.fail("valore reale o percorso nei log dei servizi")
