@@ -108,3 +108,32 @@ def test_a_value_that_is_empty_once_cleaned_is_refused(bad: str) -> None:
     assert parsed.filters == {}
     assert parsed.warnings == [WARNING_BAD_VALUE]
     assert parsed.question == "domanda"
+
+
+def test_practice_syntax_is_extracted_without_touching_other_filters() -> None:
+    parsed = parse_question("[pratica=Rossi Mario] [cliente=Rossi] qual e' l'importo?")
+    assert parsed.practice == "Rossi Mario"
+    assert parsed.filters == {"cliente": "Rossi"}
+    assert parsed.question == "qual e' l'importo?" and parsed.warnings == [] and not parsed.reset
+
+
+@pytest.mark.parametrize("word", ["tutte", "TUTTE", " tutto "])
+def test_practice_all_is_a_reset(word: str) -> None:
+    parsed = parse_question(f"[pratica={word}] domanda")
+    assert parsed.reset and parsed.practice is None and parsed.question == "domanda"
+
+
+def test_reset_phrase_in_the_question_is_a_reset_and_is_removed() -> None:
+    parsed = parse_question("cerca il contratto in tutto l'archivio")
+    assert parsed.reset and "archivio" not in parsed.question.lower()
+
+
+@pytest.mark.parametrize("bad", ["", " ", "x" * 201, "a\x00b", "a\nb", "\\"])
+def test_bad_practice_value_is_ignored_with_a_fixed_warning(bad: str) -> None:
+    parsed = parse_question(f"[pratica={bad}] domanda")
+    assert parsed.practice is None and not parsed.reset
+    assert parsed.warnings == [WARNING_BAD_VALUE] and parsed.question == "domanda"
+
+
+def test_only_the_practice_syntax_leaves_an_empty_question() -> None:
+    assert parse_question("[pratica=Rossi]").question == ""
