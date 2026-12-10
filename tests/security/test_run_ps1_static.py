@@ -184,7 +184,7 @@ def test_rag_smokes_label_their_containers_and_clean_leftovers() -> None:
     compose = (ROOT / "tests" / "security" / "_compose.py").read_text(encoding="utf-8")
     assert 'SMOKE_LABEL = "llw.test=rag-smoke"' in compose
     assert "def remove_smoke_leftovers" in compose and "llw_rag-smoke-" in compose
-    for name in ("test_rag_ingest.py",):
+    for name in ("test_rag_ingest.py", "test_rag_retrieval_smoke.py"):
         text = (ROOT / "tests" / "integration" / name).read_text(encoding="utf-8")
         assert "SMOKE_LABEL" in text and "remove_smoke_leftovers()" in text, name
         assert "com.docker.compose" not in text, name  # never the labels of the `core` service
