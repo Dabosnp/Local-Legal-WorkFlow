@@ -212,3 +212,13 @@ def render(inp: PreviewInput) -> str:
         out += ["", "</details>", ""]
     out += [WARNING_TEXT, "", "---", f"Bozza {inp.draft_id} · impronta {inp.payload_sha256}"]
     return "\n".join(out)
+
+
+def encode_cell(text: str) -> str:
+    """Text safe inside one Markdown line (plan 010, D9): same encoding as the preview cells."""
+    return _cell(text)
+
+
+def decode_cell(text: str) -> str:
+    """Inverse of ``encode_cell``."""
+    return _decode_line(text)
