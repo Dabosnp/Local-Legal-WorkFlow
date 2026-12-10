@@ -1,14 +1,17 @@
 """
 title: Approva e invia
 author: Local Legal WorkFlow
-version: 1.0.0
-description: Approva la bozza cloud della chat corrente e mostra la risposta (ADR 005, 011).
+version: 1.1.0
+description: Approva la bozza cloud della chat corrente e mostra la risposta (ADR 005, 011, 014).
 """
 
 # Pure glue code (ADR 005): NO security logic lives here. The core decides who may approve,
 # whether the draft is pending, not expired and hash-coherent, and what is sent. The text of
 # the message the browser passes in `body` is NOT used (prototype, plan 007 step 1): the draft
 # is identified by the core from the user and the chat.
+# Version 1.1.0 (plan 010, D12): when the core returns `display_markdown` the message is REPLACED
+# with it (answer first, approved preview in one collapsible block); with an older core the
+# answer is appended as before. The text is built by the core: nothing is decided here.
 
 import asyncio
 import json
@@ -108,10 +111,14 @@ class Action:
             # when the core gave no answer of its own.
             await self._status(__event_emitter__, _error_text(result, UNKNOWN_OUTCOME), True)
             return None
-        text = "\n\n---\n\n**Risposta del cloud (nomi ripristinati su questo computer)**\n\n"
-        text += str(result.get("content", ""))
-        for warning in result.get("warnings", []):
-            text += "\n\n> **Attenzione:** " + str(warning)
-        await __event_emitter__({"type": "message", "data": {"content": text}})
+        display = result.get("display_markdown")
+        if isinstance(display, str) and display:
+            await __event_emitter__({"type": "replace", "data": {"content": display}})
+        else:
+            text = "\n\n---\n\n**Risposta del cloud (nomi ripristinati su questo computer)**\n\n"
+            text += str(result.get("content", ""))
+            for warning in result.get("warnings", []):
+                text += "\n\n> **Attenzione:** " + str(warning)
+            await __event_emitter__({"type": "message", "data": {"content": text}})
         await self._status(__event_emitter__, "Inviato.", True)
         return None

@@ -104,4 +104,5 @@ async def approve_draft(
         "content": result.content,
         "warnings": result.warnings,
         "audit_seq": result.audit_seq,
+        "display_markdown": result.display_markdown,
     }

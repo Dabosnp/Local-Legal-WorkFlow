@@ -173,3 +173,27 @@ def test_values_never_reach_logs(
     for value in (marker, NAME, CF):
         if value in out:
             pytest.fail("valore nei log")
+
+
+def test_approval_returns_the_display_markdown_besides_the_legacy_fields(
+    settings: Settings, auth_headers: dict[str, str]
+) -> None:
+    from fakes import FakeLiteLLM
+
+    lite = FakeLiteLLM("Ho scritto a [PERSONA_1].")
+    client, router = make_app(settings, FakeAnonymizer(VALUES), lite)
+    client.post("/v1/chat/completions", json=chat_body(), headers=headers(auth_headers))
+    draft = client.get("/drafts/current", headers=headers(auth_headers)).json()
+    r = client.post(
+        f"/drafts/{draft['draft_id']}/approve",
+        json={"draft_sha256": draft["payload_sha256"]},
+        headers=headers(auth_headers),
+    )
+    assert r.status_code == 200
+    body = r.json()
+    assert set(body) == {"content", "warnings", "audit_seq", "display_markdown"}
+    assert body["content"] == f"Ho scritto a {NAME}." and body["audit_seq"] >= 1
+    shown = body["display_markdown"]
+    assert shown.startswith("**Risposta del cloud") and f"Ho scritto a {NAME}." in shown
+    assert shown.count("<details") == 1 and draft["payload_sha256"] in shown
+    assert router.count("litellm") == 1

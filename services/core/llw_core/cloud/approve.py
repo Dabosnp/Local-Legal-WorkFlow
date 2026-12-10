@@ -21,12 +21,13 @@ from llw_core.audit.chain import AuditLog, AuditRecord, AuditWriteError
 from llw_core.auth import UserContext
 from llw_core.cloud import payload as payload_mod
 from llw_core.cloud.anonymizer_client import check_no_leftover
-from llw_core.cloud.archive_context import sources_from_json
+from llw_core.cloud.archive_context import legend_lines, practice_from_json, sources_from_json
+from llw_core.cloud.display import render_approved
 from llw_core.cloud.drafts import DraftService
 from llw_core.cloud.litellm_client import CloudSendError, LiteLLMClient
 from llw_core.cloud.masking import repseudonymize
 from llw_core.cloud.reidentify import reidentify
-from llw_core.cloud.store import Draft, Store
+from llw_core.cloud.store import Draft, MappingRow, Store
 from llw_core.errors import CoreError, ErrorCode
 from llw_core.rag.citations import CitationFilter, strip_labels
 from llw_core.settings import Settings
@@ -39,6 +40,8 @@ class ApprovalResult:
     content: str = field(repr=False)
     warnings: list[str] = field(repr=False)
     audit_seq: int
+    # Whole message for the chat (plan 010, D12), built after the answer: "" if it could not be.
+    display_markdown: str = field(default="", repr=False)
 
 
 class Approver:
@@ -181,7 +184,29 @@ class Approver:
             completion_tokens=result.completion_tokens,
             cost_usd=result.cost_usd,
         )
-        return ApprovalResult(shown, warnings, result_seq)
+        display = self._display(draft, shown, warnings, mapping, result_seq)
+        return ApprovalResult(shown, warnings, result_seq, display)
+
+    def _display(
+        self, draft: Draft, shown: str, warnings: list[str], mapping: list[MappingRow], seq: int
+    ) -> str:
+        """The text has already left: a failure here must not turn into an error (plan 010)."""
+        try:
+            return render_approved(
+                practice_header=practice_from_json(draft.sources_json),
+                answer=shown,
+                warnings=warnings,
+                messages=payload_mod.messages_of(draft.payload),
+                sources_legend=legend_lines(sources_from_json(draft.sources_json)),
+                mapping=mapping,
+                include_legend=self._settings.preview_legend,
+                draft_id=draft.id,
+                payload_sha256=draft.payload_sha256,
+                audit_seq=seq,
+            )
+        except Exception:
+            _log.warning("display_failed", extra={"draft_id": draft.id})
+            return ""
 
     async def _finish(
         self,

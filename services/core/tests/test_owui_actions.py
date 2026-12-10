@@ -88,9 +88,10 @@ class _Resp:
 
 
 class FakeCore:
-    def __init__(self, approve_status: int = 200) -> None:
+    def __init__(self, approve_status: int = 200, display: str | None = None) -> None:
         self.calls: list[tuple[str, str, dict[str, str], Any]] = []
         self.approve_status = approve_status
+        self.display = display
         self.approve_raises: Exception | None = None
 
     def urlopen(self, request: urllib.request.Request, timeout: float = 0) -> Any:
@@ -113,7 +114,12 @@ class FakeCore:
                     Message(),
                     io.BytesIO(json.dumps(err).encode()),
                 )
-            return _Resp({"content": "Risposta Mario", "warnings": ["w1"], "audit_seq": 2})
+            answer: dict[str, Any] = {
+                "content": "Risposta Mario", "warnings": ["w1"], "audit_seq": 2,
+            }  # fmt: skip
+            if self.display is not None:
+                answer["display_markdown"] = self.display
+            return _Resp(answer)
         return _Resp({"preview_markdown": "NUOVA ANTEPRIMA"})
 
 
@@ -221,3 +227,31 @@ def test_remove_masking_needs_explicit_confirmation(core: FakeCore) -> None:
     accepted = Harness(["2", "[PERSONA_1]", True])
     _run(_load("modifica_mascherature.py"), accepted)
     assert core.calls[1][3]["remove"] == ["[PERSONA_1]"]
+
+
+def test_version_is_1_1_0() -> None:
+    source = (FUNCTIONS / "approva_e_invia.py").read_text(encoding="utf-8")
+    assert "version: 1.1.0" in source.split('"""')[1]
+
+
+def test_display_markdown_replaces_the_message(core: FakeCore) -> None:
+    core.display = "**Risposta del cloud**\n\ntesto completo"
+    harness = Harness([True])
+    _run(_load("approva_e_invia.py"), harness)
+    kinds = [e["type"] for e in harness.events]
+    assert kinds == ["status", "replace", "status"]
+    assert harness.events[1]["data"] == {"content": core.display}
+
+
+def test_without_display_markdown_the_answer_is_appended_as_before(core: FakeCore) -> None:
+    harness = Harness([True])
+    _run(_load("approva_e_invia.py"), harness)
+    assert [e["type"] for e in harness.events] == ["status", "message", "status"]
+    assert "Risposta Mario" in harness.events[1]["data"]["content"]
+
+
+def test_an_empty_display_markdown_falls_back_to_the_append(core: FakeCore) -> None:
+    core.display = ""
+    harness = Harness([True])
+    _run(_load("approva_e_invia.py"), harness)
+    assert [e["type"] for e in harness.events] == ["status", "message", "status"]
