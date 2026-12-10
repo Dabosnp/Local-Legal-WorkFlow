@@ -370,3 +370,23 @@ Stato: `aperta`, `in corso`, `decisa` (con data e scelta). Le voci decise restan
 - Forme residue che restano testo normale e non sono marcatori (review round 2, punto 2): Markdown (`[**3**]`), entità HTML (`&#91;3&#93;`), parole italiane dentro le parentesi (`[1 e 2]`, `[3, p. 4]`, `[S1, pag. 3]`) e gruppi con spazi oltre 4096 caratteri. Il rischio è basso (servono un output insolito del modello o un brano ostile) e le fonti mostrate restano solo quelle verificate dal core.
 - Da fare: valutare un controllo sul testo emesso dal modello prima della sezione delle fonti (per esempio rimuovere un'intestazione simile) o un contrassegno grafico delle fonti verificate.
 - Origine: piano 009, review round 1 (punto 6).
+
+**T-49. Risposta locale con `citations_valid` 0 e `citations_removed` 2** — aperta (prova nel browser del piano 009)
+- Oggi: con documenti reali una risposta di `archivio-locale` ha mostrato nessuna citazione valida e due rimosse: il modello locale non ha seguito il formato `[Sn]` (o ne ha usato uno diverso).
+- Da fare: indagare con soli conteggi e punteggi quale formato produce il modello locale (collegata a T-48 e al prompt del piano 009, domanda D23); decidere se adattare il prompt o il modello.
+- Origine: piano 009, prova nel browser dell'owner (2026-12-10).
+
+**T-50. `run.ps1 up` non ricrea litellm quando cambia il file della chiave** — aperta
+- Oggi: dopo la correzione della chiave Anthropic non valida (401) il container `litellm` ha continuato a usare la chiave vecchia finché non è stato ricreato a mano.
+- Da fare: far ricreare `litellm` a `up` quando il secret file cambia (per esempio un hash del file come etichetta o variabile, senza leggerne né stamparne il contenuto).
+- Origine: piano 009, prova nel browser dell'owner (2026-12-10).
+
+**T-51. La risposta cloud non è visibile in Open WebUI con l'archivio** — aperta, confermata dall'owner come passo del piano 010
+- Oggi: la risposta è salvata nel messaggio (in coda all'anteprima, dopo "---"), ma con l'archivio l'anteprima è lunga (circa 7.000 caratteri, 3 blocchi `<details>`) e l'owner non la vede.
+- Da fare: mostrare la risposta cloud come messaggio separato oppure comprimere l'anteprima.
+- Origine: piano 009, prova nel browser dell'owner (2026-12-10).
+
+**T-52. Pratica riconosciuta dal nome delle cartelle e ricerca ristretta al sotto-albero** — aperta (richiesta dell'owner per il piano 010; anche domanda per i clienti)
+- Oggi: la domanda "pratica <cliente>" dà "non trovato" su un archivio reale (vedi T-38) e il filtro cliente/fascicolo è per sottostringa (T-44).
+- Da fare: riconoscere la pratica dal nome delle cartelle a ogni livello dell'albero, restringere la ricerca alla sottocartella con il suo sotto-albero e mantenerla nella conversazione; soglie indipendenti dalla dimensione dell'archivio; eventuale supporto a eml e txt (T-32).
+- Origine: piano 009, prova nel browser dell'owner (2026-12-10).

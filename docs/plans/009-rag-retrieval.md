@@ -1,6 +1,6 @@
 # 009 — RAG, retrieval e citazioni verificate: ricerca ibrida con pre-filtro, soglia di pertinenza, `archivio-locale` reale, archivio in modalità cloud, metriche di retrieval e ADR 007, conferma delle cancellazioni (fase 7)
 
-Stato: IN REVIEW (implementazione completata il 2026-12-10; approvato dall'owner il 2026-12-09)
+Stato: CHIUSO (prova nel browser dell'owner il 2026-12-10; problemi rinviati al piano 010)
 Requisiti: F-43, F-44, F-45, F-46, F-47 (filtri cliente/fascicolo), F-49, F-50 (conferma delle cancellazioni, DEBT T-36), NF-02, NF-09, NF-11, NF-12, NF-14 (PRD) · Sezioni TRD: 1.2, 2.1, 2.5, 2.6 (Retrieval, Citazioni verificate, Modalità cloud), 3.3, 4.1b, 4.2, 5, 7, 8, 9
 Criticità: **critica** (permessi del RAG INV-8, citazioni INV-9, brani verso il cloud INV-11 e fail-closed INV-1, mapping INV-4, log INV-5, nuova colonna cifrata in `llw.db` (ADR 003), migrazioni di `llw.db` e `state.db`, endpoint admin che cancella brani dall'indice, modifica di un test di sicurezza (`test_egress.ps1`, DEBT T-37))
 Branch: `feat/009-rag-retrieval`, da `main` a `9fce867`
@@ -394,23 +394,23 @@ Regole comuni a tutti i passi (come nel piano 008):
 
 ## Criteri di accettazione
 
-- [ ] Decisioni D1–D24 registrate, ADR 013 accettata prima del passo 1, struttura di ADR 007 approvata; esito del passo 1 nel Log.
-- [ ] `.\run.ps1 test` verde (ruff, format, `mypy --strict`, pytest di core e anonymizer); `git diff --stat main -- services/anonymizer` vuoto.
-- [ ] `.\run.ps1 test-security` verde con e senza stack, compreso `test_egress.ps1`, e i test dei piani 003–008 **senza modifiche** che li indeboliscano.
-- [ ] T-36: `POST /rag/confirm-deletions` solo admin (401/403 coperti), vincolato a `expected_count`, valido solo con `mass_deletion_paused`; `.\run.ps1 confirm-deletions` chiede di digitare il numero e stampa solo conteggi; `state.db` v1 migra a v2 senza perdita (test con fixture v1).
-- [ ] INV-8: il filtro di accesso è invocato in entrambe le ricerche di ogni domanda, con l'utente della richiesta, ed è nel predicato pre-filtrato insieme ai filtri cliente/fascicolo (`test_rag_permissions.py`).
-- [ ] INV-9: `tests/integration/test_citations.py` esiste e passa: nessuna citazione mostrata senza brano recuperato corrispondente, in streaming e non, con citazioni inventate e malformate.
-- [ ] F-46: sotto soglia risposta "non trovato" senza chiamata di generazione (test con spia).
-- [ ] INV-11 e INV-1: `test_fail_closed_core.py` esteso passa con il fornitore reale; nessun percorso o nome di file nel payload, nel registro e nei log (`test_mapping_leak_core.py`).
-- [ ] `llw.db` v1 migra a v2 con `drafts.sources_enc` cifrata e catena del registro ancora verificabile; registro delle colonne aggiornato e verificato.
-- [ ] INV-5: `test_logs_no_pii_rag.py` esteso passa (domanda, filtri, percorsi, brani mai nei log).
-- [ ] `eval-rag` riporta recall@5, MRR, `not_found_accuracy`, `false_not_found_rate`, `citation_validity` (= 1,0), `citation_accuracy` per dev e holdout, v1 e v2; i gate di ADR 007 sono verdi; l'unico gate rosso ammesso è `page_accuracy` (T-33, D20).
-- [ ] ADR 007 accettata con i numeri misurati e `thresholds.json` coerente.
-- [ ] Benchmark NF-12 nel Log; esito rispetto agli 8 s annotato (rispettato, oppure voce DEBT con decisione dell'owner).
-- [ ] T-37 chiusa senza indebolire `test_egress.ps1`.
-- [ ] Smoke del passo 18 verde; prova nel browser dell'owner registrata.
-- [ ] `docker compose config --quiet` ok; nessun nuovo servizio, rete, porta, segreto, immagine o dipendenza (`test_networks.py`, `test_secrets.py`, `check_image_pins.py`, `uv lock --check`).
-- [ ] TRD, ADR 007 e 013, `operations.md`, `DEBT.md`, `README.md`, Stato di `CLAUDE.md` aggiornati.
+- [x] Decisioni D1–D24 registrate, ADR 013 accettata prima del passo 1, struttura di ADR 007 approvata; esito del passo 1 nel Log.
+- [x] `.\run.ps1 test` verde (ruff, format, `mypy --strict`, pytest di core e anonymizer); `git diff --stat main -- services/anonymizer` vuoto.
+- [x] `.\run.ps1 test-security` verde con e senza stack, compreso `test_egress.ps1`, e i test dei piani 003–008 **senza modifiche** che li indeboliscano.
+- [x] T-36: `POST /rag/confirm-deletions` solo admin (401/403 coperti), vincolato a `expected_count`, valido solo con `mass_deletion_paused`; `.\run.ps1 confirm-deletions` chiede di digitare il numero e stampa solo conteggi; `state.db` v1 migra a v2 senza perdita (test con fixture v1).
+- [x] INV-8: il filtro di accesso è invocato in entrambe le ricerche di ogni domanda, con l'utente della richiesta, ed è nel predicato pre-filtrato insieme ai filtri cliente/fascicolo (`test_rag_permissions.py`).
+- [x] INV-9: `tests/integration/test_citations.py` esiste e passa: nessuna citazione mostrata senza brano recuperato corrispondente, in streaming e non, con citazioni inventate e malformate.
+- [x] F-46: sotto soglia risposta "non trovato" senza chiamata di generazione (test con spia).
+- [x] INV-11 e INV-1: `test_fail_closed_core.py` esteso passa con il fornitore reale; nessun percorso o nome di file nel payload, nel registro e nei log (`test_mapping_leak_core.py`).
+- [x] `llw.db` v1 migra a v2 con `drafts.sources_enc` cifrata e catena del registro ancora verificabile; registro delle colonne aggiornato e verificato.
+- [x] INV-5: `test_logs_no_pii_rag.py` esteso passa (domanda, filtri, percorsi, brani mai nei log).
+- [x] `eval-rag` riporta recall@5, MRR, `not_found_accuracy`, `false_not_found_rate`, `citation_validity` (= 1,0), `citation_accuracy` per dev e holdout, v1 e v2; i gate di ADR 007 sono verdi; l'unico gate rosso ammesso è `page_accuracy` (T-33, D20).
+- [x] ADR 007 accettata con i numeri misurati e `thresholds.json` coerente.
+- [x] Benchmark NF-12 nel Log; esito rispetto agli 8 s annotato (rispettato, oppure voce DEBT con decisione dell'owner).
+- [x] T-37 chiusa senza indebolire `test_egress.ps1`.
+- [x] Smoke del passo 18 verde; prova nel browser dell'owner registrata (2026-12-10; problemi emersi rinviati al piano 010: DEBT T-38, T-49, T-51, T-52).
+- [x] `docker compose config --quiet` ok; nessun nuovo servizio, rete, porta, segreto, immagine o dipendenza (`test_networks.py`, `test_secrets.py`, `check_image_pins.py`, `uv lock --check`).
+- [x] TRD, ADR 007 e 013, `operations.md`, `DEBT.md`, `README.md`, Stato di `CLAUDE.md` aggiornati.
 
 ## Rischi e invarianti toccate
 
@@ -754,3 +754,15 @@ Note non bloccanti:
 3. INFORMATIVO (punto 5 del round 2): l'hold in streaming ha costo quadratico entro 4096 caratteri. Caso peggiore circa 0,2 s ogni 4 kB con chunk da 4 caratteri, 0,85 s un carattere alla volta. Limitato, nessuna azione.
 
 Aperto per la DoD: prova nel browser dell'owner.
+
+### Prova nel browser dell'owner (2026-12-10)
+
+Documenti propri dell'owner in archive-default: 32 PDF/DOCX indicizzati; eml, txt e csv saltati perché non supportati (DEBT T-32).
+
+- **archivio-locale**: il recupero trova i documenti giusti, ma la domanda "pratica <cliente>" dà "non trovato". Diagnosi con soli punteggi: BM25 massimo 3,44 contro la soglia 7,0, denso 0,49 contro 0,54, con 93 brani contro i 1.484 del corpus sintetico. Conferma T-38: le soglie dipendono dalla dimensione dell'archivio.
+- Una risposta locale con `citations_valid` 0 e `citations_removed` 2: da indagare (formato delle citazioni del modello locale). Nuova voce DEBT T-49.
+- **archivio-cloud-anonimizzato**: bozza, anteprima e approvazione OK. Primo tentativo 401 da Anthropic: chiave non valida nel `.env` dell'owner, corretta. Dopo, `cloud_send` ok e voce nel registro. `run.ps1 up` non ricrea litellm quando cambia il file della chiave: nuova voce DEBT T-50.
+- La risposta del cloud è salvata nel messaggio (in coda all'anteprima, dopo "---"), ma l'owner non la vede in Open WebUI. Con l'archivio l'anteprima è lunga, circa 7.000 caratteri, con 3 blocchi `<details>`. Nuova voce DEBT T-51: mostrare la risposta cloud come messaggio separato o comprimere l'anteprima; l'owner l'ha confermata come passo del piano 010.
+- Richiesta dell'owner per il piano 010 (DEBT T-52): riconoscere la pratica dal nome delle cartelle (a ogni livello dell'albero) e restringere la ricerca alla sottocartella con il suo sotto-albero, mantenendola nella conversazione. Soglie indipendenti dalla dimensione dell'archivio. Supporto eventuale a eml/txt.
+
+Esito: accettato dall'owner, con i problemi rinviati al piano 010. Stato del piano: CHIUSO.
