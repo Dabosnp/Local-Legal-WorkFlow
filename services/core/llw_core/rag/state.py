@@ -456,6 +456,21 @@ class StateDB:
             row["chunker_version"],
         )  # fmt: skip
 
+    def indexed_paths(self) -> list[tuple[int, str]]:
+        """``(doc_id, rel_path)`` of the indexed documents (plan 010, D3, D8).
+
+        Read-only connection of its own, like ``get_index_meta``: nothing is written or migrated.
+        Paths are client names: callers must never log them (INV-5).
+        """
+        reader = sqlite3.connect(f"{self._path.resolve().as_uri()}?mode=ro", uri=True, timeout=10)
+        try:
+            rows = reader.execute(
+                "SELECT doc_id, rel_path FROM documents WHERE state='indexed' ORDER BY doc_id"
+            ).fetchall()
+        finally:
+            reader.close()
+        return [(int(doc_id), str(rel)) for doc_id, rel in rows]
+
     def set_index_meta(
         self, *, embed_model: str, embed_digest: str, dim: int, chunker_version: str
     ) -> None:
