@@ -325,3 +325,49 @@ def test_reader_class_never_writes() -> None:
     for node in ast.walk(reader):
         if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute):
             assert node.func.attr not in forbidden, node.func.attr
+
+
+# --- retriever part (plan 009, step 9; INV-8): both searches of every question use the filter ----
+
+
+class _FixedEmbedder:
+    async def embed(self, text: str) -> list[float]:
+        return vec(0)
+
+
+def test_retriever_invokes_the_access_filter_once_per_search_with_the_request_user(
+    tmp_path: Path,
+) -> None:
+    import anyio
+
+    from llw_core.auth import UserContext
+    from llw_core.rag.retrieve import Retriever
+    from llw_core.rag.settings import RagSettings
+
+    _, reader = _reader(tmp_path)
+    user = UserContext(user_id="u-9", role="user")
+    seen: list[object] = []
+
+    class Recording:
+        def predicate(self, who: object) -> str:
+            seen.append(who)
+            return "true"
+
+    retriever = Retriever(RagSettings(), reader, _FixedEmbedder(), Recording())
+    anyio.run(retriever.retrieve, user, "contratto", {})
+    assert seen == [user, user]  # dense and full-text, even if the filter allows everything
+
+
+def test_a_restrictive_filter_limits_both_dense_and_full_text_results(tmp_path: Path) -> None:
+    import anyio
+
+    from llw_core.rag.retrieve import Retriever
+    from llw_core.rag.settings import RagSettings
+
+    _, reader = _reader(tmp_path)
+    retriever = Retriever(
+        RagSettings(relevance_min_similarity=0.0), reader, _FixedEmbedder(), SpyFilter("doc_id = 2")
+    )
+    result = anyio.run(retriever.retrieve, None, "contratto", {})
+    assert {p.doc_id for p in result.passages} == {2}
+    assert result.dense_candidates == 1 and result.text_candidates == 1

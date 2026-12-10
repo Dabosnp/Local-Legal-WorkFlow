@@ -441,7 +441,14 @@ class StateDB:
         )  # fmt: skip
 
     def get_index_meta(self) -> IndexMeta | None:
-        row = self.connection.execute("SELECT * FROM index_meta WHERE id=1").fetchone()
+        # A short-lived connection of its own: the API reads this from worker threads (the index
+        # searches run off the event loop) and a sqlite3 connection is bound to its thread.
+        reader = sqlite3.connect(self._path, timeout=10, isolation_level=None)
+        try:
+            reader.row_factory = sqlite3.Row
+            row = reader.execute("SELECT * FROM index_meta WHERE id=1").fetchone()
+        finally:
+            reader.close()
         if row is None:
             return None
         return IndexMeta(
