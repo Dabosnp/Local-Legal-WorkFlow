@@ -18,6 +18,7 @@ from llw_core.api import openai_compat
 from llw_core.api import rag as rag_api
 from llw_core.audit.chain import AuditLog
 from llw_core.auth import key_digest
+from llw_core.cloud.allowlist import CloudAllowlist
 from llw_core.cloud.anonymizer_client import AnonymizerClient
 from llw_core.cloud.approve import make_approver
 from llw_core.cloud.archive_context import ArchiveContextProvider
@@ -121,7 +122,9 @@ def create_app(
     app.state.drafts = drafts
     app.state.rag_settings = rag_settings  # None: loaded lazily by the /rag routes
     app.state.retrieval = archive_retrieval
-    app.state.archive_context = ArchiveContextProvider(archive_retrieval)
+    app.state.archive_context = ArchiveContextProvider(
+        archive_retrieval, CloudAllowlist(resolved.cloud_archive_allowlist_file)
+    )
     # Only the digest is kept: the plaintext key is not stored in app.state.
     app.state.internal_key_digest = key_digest(
         app.state.settings.core_internal_key.get_secret_value()

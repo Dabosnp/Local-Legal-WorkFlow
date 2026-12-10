@@ -52,6 +52,9 @@ class PreviewInput:
     # Local legend of the archive sources ("S1 -> file, page"): always shown when there are any
     # (plan 009, D12); outside the payload and outside the fingerprint, like the pseudonym legend.
     sources_legend: tuple[str, ...] = field(default=(), repr=False)
+    # First line of the preview in a practice (plan 010, D9): local only, not a quoted block, not
+    # in the payload and not in the fingerprint.
+    practice_header: str = field(default="", repr=False)
 
 
 def _encode_char(ch: str) -> str:
@@ -171,7 +174,8 @@ def _cell(text: str) -> str:
 
 def render(inp: PreviewInput) -> str:
     total = len(inp.messages)
-    out = [
+    out = [f"{inp.practice_header}", ""] if inp.practice_header else []
+    out += [
         "### Anteprima: testo che verrà inviato al cloud",
         "",
         "**Nessun dato è ancora stato inviato.** Sotto c'è il testo esatto che uscirà dallo "

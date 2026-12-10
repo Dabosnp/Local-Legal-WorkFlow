@@ -326,3 +326,78 @@ def test_inv11_archive_passages_reach_litellm_only_pseudonymized_after_approval(
     for forbidden in (name, ARCHIVE_FILE, ARCHIVE_FOLDER, "F1/"):
         if forbidden in sent:
             pytest.fail("valore non pseudonimizzato o percorso nel payload")
+
+
+# --- practice, ambiguity and the list of the practices enabled (plan 010, step 8; D18) --------------
+
+
+def _practice_env(tmp_path: Path, name: str, outside: str | None = None, **kw: Any) -> Env:
+    from _cloud_harness import archive_retrieval
+
+    retrieval = archive_retrieval(
+        tmp_path, f"Il canone mensile e di mille euro per {name}.", outside
+    )
+    return Env(tmp_path, {name: "PERSONA"}, retrieval=retrieval, **kw)
+
+
+def test_inv11_a_passage_outside_the_list_never_reaches_the_anonymizer_nor_litellm(
+    tmp_path: Path,
+) -> None:
+    from _cloud_harness import OUTSIDE_FOLDER
+
+    name, marker = new_value(), f"MARKER-PII-{new_value('Out')}"
+    env = _practice_env(
+        tmp_path, name, outside=f"Il canone mensile e di mille euro: {marker}.",
+        lite=FakeLiteLLM("Canone [S1]"),
+    )  # fmt: skip
+    # one candidate only, and the outside passage is the nearest: only a pre-filter finds the other
+    assert env.chat("canone mensile", model=ARCHIVE_MODEL).status_code == 200
+    assert env.router.count("litellm") == 0
+    seen = " ".join(r.content.decode() for r in env.anon.requests)
+    assert "canone mensile" in seen and marker not in seen and OUTSIDE_FOLDER not in seen
+    draft = env.current()
+    assert env.approve(draft).status_code == 200
+    sent = env.lite.requests[0].content.decode()
+    if marker in sent or OUTSIDE_FOLDER in sent:
+        pytest.fail("brano fuori elenco nel payload")
+
+
+def test_inv1_practice_ambiguity_and_blocks_never_reach_the_anonymizer_nor_litellm(
+    tmp_path: Path,
+) -> None:
+    from _cloud_harness import OUTSIDE_FOLDER
+
+    name = new_value()
+    env = _practice_env(tmp_path, name, outside="Altro testo senza nomi.")
+    # a practice named in the question, in the list and not in the list, a reset, a choice
+    assert env.chat("pratica ClienteMARKERFOLDER canone", model=ARCHIVE_MODEL).status_code == 200
+    drafts = env.conn.execute("SELECT COUNT(*) FROM drafts").fetchone()[0]
+    assert drafts == 1 and env.router.count("litellm") == 0
+    before = len(env.anon.requests)
+    for text in (f"pratica {OUTSIDE_FOLDER} canone", "[pratica=tutte]", "[pratica=Inesistente]"):
+        assert env.chat(text, model=ARCHIVE_MODEL).status_code == 200
+    # outside the list, a reset and a filter-only message: nothing anonymized, no new draft
+    assert len(env.anon.requests) == before
+    assert env.conn.execute("SELECT COUNT(*) FROM drafts").fetchone()[0] == drafts
+    # a reset with a real question is a normal draft, still restricted to the list
+    assert env.chat("[pratica=tutte] canone mensile", model=ARCHIVE_MODEL).status_code == 200
+    assert len(env.anon.requests) == before + 1
+    assert env.conn.execute("SELECT COUNT(*) FROM drafts").fetchone()[0] == drafts + 1
+    assert env.router.count("litellm") == 0 and env.lite.requests == []
+
+
+def test_inv1_an_empty_or_unreadable_list_makes_no_draft_and_no_send(tmp_path: Path) -> None:
+    name = new_value()
+    for kind in ("empty", "missing", "unreadable"):
+        sub = tmp_path / kind
+        sub.mkdir()
+        listing = sub / "pratiche.txt"
+        if kind == "empty":
+            listing.write_text("# nessuna\n", encoding="utf-8")
+        elif kind == "unreadable":
+            listing.mkdir()
+        env = _practice_env(sub, name, cloud_archive_allowlist_file=listing)
+        r = env.chat("canone mensile", model=ARCHIVE_MODEL)
+        assert (r.status_code == 503) is (kind == "unreadable")
+        assert env.conn.execute("SELECT COUNT(*) FROM drafts").fetchone()[0] == 0
+        assert env.anon.requests == [] and env.router.count("litellm") == 0

@@ -112,3 +112,15 @@ def test_preview_module_has_no_logging_or_print() -> None:
                 assert "logging" not in names
             if isinstance(node, ast.Call) and isinstance(node.func, ast.Name):
                 assert node.func.id != "print"
+
+
+def test_the_local_practice_header_leads_the_preview_and_is_not_a_block() -> None:
+    messages = [
+        {"role": "system", "content": CLOUD_SYSTEM_PROMPT},
+        {"role": "user", "content": "Ciao [PERSONA_1]"},
+    ]
+    header = "**Pratica in uso:** Rossi\\_Mario (sottocartelle comprese)"
+    md = render(_input(messages, practice_header=header))
+    assert md.startswith(header + "\n\n")
+    assert decode_blocks(md) == [m["content"] for m in messages]  # not a quoted message
+    assert render(_input(messages)).startswith("### Anteprima")  # absent without a practice

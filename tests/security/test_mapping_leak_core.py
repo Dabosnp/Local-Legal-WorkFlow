@@ -180,3 +180,38 @@ def test_archive_sources_and_values_stay_out_of_payload_registry_and_logs(
         if p.exists()
     )
     assert not _bytes_have(raw, [name, ARCHIVE_FILE, ARCHIVE_FOLDER])
+
+
+def test_inv4_practice_names_in_the_header_never_reach_payload_registry_or_logs(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """The practice comes from the history header, not from the text of the question."""
+    from _cloud_harness import ARCHIVE_FILE, ARCHIVE_FOLDER, archive_retrieval
+    from fakes import FakeLiteLLM
+
+    name = new_value("Mar")
+    retrieval = archive_retrieval(tmp_path, f"Il canone mensile e di mille euro per {name}.")
+    env = Env(
+        tmp_path, {name: "PERSONA"}, retrieval=retrieval, lite=FakeLiteLLM("Canone [S1] per [PERSONA_1]")  # noqa: E501
+    )
+    header = f"**Pratica in uso:** {ARCHIVE_FOLDER} (sottocartelle comprese)\n\nrisposta"
+    body = {
+        "model": "archivio-cloud-anonimizzato",
+        "messages": [
+            {"role": "assistant", "content": header},
+            {"role": "user", "content": "canone mensile"},
+        ],
+    }
+    r = env.client.post("/v1/chat/completions", json=body, headers=env.h())
+    assert r.status_code == 200 and "Pratica in uso" in r.json()["choices"][0]["message"]["content"]
+    draft = env.current()
+    assert env.approve(draft).status_code == 200
+    csv = env.client.get("/audit/export?format=csv", headers=env.h(role="admin"))
+    sent = env.lite.requests[0].content.decode("utf-8")
+    out = capsys.readouterr()
+    for forbidden in (name, ARCHIVE_FILE, ARCHIVE_FOLDER, "Pratica in uso"):
+        _no([forbidden], sent, csv.content.decode("utf-8-sig"), out.out, out.err)
+    for table, sensitive in SENSITIVE_COLUMNS.items():
+        cols = [r[1] for r in env.conn.execute(f"PRAGMA table_info({table})") if r[1] not in sensitive]
+        for row in env.conn.execute(f"SELECT {', '.join(cols)} FROM {table}"):
+            _no([name, ARCHIVE_FILE, ARCHIVE_FOLDER], *[str(c) for c in row])

@@ -58,6 +58,12 @@ class Env:
         retrieval: Any = None,
         **settings_extra: Any,
     ) -> None:
+        if retrieval is not None and "cloud_archive_allowlist_file" not in settings_extra:
+            # Archive tests: the practices enabled for the cloud (plan 010, D18).
+            enabled = tmp_path / "pratiche-abilitate.txt"
+            tmp_path.mkdir(parents=True, exist_ok=True)
+            enabled.write_text(f"{ARCHIVE_FOLDER}\n", encoding="utf-8")
+            settings_extra["cloud_archive_allowlist_file"] = enabled
         self.settings = settings_in(tmp_path, **settings_extra)
         self.auth = auth_for(self.settings)
         self.anon = FakeAnonymizer(values, status=anon_status)
@@ -114,8 +120,16 @@ ARCHIVE_FILE = "attoMARKERFILE"
 ARCHIVE_PATH = f"{ARCHIVE_FOLDER}/F1/{ARCHIVE_FILE}.pdf"
 
 
-def archive_retrieval(tmp_path: Path, passage_text: str) -> Any:
-    """Real LanceDB index (one passage) with the real reader and retriever (plan 009, INV-11)."""
+OUTSIDE_FOLDER = "FuoriElencoMARKERFOLDER"
+
+
+def archive_retrieval(tmp_path: Path, passage_text: str, outside_text: str | None = None) -> Any:
+    """Real LanceDB index with the real reader and retriever (plan 009, INV-11).
+
+    One passage in the listed folder; with ``outside_text`` a second one in a folder that is NOT
+    in the list of the practices enabled for the cloud and is nearer to the question vector. With
+    one candidate only, a post-filter would lose the listed passage: the list is a pre-filter.
+    """
     from llw_core.rag.access import AllowAllFilter
     from llw_core.rag.chunking import Chunk
     from llw_core.rag.index import ChunkIndex, ChunkReader, IndexSpec
@@ -128,6 +142,7 @@ def archive_retrieval(tmp_path: Path, passage_text: str) -> Any:
     state = StateDB(index_dir / "state.db", index_dir=index_dir)
     index = ChunkIndex.open(index_dir, state, spec)
     vector = [1.0] + [0.0] * 1023
+    listed_vector = [0.8, 0.6] + [0.0] * 1022 if outside_text is not None else vector
     chunk = Chunk(
         chunk_id="c1", doc_id=1, ordinal=0, text=passage_text, body=passage_text, page_start=2,
         page_end=2, section=None, paragraph=None, paragraph_end=None, section_title="",
@@ -135,15 +150,39 @@ def archive_retrieval(tmp_path: Path, passage_text: str) -> Any:
     )  # fmt: skip
     index.replace_document(
         doc_id=1, rel_path=ARCHIVE_PATH, cliente=ARCHIVE_FOLDER, fascicolo="F1", file_type="pdf",
-        ocr=False, chunks=[chunk], vectors=[vector],
+        ocr=False, chunks=[chunk], vectors=[listed_vector],
     )  # fmt: skip
+    for doc_id, rel in ((1, ARCHIVE_PATH), (2, f"{OUTSIDE_FOLDER}/F1/fuori.pdf")):
+        record = state.add_document(
+            rel_path=rel, cliente=rel.split("/")[0], fascicolo="F1", size=1, mtime_ns=1,
+            sha256="0" * 64, file_type="pdf",
+        )  # fmt: skip
+        state.connection.execute(
+            "UPDATE documents SET state='indexed' WHERE doc_id=?", (record.doc_id,)
+        )
+        if outside_text is None:
+            break
+    if outside_text is not None:
+        outside = Chunk(
+            chunk_id="c2", doc_id=2, ordinal=0, text=outside_text, body=outside_text,
+            page_start=1, page_end=1, section=None, paragraph=None, paragraph_end=None,
+            section_title="", token_count=8,
+        )  # fmt: skip
+        index.replace_document(
+            doc_id=2, rel_path=f"{OUTSIDE_FOLDER}/F1/fuori.pdf", cliente=OUTSIDE_FOLDER,
+            fascicolo="F1", file_type="pdf", ocr=False, chunks=[outside], vectors=[vector],
+        )  # fmt: skip
     index.ensure_fts_index()
 
     class Embedder:
         async def embed(self, text: str) -> list[float]:
             return vector
 
-    settings = RagSettings(index_dir=index_dir, embed_model_digest=spec.embed_digest)
+    settings = RagSettings(
+        index_dir=index_dir, embed_model_digest=spec.embed_digest,
+        retrieval_candidates=1 if outside_text is not None else 6,
+        top_k=1 if outside_text is not None else 6,
+    )  # fmt: skip
     reader = ChunkReader.open(index_dir, state, spec)
     return ArchiveProvider(Retriever(settings, reader, Embedder(), AllowAllFilter()), state)
 

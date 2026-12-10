@@ -16,6 +16,7 @@ from llw_core.cloud.anonymizer_client import AnonymizerClient
 from llw_core.cloud.archive_context import (
     ArchiveContext,
     legend_lines,
+    practice_from_json,
     sources_from_json,
     sources_to_json,
 )
@@ -134,7 +135,9 @@ class DraftService:
         draft_id = str(uuid.uuid4())
         expires_at = now + settings.draft_ttl_s
         sources_json = (
-            sources_to_json([p.source for p in passages if p.source is not None])
+            sources_to_json(
+                [p.source for p in passages if p.source is not None], archive.practice_header
+            )
             if archive is not None
             else ""
         )
@@ -150,6 +153,7 @@ class DraftService:
                 expires_at=expires_at,
                 payload_sha256=sha,
                 sources_legend=legend,
+                practice_header=practice_from_json(sources_json),
             )
         )
         await self._store.create_draft(
@@ -235,6 +239,7 @@ class DraftService:
                 manual_removed=draft.manual_removed,
                 include_legend=self._settings.preview_legend,
                 sources_legend=tuple(legend_lines(sources_from_json(draft.sources_json))),
+                practice_header=practice_from_json(draft.sources_json),
             )
         )
         return DraftView(
@@ -284,6 +289,7 @@ class DraftService:
                 manual_removed=draft.manual_removed + result.removed,
                 include_legend=self._settings.preview_legend,
                 sources_legend=tuple(legend_lines(sources_from_json(draft.sources_json))),
+                practice_header=practice_from_json(draft.sources_json),
             )
         )
         ok = await self._store.update_draft(

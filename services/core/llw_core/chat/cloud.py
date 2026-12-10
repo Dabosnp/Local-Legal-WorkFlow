@@ -21,7 +21,6 @@ from llw_core.cloud.drafts import ARCHIVE_QUESTION_MAX_CHARS, CreatedDraft, Draf
 from llw_core.errors import CoreError, ErrorCode
 from llw_core.models_catalog import VirtualModel
 from llw_core.rag.errors import RetrievalError
-from llw_core.rag.query_filters import EMPTY_QUESTION_MESSAGE
 
 _log = logging.getLogger("llw_core.chat")
 MODEL = VirtualModel.STUDIO_CLOUD_ANONIMIZZATO.value
@@ -73,7 +72,7 @@ async def complete(
             question = last_user_text(req)
             if len(question) > ARCHIVE_QUESTION_MAX_CHARS:  # before any scan or retrieval
                 raise CoreError(ErrorCode.ANON_TEXT_TOO_LARGE)
-            context = await archive.fetch(user, question)
+            context = await archive.fetch(user, question, req.messages)
             early = _early_answer(context)
             if early is not None:
                 _log.info(
@@ -82,6 +81,9 @@ async def complete(
                         "user_id": user.user_id, "model": model, "stream": req.stream,
                         "outcome": context.outcome, "retrieval_ms": context.retrieval_ms,
                         "filters": context.filters, "duration_ms": _ms(start),
+                        "practice": context.practice,
+                        "practice_candidates": context.practice_candidates,
+                        "relevance_path": context.relevance_path,
                     },
                 )  # fmt: skip
                 return _respond(model, early, req.stream)
@@ -115,16 +117,22 @@ async def complete(
     _log_created(req, user, model, created, context, start)
     text = created.preview_markdown
     if context is not None and context.warnings:
-        text = "".join(f"{w}\n\n" for w in context.warnings) + text
+        warnings = "".join(f"{w}\n\n" for w in context.warnings)
+        # The practice header stays the first line of the answer (D9), then the warnings.
+        if context.practice_header and text.startswith(context.practice_header + "\n\n"):
+            head = context.practice_header + "\n\n"
+            text = head + warnings + text[len(head) :]
+        else:
+            text = warnings + text
     return _respond(model, text, req.stream)
 
 
 def _early_answer(context: ArchiveContext) -> str | None:
-    warnings = "".join(f"{w}\n\n" for w in context.warnings)
-    if context.outcome == "empty_question":
-        return warnings + EMPTY_QUESTION_MESSAGE
+    """Local answers that make no draft: nothing is anonymized and nothing leaves (INV-1)."""
     if context.outcome == "not_found":
-        return warnings + NOT_FOUND_TEXT
+        return context.early_text + NOT_FOUND_TEXT
+    if context.outcome in ("empty_question", "choice", "blocked", "not_allowed"):
+        return context.early_text
     return None
 
 
@@ -149,4 +157,7 @@ def _log_created(
     if context is not None:
         extra["retrieval_ms"] = context.retrieval_ms
         extra["filters"] = context.filters
+        extra["practice"] = context.practice
+        extra["practice_candidates"] = context.practice_candidates
+        extra["relevance_path"] = context.relevance_path
     _log.info("chat_completion", extra=extra)
