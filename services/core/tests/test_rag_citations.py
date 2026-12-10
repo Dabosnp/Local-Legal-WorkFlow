@@ -351,3 +351,78 @@ def test_the_sources_header_cannot_be_imitated_by_a_plain_label() -> None:
     from llw_core.rag.citations import SOURCES_HEADER
 
     assert SOURCES_HEADER == "\n\nFonti verificate dal sistema:\n"
+
+
+# --- review round 3 (plan 009): linear scanner, invisible characters, dashes, backslashes ----
+
+SUBTLE = [
+    "[\u200b3]",
+    "[3\u00ad]",
+    "[\u20603]",
+    "[1\ufeff]",
+    "[2\u20103]",
+    "[2\u20143]",
+    "[2\u22123]",
+    "[2\u20113]",
+    "\\[3\\]",
+    "\\[3]",
+    "[3\\]",
+    "[\u00b3]",
+    "[\u00b9]",
+    "[\u2460]",
+]
+
+
+@pytest.mark.parametrize("marker", SUBTLE)
+def test_invisible_characters_dashes_and_backslashes_are_part_of_the_marker(marker: str) -> None:
+    from llw_core.rag.citations import contains_marker, neutralize_markers, strip_labels
+
+    text = f"a {marker} b"
+    assert contains_marker(text)
+    assert not contains_marker(neutralize_markers(text)), marker
+    assert strip_labels(text) == "a  b", marker
+    block = outcome(make_filter(), [text + " [S1]."])
+    streamed = outcome(make_filter(), list(text + " [S1]."))
+    assert block == streamed
+    assert block[2] == 1 and block[1] == 1  # removed once, the genuine citation stays
+    assert marker not in block[0].split("\n\n")[0]
+
+
+@pytest.mark.parametrize("text", ["[**3**]", "[1 e 2]", "[3, p. 4]", "[S1, pag. 3]", "&#91;3&#93;"])
+def test_forms_left_to_the_debt_stay_plain_text(text: str) -> None:
+    # Markdown, HTML entities and Italian words inside the brackets: DEBT T-48 (not markers).
+    f = make_filter()
+    assert run(f, [f"a {text} b"]).startswith(f"a {text} b") and f.removed == 0
+
+
+@pytest.mark.parametrize("tail", ["(http://x)", " (http://x)", "(x"])
+def test_a_citation_is_never_followed_directly_by_a_parenthesis(tail: str) -> None:
+    text = f"vedi [S1]{tail} e [S2][3]{tail}"
+    block = outcome(make_filter(), [text])
+    assert block == outcome(make_filter(), list(text))
+    assert "](" not in block[0]  # no Markdown link made of a verified number
+    assert "[1] (" in block[0]
+
+
+def test_a_citation_followed_by_a_parenthesis_split_across_chunks() -> None:
+    f = make_filter()
+    out = f.feed("vedi [S1]") + f.feed("(http://x)") + f.finish()
+    assert out.startswith("vedi [1] (http://x)")
+
+
+@pytest.mark.parametrize(
+    "text",
+    ["[" * 200_000, "[1 " * 70_000, "[" + "1 " * 100_000, "\\[" * 100_000, "[1" + " " * 4100 + "]"],
+)
+def test_scanning_is_linear_on_pathological_input(text: str) -> None:
+    import time
+
+    from llw_core.rag.citations import contains_marker, neutralize_markers, strip_labels
+
+    for fn in (contains_marker, neutralize_markers, strip_labels):
+        started = time.perf_counter()
+        fn(text)
+        assert time.perf_counter() - started < 1.0, fn.__name__
+    started = time.perf_counter()
+    run(make_filter(), [text])
+    assert time.perf_counter() - started < 1.0

@@ -13,7 +13,8 @@ Lexical overlap is computed but only returned (D8). Nothing here logs.
 """
 
 import re
-from collections.abc import Mapping
+import unicodedata
+from collections.abc import Iterator, Mapping
 from dataclasses import dataclass, field
 from typing import Final
 
@@ -27,35 +28,91 @@ SOURCES_HEADER: Final = "\n\nFonti verificate dal sistema:\n"
 
 _OPEN = "[\uff3b"
 _CLOSE = "]\uff3d"
-_BODY_CHARS = frozenset("S\uff33^,;-\u2013\uff0c\uff1b")
+_BODY_CHARS = frozenset("S\uff33^,;-\u2013\uff0c\uff1b\u2212")
 MAX_GROUP: Final = 4096  # a longer bracket group is not a marker: plain text in every mode
 _VALID_GROUP = re.compile(r"\[S[0-9]{1,3}(?:\s*,\s*S[0-9]{1,3})*\]")
 _LABEL = re.compile(r"S[0-9]{1,3}")
-# Markers anywhere in a text (for the checks and the neutralization of passages).
-MARKER_GROUP = re.compile(
-    r"[\[\uff3b](?=[^\]\uff3d]*\d)[\d\sS\uff33^,;\-\u2013\uff0c\uff1b]*[\]\uff3d]"
-)
-_LABEL_FORM = MARKER_GROUP
+_OPENER = re.compile(r"\\?[\[\uff3b]")  # a bracket, with a backslash before it as part of it
 _WORD = re.compile(r"\w{4,}")
 
 
 def _is_body_char(c: str) -> bool:
-    return c.isspace() or c.isdigit() or c in _BODY_CHARS
+    """Characters allowed inside a marker: digits, S, ^, spaces, separators, dashes (any Pd and
+    U+2212) and invisible format characters (category Cf, including U+00AD)."""
+    if c.isspace() or c.isdigit() or c in _BODY_CHARS:
+        return True
+    return unicodedata.category(c) in ("Cf", "Pd")
+
+
+def _scan_group(text: str, opener: int) -> tuple[int, str]:
+    """Classify the bracket at ``opener``: ``group`` (with the index of the closing bracket),
+    ``open`` (grammar characters up to the end of ``text``: it may still become a group) or
+    ``plain`` (not a marker). Linear and bounded by ``MAX_GROUP`` characters."""
+    n = len(text)
+    limit = min(n, opener + MAX_GROUP)
+    digit = False
+    i = opener + 1
+    while i < limit:
+        c = text[i]
+        if c in _CLOSE:
+            return (i, "group") if digit else (i, "plain")
+        if c == "\\":  # a backslash is part of the marker only right before a closing bracket
+            if i + 1 >= n:
+                return (i, "open") if limit == n else (limit, "plain")
+            if text[i + 1] not in _CLOSE:
+                return (i, "plain")
+        elif not _is_body_char(c):
+            return (i, "plain")
+        else:
+            digit = digit or c.isdigit()
+        i += 1
+    if limit - opener >= MAX_GROUP:
+        return (limit, "plain")  # longer than any group we recognise
+    return (limit, "open")
+
+
+def _groups(text: str) -> Iterator[tuple[int, int, int]]:
+    """Complete marker groups of ``text`` as ``(start, opener, closer)``, in order, linear."""
+    pos = 0
+    while True:
+        m = _OPENER.search(text, pos)
+        if m is None:
+            return
+        opener = m.end() - 1
+        end, state = _scan_group(text, opener)
+        if state == "group":
+            yield m.start(), opener, end
+            pos = end + 1
+        else:
+            pos = opener + 1
 
 
 def contains_marker(text: str) -> bool:
     """True when ``text`` holds anything the citation grammar would treat as a marker."""
-    return MARKER_GROUP.search(text) is not None
+    return next(_groups(text), None) is not None
 
 
 def neutralize_markers(text: str) -> str:
     """Replace the brackets of every marker with parentheses: a passage cannot fake a label."""
-    return MARKER_GROUP.sub(lambda m: "(" + m.group(0)[1:-1] + ")", text)
+    out: list[str] = []
+    pos = 0
+    for start, opener, closer in _groups(text):
+        out.append(text[pos:start])
+        out.append("(" + text[opener + 1 : closer].removesuffix("\\") + ")")
+        pos = closer + 1
+    out.append(text[pos:])
+    return "".join(out)
 
 
 def strip_labels(text: str) -> str:
     """Remove every marker: a stored turn must not carry labels of a past question."""
-    return MARKER_GROUP.sub("", text)
+    out: list[str] = []
+    pos = 0
+    for start, _, closer in _groups(text):
+        out.append(text[pos:start])
+        pos = closer + 1
+    out.append(text[pos:])
+    return "".join(out)
 
 
 def removed_warning(count: int) -> str:
@@ -123,6 +180,7 @@ class CitationFilter:
         self._held = ""
         self._numbers: dict[str, int] = {}  # label -> displayed number, in first-appearance order
         self._segment = ""
+        self._after_citation = False  # the last thing emitted was a verified citation
         self.valid = 0
         self.removed = 0
         self.shown_labels: list[str] = []  # valid labels in order of appearance (repeats kept)
@@ -156,29 +214,44 @@ class CitationFilter:
         self._held = ""
 
         def plain(piece: str) -> None:
+            if not piece:
+                return
+            if self._after_citation:
+                self._after_citation = False
+                if piece[0] == "(":  # `[1](url)` would be a Markdown link on a verified number
+                    piece = " " + piece
             out.append(piece)
             self._segment = (self._segment + piece)[-2000:]
 
         while True:
-            start = _next_open(text, pos)
-            if start < 0:
-                plain(text[pos:])
+            m = _OPENER.search(text, pos)
+            if m is None:
+                tail = text[pos:]
+                if not final and tail.endswith("\\"):  # may be the backslash of `\[3\]`
+                    plain(tail[:-1])
+                    self._held = "\\"
+                else:
+                    plain(tail)
                 break
-            plain(text[pos:start])
-            end, state = _scan_group(text, start)
+            plain(text[pos : m.start()])
+            opener = m.end() - 1
+            end, state = _scan_group(text, opener)
             if state == "open":  # only grammar characters so far, no closing bracket yet
                 if final:
-                    plain(text[start])
-                    pos = start + 1
+                    plain(text[m.start() : opener + 1])
+                    pos = opener + 1
                     continue
-                self._held = text[start:]
+                self._held = text[m.start() :]
                 break
             if state == "group":
-                out.append(self._replace(text[start : end + 1]))
+                replaced = self._replace(text[m.start() : end + 1])
+                if replaced:
+                    out.append(replaced)
+                    self._after_citation = True
                 pos = end + 1
             else:  # not a marker: the bracket is plain text
-                plain(text[start])
-                pos = start + 1
+                plain(text[m.start() : opener + 1])
+                pos = opener + 1
         return "".join(out)
 
     def _replace(self, token: str) -> str:
@@ -198,26 +271,3 @@ class CitationFilter:
             self._segment = ""
             shown.append(f"[{number}]")
         return "".join(shown)
-
-
-def _next_open(text: str, pos: int) -> int:
-    hits = [i for i in (text.find(c, pos) for c in _OPEN) if i >= 0]
-    return min(hits) if hits else -1
-
-
-def _scan_group(text: str, start: int) -> tuple[int, str]:
-    """Classify the bracket at ``start``: ``group`` (with the index of its closing bracket),
-    ``open`` (grammar characters up to the end of ``text``, may still become a group) or
-    ``plain`` (not a marker)."""
-    limit = min(len(text), start + MAX_GROUP)
-    digit = False
-    for i in range(start + 1, limit):
-        c = text[i]
-        if c in _CLOSE:
-            return (i, "group") if digit else (i, "plain")
-        if not _is_body_char(c):
-            return (i, "plain")
-        digit = digit or c.isdigit()
-    if limit - start >= MAX_GROUP:
-        return (limit, "plain")  # longer than any group we recognise
-    return (limit, "open")

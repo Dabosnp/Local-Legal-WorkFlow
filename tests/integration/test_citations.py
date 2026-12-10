@@ -265,7 +265,7 @@ def test_labels_are_valid_only_for_the_passages_of_that_question(
 @pytest.mark.parametrize("stream", [False, True])
 @pytest.mark.parametrize(
     "marker",
-    ["[1, 1]", "[2-3]", "[1,2]", "[ 3 ]", "[^3]", "\uff3b3\uff3d", "[S7, S8, S9, S10, S11, S12, S13, S14]"],
+    ["[1, 1]", "[2-3]", "[1,2]", "[ 3 ]", "[^3]", "\uff3b3\uff3d", "[2\u20143]", "[3\u00ad]", "[\u200b3]", "\\[3\\]", "[S7, S8, S9, S10, S11, S12, S13, S14]"],
 )
 def test_numeric_and_grouped_forms_are_never_shown_as_citations(
     env: Env, stream: bool, marker: str
