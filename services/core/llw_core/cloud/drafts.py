@@ -5,7 +5,6 @@ for the question and for every archive passage in the SAME call.
 """
 
 import logging
-import re
 import time
 import uuid
 from collections.abc import Callable
@@ -26,13 +25,14 @@ from llw_core.cloud.preview import PreviewInput
 from llw_core.cloud.prompt import CLOUD_ARCHIVE_SYSTEM_PROMPT, CLOUD_SYSTEM_PROMPT
 from llw_core.cloud.store import Draft, NewDraft, Store
 from llw_core.errors import CoreError, ErrorCode
+from llw_core.rag.citations import contains_marker
 from llw_core.settings import Settings
 
 _log = logging.getLogger("llw_core.cloud")
 SEPARATOR = "\n\n<<<LLW-SEP>>>\n\n"
 CONTEXT_HEADER = "Brani pertinenti dell'archivio dello studio (anonimizzati):\n\n"
-# A passage or a question that already contains a label could pass for one of ours: blocked.
-_LABEL_IN_TEXT = re.compile(r"\[S\d{1,3}\]")
+# A passage or a question that already contains a citation marker (any form of the one grammar of
+# `rag/citations.py`) could pass for one of ours: blocked.
 
 Renderer = Callable[[PreviewInput], str]
 
@@ -92,7 +92,7 @@ class DraftService:
         texts = [user_text, *(p.text for p in passages)]
         if any(SEPARATOR in t for t in texts):
             raise CoreError(ErrorCode.ANON_BLOCKED)
-        if archive is not None and any(_LABEL_IN_TEXT.search(t) for t in texts):
+        if archive is not None and any(contains_marker(t) for t in texts):
             raise CoreError(ErrorCode.ANON_BLOCKED)
         analysis = await self._anonymizer.analyze(SEPARATOR.join(texts), conversation.id, known)
         parts = analysis.text.split(SEPARATOR)

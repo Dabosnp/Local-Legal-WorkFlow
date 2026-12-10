@@ -95,8 +95,8 @@ elif cfg["mode"] == "archive":
     out["approve_status"] = st
     if st == 200:
         content = json.loads(raw)["content"]
-        out["answer_has_sources"] = "\\n\\nFonti:\\n[1] " in content and ".pdf" in content
-        out["answer_has_raw_label"] = "[S1]" in content.split("\\n\\nFonti:")[0]
+        out["answer_has_sources"] = "\\n\\nFonti verificate dal sistema:\\n[1] " in content and ".pdf" in content
+        out["answer_has_raw_label"] = "[S1]" in content.split("\\n\\nFonti verificate dal sistema:")[0]
     st, raw = call("GET", "/audit/export?format=csv", "admin-smoke", "admin")
     rows = list(csv.reader(io.StringIO(raw.lstrip("\ufeff")), delimiter=";"))[1:]
     out["registry_has_paths"] = ".pdf" in raw

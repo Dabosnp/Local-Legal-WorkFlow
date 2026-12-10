@@ -31,7 +31,7 @@ from llw_core.rag.state import StateDB
 
 DIGEST = "sha256:" + "ab" * 32
 SPEC = IndexSpec("bge-m3:567m", DIGEST, 1024, "c1")
-SOURCES = "\n\nFonti:\n"
+SOURCES = "\n\nFonti verificate dal sistema:\n"
 
 
 def _vector(*weights: tuple[int, float]) -> list[float]:
@@ -260,3 +260,21 @@ def test_labels_are_valid_only_for_the_passages_of_that_question(
     # the next question has its own passages and its own numbering
     again = env.ask("canone mensile locazione", ["Canone [S1]."], stream)
     assert_inv9(env, again, [env.expected_sources()["S1"]])
+
+
+@pytest.mark.parametrize("stream", [False, True])
+@pytest.mark.parametrize(
+    "marker",
+    ["[1, 1]", "[2-3]", "[1,2]", "[ 3 ]", "[^3]", "\uff3b3\uff3d", "[S7, S8, S9, S10, S11, S12, S13, S14]"],
+)
+def test_numeric_and_grouped_forms_are_never_shown_as_citations(
+    env: Env, stream: bool, marker: str
+) -> None:
+    text = env.ask("canone mensile locazione", [f"Canone {marker} e [S1]."], stream)
+    body, rows, rest = split_answer(text)
+    sources = env.expected_sources()
+    assert marker not in body
+    assert rows == {1: sources["S1"]}
+    assert re.findall(r"\[(\d+)\]", body) == ["1"]
+    assert "citazion" in rest and "rimoss" in rest
+    assert_inv9(env, text, [sources["S1"]])

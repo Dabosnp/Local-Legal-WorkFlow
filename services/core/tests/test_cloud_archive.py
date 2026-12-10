@@ -232,7 +232,7 @@ def test_approval_reidentifies_then_resolves_citations_with_the_saved_sources(
     r = approve(client, auth_headers, draft)
     assert r.status_code == 200
     content = r.json()["content"]
-    answer, _, rest = content.partition("\n\nFonti:\n")
+    answer, _, rest = content.partition("\n\nFonti verificate dal sistema:\n")
     assert answer == f"Versato [1] da {NAME} e [2]; inventato ."
     rows = rest.split("\n\n")[0].splitlines()
     assert rows == [
@@ -279,3 +279,34 @@ def test_a_draft_without_sources_does_not_touch_the_answer(
     )
     r = approve(client, auth_headers, current(client, auth_headers))
     assert r.json()["content"] == f"Ecco [S1] per {NAME}"
+
+
+@pytest.mark.parametrize("text", ["vedi [S1, S3] qui", "vedi [2-3]", "vedi [^3]", "vedi ［3］"])
+def test_every_citation_marker_form_in_a_passage_blocks_the_draft(
+    settings: Settings, auth_headers: dict[str, str], text: str
+) -> None:
+    hostile = RetrievalResult("ok", [make_passage("S1", text)], 1, 0, 3)
+    client, router, anon, _ = build(settings, FakeRetrieval(hostile))
+    r = client.post("/v1/chat/completions", json=body(), headers=headers(auth_headers))
+    assert r.status_code == 503 and r.json()["error"]["code"] == "anon_blocked"
+    assert router.count("litellm") == 0 and anon.requests == []
+
+
+def test_an_archive_draft_with_an_empty_or_unreadable_snapshot_is_always_filtered(
+    settings: Settings, auth_headers: dict[str, str]
+) -> None:
+    for snapshot in ("[]", "not json"):
+        client, _, _, _ = build(settings, FakeRetrieval(OK), FakeLiteLLM("Ecco [S1] e [2-3]."))
+        client.post("/v1/chat/completions", json=body(), headers=headers(auth_headers))
+        draft = current(client, auth_headers)
+        store = client.app.state.store  # type: ignore[attr-defined]
+        blob = store._enc(snapshot, "drafts", "sources_enc", draft["draft_id"])
+        conn(client).execute(
+            "UPDATE drafts SET sources_enc = ? WHERE id = ?", (blob, draft["draft_id"])
+        )
+        conn(client).commit()
+        content = approve(client, auth_headers, draft).json()["content"]
+        assert "[S1]" not in content and "[2-3]" not in content, snapshot
+        assert (
+            "Fonti" not in content and "2 citazioni non verificabili sono state rimosse" in content
+        )

@@ -106,7 +106,7 @@ def test_source_line_format(kw: dict[str, Any], expected: str) -> None:
 def test_valid_citations_are_numbered_in_order_of_first_appearance() -> None:
     f = make_filter()
     out = run(f, ["Vale [S2] e anche [S1], ancora [S2]."])
-    body, _, sources = out.partition("\n\nFonti:\n")
+    body, _, sources = out.partition("\n\nFonti verificate dal sistema:\n")
     assert body == "Vale [1] e anche [2], ancora [1]."
     assert sources.splitlines() == ["[1] C/F/d2.pdf, pag. 3", "[2] C/F/d1.pdf, pag. 3"]
     assert (f.valid, f.removed) == (3, 0)
@@ -114,14 +114,14 @@ def test_valid_citations_are_numbered_in_order_of_first_appearance() -> None:
 
 def test_group_forms() -> None:
     out = run(make_filter(), ["a [S1, S2] b [S1][S3] c"])
-    body = out.split("\n\nFonti:")[0]
+    body = out.split("\n\nFonti verificate dal sistema:")[0]
     assert body == "a [1][2] b [1][3] c"
 
 
 def test_not_provided_and_numeric_forms_are_removed_and_counted() -> None:
     f = make_filter(2)
     out = run(f, ["x [S99] y [S0] z [S1, S7] w [3]."])
-    body = out.split("\n\nFonti:")[0]
+    body = out.split("\n\nFonti verificate dal sistema:")[0]
     assert body.startswith("x  y  z [1] w .")
     assert (f.valid, f.removed) == (1, 4)
     assert removed_warning(4) in out
@@ -129,8 +129,8 @@ def test_not_provided_and_numeric_forms_are_removed_and_counted() -> None:
 
 def test_unrecognised_forms_stay_as_text_and_are_not_citations() -> None:
     f = make_filter()
-    out = run(f, ["vedi (S1) oppure S1 oppure [Sx] oppure [S] oppure [ S1 ]"])
-    assert out.startswith("vedi (S1) oppure S1 oppure [Sx] oppure [S] oppure [ S1 ]")
+    out = run(f, ["vedi (S1) oppure S1 oppure [Sx] oppure [S]"])
+    assert out.startswith("vedi (S1) oppure S1 oppure [Sx] oppure [S]")
     assert "Fonti" not in out
     assert (f.valid, f.removed) == (0, 0)
     assert WARNING_NO_VALID_CITATION in out  # passages existed and nothing valid was cited
@@ -186,10 +186,10 @@ def test_any_chunking_gives_the_same_output(size: int) -> None:
 def test_the_held_buffer_is_bounded_and_a_stray_bracket_is_flushed() -> None:
     f = make_filter()
     out = f.feed("testo [" + "S1, " * 40)
-    assert out.startswith("testo [")  # not a citation: flushed as text once it cannot become one
+    assert out == "testo "  # a valid-looking prefix is held, never emitted raw
     assert f.held_chars <= CitationFilter.MAX_HELD
-    f.feed("x" * 100)
-    assert f.held_chars <= CitationFilter.MAX_HELD
+    out = f.feed("x" * 100)  # it cannot become a marker any more: flushed as text
+    assert out.startswith("[S1, ") and f.held_chars == 0
 
 
 def test_an_unfinished_bracket_at_the_end_is_flushed_as_text() -> None:
@@ -231,7 +231,7 @@ def test_inv9_every_emitted_citation_has_a_source_of_a_retrieved_passage(seed: i
         chunks.append(text[i : i + step])
         i += step
     out = run(f, chunks)
-    body, sep, tail = out.partition("\n\nFonti:\n")
+    body, sep, tail = out.partition("\n\nFonti verificate dal sistema:\n")
     rows: dict[int, str] = {}
     if sep:
         lines = tail.split("\n\n")[0].splitlines()
@@ -249,3 +249,105 @@ def test_inv9_every_emitted_citation_has_a_source_of_a_retrieved_passage(seed: i
     assert set(rows.values()) <= allowed
     if not sep:
         assert not shown, "citation shown without sources"
+
+
+# --- review round 1 (plan 009): one grammar for every citation marker ------------------------
+# Any bracket group (ASCII or full width) made only of digits, S, ^, spaces and the separators
+# `,;-–` is a citation marker: valid labels are renumbered, everything else is removed and
+# counted. Streaming one character at a time must give exactly the same text and counts.
+
+HOSTILE = [
+    "[1, 1]",
+    "[2-3]",
+    "[1,2]",
+    "[ 3 ]",
+    "[3 ]",
+    "[^3]",
+    "\uff3b3\uff3d",
+    "[2–3]",
+    "[1;2]",
+    "[S7, S8, S9, S10, S11, S12, S13, S14]",
+    "[S1-S3]",
+    "[S 1]",
+    "[^S1]",
+    "\uff3bS1\uff3d",
+    "[S1, S2, S3, S1, S2, S3, S1, S2, S3, S1, S2, S3, S1, S2, S3]",
+    "[" + ", ".join(f"S{i}" for i in range(1, 400)) + "]",
+]
+MARKER = re.compile(r"[\[\uff3b][\dS^\s,;\-–]*\d[\dS^\s,;\-–]*[\]\uff3d]")
+
+
+def outcome(f: CitationFilter, chunks: list[str]) -> tuple[str, int, int, list[str]]:
+    return run(f, chunks), f.valid, f.removed, f.shown_labels
+
+
+@pytest.mark.parametrize("marker", HOSTILE)
+def test_blocks_and_one_character_streams_are_equivalent_on_hostile_markers(marker: str) -> None:
+    text = f"Inizio {marker} fine. Poi [S1] e [S2, S3]."
+    block = outcome(make_filter(), [text])
+    streamed = outcome(make_filter(), list(text))
+    assert block == streamed
+    body = block[0].split("\n\nFonti")[0]
+    assert marker not in body  # never shown raw
+    assert re.findall(r"\[(\d+)\]", body) != []  # the genuine citations are still there
+
+
+@pytest.mark.parametrize("marker", [h for h in HOSTILE if "S" not in h or "S1-" in h])
+def test_a_numeric_or_malformed_group_is_removed_and_counted(marker: str) -> None:
+    f = make_filter()
+    out = run(f, [f"a {marker} b"])
+    body = out.split("\n\nFonti")[0].split("\n\n")[0]
+    assert body == "a  b" and f.valid == 0 and f.removed == 1
+    assert "1 citazione non verificabile è stata rimossa." in out
+    assert not MARKER.search(body)
+
+
+def test_a_long_group_of_valid_labels_is_renumbered_in_every_mode() -> None:
+    marker = "[" + ", ".join(["S1", "S2", "S3"] * 8) + "]"
+    assert len(marker) > CitationFilter.MAX_HELD or len(marker) > 32
+    for chunks in ([f"x {marker} y"], list(f"x {marker} y")):
+        f = make_filter()
+        out = run(f, chunks)
+        assert out.split("\n\n")[0] == "x " + "[1][2][3]" * 8 + " y"
+        assert f.valid == 24 and f.removed == 0
+
+
+def test_a_long_valid_prefix_is_never_emitted_raw_while_streaming() -> None:
+    f = make_filter()
+    emitted = ""
+    for ch in "[S1, S2, S3, S1, S2, S3, S1, S2, S3, S1":  # still open: nothing may leave
+        emitted += f.feed(ch)
+    assert emitted == ""
+    emitted += f.feed("]")
+    assert emitted == "[1][2][3][1][2][3][1][2][3][1]"
+
+
+def test_a_group_that_is_not_a_marker_is_plain_text() -> None:
+    f = make_filter()
+    out = run(f, ["vedi [art. 5] e [abc] e [ ] e [,] e (S1)"])
+    assert out.startswith("vedi [art. 5] e [abc] e [ ] e [,] e (S1)")
+    assert f.removed == 0
+
+
+def test_contains_marker_and_neutralize_follow_the_same_grammar() -> None:
+    from llw_core.rag.citations import contains_marker, neutralize_markers
+
+    for marker in HOSTILE:
+        assert contains_marker(f"x {marker} y"), marker
+        assert not MARKER.search(neutralize_markers(f"x {marker} y")), marker
+    assert not contains_marker("vedi [art. 5] e (S1) e S2")
+    assert neutralize_markers("art. 5 [abc] senza marcatori") == "art. 5 [abc] senza marcatori"
+
+
+def test_the_context_message_carries_no_marker_inside_the_passages() -> None:
+    texts = ["come [S1] e [S9, S2]", "vedi [2-3] e ［3］"]
+    passages = [passage(f"S{i}", text=t) for i, t in enumerate(texts, start=1)]
+    message = build_context_message(passages)
+    assert len(MARKER.findall(message)) == 2  # only the two labels written by the core
+    assert "come" in message and "vedi" in message  # the text itself is kept
+
+
+def test_the_sources_header_cannot_be_imitated_by_a_plain_label() -> None:
+    from llw_core.rag.citations import SOURCES_HEADER
+
+    assert SOURCES_HEADER == "\n\nFonti verificate dal sistema:\n"

@@ -131,9 +131,11 @@ class Approver:
             # Archive drafts (plan 009, D11): citations are resolved here, locally, against the
             # sources saved with the draft. The stored turn keeps no `[Sn]`: the next question
             # has its own passages and the same labels would point elsewhere.
+            # An archive draft is recognised by its saved snapshot (sources_enc not NULL) and is
+            # always filtered, even when the snapshot is empty or unreadable: then nothing passes.
             sources = sources_from_json(draft.sources_json)
             shown = reid.text
-            if sources:
+            if draft.sources_json != "":
                 verified = CitationFilter(sources)
                 shown = verified.feed(reid.text) + verified.finish()
                 assistant_turn = strip_labels(assistant_turn)

@@ -8,6 +8,8 @@ the model does not need them and the core adds the sources itself (INV-9).
 from collections.abc import Sequence
 from typing import Final, Protocol
 
+from llw_core.rag.citations import neutralize_markers
+
 
 class _Labelled(Protocol):
     @property
@@ -33,5 +35,11 @@ CONTEXT_PART_HEADER: Final = "Brani dell'archivio dello studio:\n\n"
 
 
 def build_context_message(passages: Sequence[_Labelled]) -> str:
-    """Passages as ``[Sn]`` plus text, the only form in which the model sees them."""
-    return CONTEXT_PART_HEADER + "\n\n".join(f"[{p.label}]\n{p.text}" for p in passages)
+    """Passages as ``[Sn]`` plus text, the only form in which the model sees them.
+
+    Citation-like markers inside a passage are neutralized (brackets become parentheses): the
+    only markers the model sees are the labels written here.
+    """
+    return CONTEXT_PART_HEADER + "\n\n".join(
+        f"[{p.label}]\n{neutralize_markers(p.text)}" for p in passages
+    )

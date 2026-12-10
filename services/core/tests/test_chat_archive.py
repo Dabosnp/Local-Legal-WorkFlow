@@ -167,9 +167,11 @@ def test_citations_are_verified_numbered_and_sources_follow(
     assert r.status_code == 200
     text = content_of(r, stream)
     assert text.startswith("Il canone [1] e di mille euro [2], poi .")
-    assert "\n\nFonti:\n[1] C/F/S2.pdf, pag. 3\n[2] C/F/S1.pdf, pag. 3" in text
+    assert (
+        "\n\nFonti verificate dal sistema:\n[1] C/F/S2.pdf, pag. 3\n[2] C/F/S1.pdf, pag. 3" in text
+    )
     assert "1 citazione non verificabile è stata rimossa." in text
-    assert "[S" not in text.split("\n\nFonti:")[0]
+    assert "[S" not in text.split("\n\nFonti verificate dal sistema:")[0]
 
 
 def test_streaming_ends_with_stop_and_done_after_the_sources(
