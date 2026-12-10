@@ -5,7 +5,12 @@ from fastapi.testclient import TestClient
 from llw_core.main import create_app
 from llw_core.settings import Settings
 
-IDS = ["studio-locale", "archivio-locale", "studio-cloud-anonimizzato"]
+IDS = [
+    "studio-locale",
+    "archivio-locale",
+    "studio-cloud-anonimizzato",
+    "archivio-cloud-anonimizzato",
+]
 
 
 def _client(settings: Settings) -> TestClient:

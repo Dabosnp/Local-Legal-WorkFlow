@@ -269,3 +269,60 @@ def test_inv11_context_passages_reach_litellm_only_pseudonymized_after_approval(
     assert "Verbale" in sent
     if other in sent or name in sent:
         pytest.fail("valore non pseudonimizzato nel payload")
+
+
+# --- archive in cloud mode (plan 009, step 12): real retriever and index -----------------------
+
+ARCHIVE_MODEL = "archivio-cloud-anonimizzato"
+
+
+def _archive_env(tmp_path: Path, name: str, **kw: Any) -> Env:
+    from _cloud_harness import archive_retrieval
+
+    retrieval = archive_retrieval(tmp_path, f"Il canone mensile e di mille euro per {name}.")
+    return Env(tmp_path, {name: "PERSONA"}, retrieval=retrieval, **kw)
+
+
+@pytest.mark.parametrize("stream", [False, True])
+def test_inv11_archive_chat_never_calls_litellm_in_any_outcome(
+    tmp_path: Path, stream: bool
+) -> None:
+    name = new_value()
+    env = _archive_env(tmp_path, name)
+    assert env.chat("canone mensile", stream=stream, model=ARCHIVE_MODEL).status_code == 200
+    assert env.chat("zzzz yyyy", stream=stream, model=ARCHIVE_MODEL).status_code == 200
+    assert env.chat("[cliente=assente] canone", stream, ARCHIVE_MODEL).status_code == 200
+    assert env.chat("[cliente=x]", stream=stream, model=ARCHIVE_MODEL).status_code == 200
+    assert env.chat("canone", stream=stream, model=ARCHIVE_MODEL, chat=None).status_code == 400
+    assert env.router.count("litellm") == 0 and env.lite.requests == []
+
+
+@pytest.mark.parametrize("status", [413, 500, 503, 504, 404, 422])
+def test_inv1_archive_with_a_failing_anonymizer_makes_no_draft_and_no_send(
+    tmp_path: Path, status: int
+) -> None:
+    name = new_value()
+    env = _archive_env(tmp_path, name, anon_status=status)
+    r = env.chat("canone mensile", model=ARCHIVE_MODEL)
+    assert r.status_code >= 400
+    assert env.conn.execute("SELECT COUNT(*) FROM drafts").fetchone()[0] == 0
+    assert env.router.count("litellm") == 0 and env.audit_rows() == 0
+
+
+def test_inv11_archive_passages_reach_litellm_only_pseudonymized_after_approval(
+    tmp_path: Path,
+) -> None:
+    from _cloud_harness import ARCHIVE_FILE, ARCHIVE_FOLDER
+
+    name = new_value()
+    env = _archive_env(tmp_path, name, lite=FakeLiteLLM("Il canone [S1] per [PERSONA_1]"))
+    r = env.chat("canone mensile", model=ARCHIVE_MODEL)
+    assert r.status_code == 200 and env.router.count("litellm") == 0
+    assert len(env.anon.requests) == 1  # the question and the passages in one call
+    draft = env.current()
+    assert env.approve(draft).status_code == 200
+    sent = env.lite.requests[0].content.decode()
+    assert "canone mensile e di mille euro" in sent and "[PERSONA_1]" in sent
+    for forbidden in (name, ARCHIVE_FILE, ARCHIVE_FOLDER, "F1/"):
+        if forbidden in sent:
+            pytest.fail("valore non pseudonimizzato o percorso nel payload")

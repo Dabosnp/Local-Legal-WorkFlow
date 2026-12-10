@@ -48,6 +48,9 @@ class Draft:
     approved_at: float | None
     payload: bytes = field(repr=False)
     unmasked: tuple[str, ...] = field(repr=False)
+    # Snapshot of the archive sources taken when the draft was created (JSON, plan 009, D11):
+    # label -> file, page or section. Empty for drafts without archive passages.
+    sources_json: str = field(repr=False, default="")
 
 
 @dataclass(frozen=True)
@@ -63,6 +66,7 @@ class NewDraft:
     now: float
     ttl_s: float
     new_mappings: tuple[MappingRow, ...] = ()
+    sources_json: str = field(repr=False, default="")
 
 
 def _aad(table: str, column: str, row_id: str) -> str:
@@ -167,6 +171,7 @@ class Store:
             created,
             expires,
             approved,
+            sources_enc,
         ) = row
         payload = (
             self._dec(bytes(payload_enc), "drafts", "payload", str(did)).encode("utf-8")
@@ -177,6 +182,11 @@ class Store:
         if unmasked_enc is not None:
             raw = self._dec(bytes(unmasked_enc), "drafts", "unmasked", str(did))
             unmasked = tuple(json.loads(raw))
+        sources_json = (
+            self._dec(bytes(sources_enc), "drafts", "sources_enc", str(did))
+            if sources_enc is not None
+            else ""
+        )
         return Draft(
             id=str(did),
             conversation_id=str(conv),
@@ -193,12 +203,13 @@ class Store:
             approved_at=None if approved is None else float(approved),
             payload=payload,
             unmasked=unmasked,
+            sources_json=sources_json,
         )
 
     _DRAFT_COLUMNS = (
         "id, conversation_id, user_id, chat_id, state, payload_enc, payload_sha256, "
         "preview_sha256, entity_counts, manual_added, manual_removed, unmasked_enc, "
-        "created_at, expires_at, approved_at"
+        "created_at, expires_at, approved_at, sources_enc"
     )
 
     async def create_draft(self, new: NewDraft) -> str:
@@ -212,7 +223,10 @@ class Store:
                 (new.conversation_id,),
             )
             conn.execute(
-                "INSERT INTO drafts VALUES (?,?,?,?,'pending',?,?,?,?,0,0,NULL,?,?,NULL)",
+                "INSERT INTO drafts (id, conversation_id, user_id, chat_id, state, payload_enc, "
+                "payload_sha256, preview_sha256, entity_counts, manual_added, manual_removed, "
+                "unmasked_enc, created_at, expires_at, approved_at, sources_enc) "
+                "VALUES (?,?,?,?,'pending',?,?,?,?,0,0,NULL,?,?,NULL,?)",
                 (
                     draft_id,
                     new.conversation_id,
@@ -224,6 +238,9 @@ class Store:
                     json.dumps(new.entity_counts, sort_keys=True),
                     new.now,
                     new.now + new.ttl_s,
+                    self._enc(new.sources_json, "drafts", "sources_enc", draft_id)
+                    if new.sources_json
+                    else None,
                 ),
             )
             return draft_id
@@ -323,7 +340,8 @@ class Store:
         """D11: drop the payload of drafts never approved after the retention period."""
         await self.db.run(
             lambda c: c.execute(
-                "UPDATE drafts SET payload_enc=NULL, unmasked_enc=NULL, state='expired' "
+                "UPDATE drafts SET payload_enc=NULL, unmasked_enc=NULL, sources_enc=NULL, "
+                "state='expired' "
                 "WHERE state IN ('pending','expired') AND created_at<? "
                 "AND payload_enc IS NOT NULL",
                 (now - retention_s,),

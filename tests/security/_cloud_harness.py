@@ -55,6 +55,7 @@ class Env:
         lite: FakeLiteLLM | None = None,
         anon_status: int = 200,
         context: Any = None,
+        retrieval: Any = None,
         **settings_extra: Any,
     ) -> None:
         self.settings = settings_in(tmp_path, **settings_extra)
@@ -62,16 +63,18 @@ class Env:
         self.anon = FakeAnonymizer(values, status=anon_status)
         self.lite = lite or FakeLiteLLM()
         self.client, self.router = make_app(
-            self.settings, self.anon, self.lite, context
+            self.settings, self.anon, self.lite, context, retrieval
         )
         self.db_path = self.settings.core_db_path
 
     def h(self, **kw: Any) -> dict[str, str]:
         return headers(self.auth, **kw)
 
-    def chat(self, text: str, stream: bool = False, **kw: Any) -> Any:
+    def chat(
+        self, text: str, stream: bool = False, model: str = "studio-cloud-anonimizzato", **kw: Any
+    ) -> Any:
         body = {
-            "model": "studio-cloud-anonimizzato",
+            "model": model,
             "stream": stream,
             "messages": [{"role": "user", "content": text}],
         }
@@ -104,6 +107,45 @@ class Env:
                 "SELECT COUNT(*) FROM audit_log WHERE event=?", (event,)
             ).fetchone()[0]
         )
+
+
+ARCHIVE_FOLDER = "ClienteMARKERFOLDER"
+ARCHIVE_FILE = "attoMARKERFILE"
+ARCHIVE_PATH = f"{ARCHIVE_FOLDER}/F1/{ARCHIVE_FILE}.pdf"
+
+
+def archive_retrieval(tmp_path: Path, passage_text: str) -> Any:
+    """Real LanceDB index (one passage) with the real reader and retriever (plan 009, INV-11)."""
+    from llw_core.rag.access import AllowAllFilter
+    from llw_core.rag.chunking import Chunk
+    from llw_core.rag.index import ChunkIndex, ChunkReader, IndexSpec
+    from llw_core.rag.retrieve import Retriever
+    from llw_core.rag.settings import RagSettings
+    from llw_core.rag.state import StateDB
+
+    index_dir = tmp_path / "rag-index"
+    spec = IndexSpec("bge-m3:567m", "sha256:" + "ab" * 32, 1024, "c1")
+    state = StateDB(index_dir / "state.db", index_dir=index_dir)
+    index = ChunkIndex.open(index_dir, state, spec)
+    vector = [1.0] + [0.0] * 1023
+    chunk = Chunk(
+        chunk_id="c1", doc_id=1, ordinal=0, text=passage_text, body=passage_text, page_start=2,
+        page_end=2, section=None, paragraph=None, paragraph_end=None, section_title="",
+        token_count=8,
+    )  # fmt: skip
+    index.replace_document(
+        doc_id=1, rel_path=ARCHIVE_PATH, cliente=ARCHIVE_FOLDER, fascicolo="F1", file_type="pdf",
+        ocr=False, chunks=[chunk], vectors=[vector],
+    )  # fmt: skip
+    index.ensure_fts_index()
+
+    class Embedder:
+        async def embed(self, text: str) -> list[float]:
+            return vector
+
+    settings = RagSettings(index_dir=index_dir, embed_model_digest=spec.embed_digest)
+    reader = ChunkReader.open(index_dir, state, spec)
+    return Retriever(settings, reader, Embedder(), AllowAllFilter())
 
 
 __all__ = ["Env", "HostRouter", "Passage", "TestClient", "marker", "new_value"]

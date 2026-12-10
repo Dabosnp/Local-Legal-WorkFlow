@@ -144,3 +144,39 @@ def test_cloud_and_audit_modules_never_print_and_log_constant_events() -> None:
                     first.value, str
                 ), path.name
                 assert len(node.args) == 1, path.name  # no %-style args
+
+
+def test_archive_sources_and_values_stay_out_of_payload_registry_and_logs(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    from _cloud_harness import ARCHIVE_FILE, ARCHIVE_FOLDER, ARCHIVE_PATH, archive_retrieval
+    from fakes import FakeLiteLLM
+
+    name = new_value("Mar")
+    retrieval = archive_retrieval(tmp_path, f"Il canone mensile e di mille euro per {name}.")
+    env = Env(
+        tmp_path, {name: "PERSONA"}, retrieval=retrieval, lite=FakeLiteLLM("Canone [S1] per [PERSONA_1]")  # noqa: E501
+    )
+    assert env.chat("canone mensile", model="archivio-cloud-anonimizzato").status_code == 200
+    draft = env.current()
+    approved = env.approve(draft)
+    assert approved.status_code == 200
+    # the user sees the sources (path and page); the payload, the registry and the logs do not
+    assert ARCHIVE_PATH in approved.json()["content"]
+    csv = env.client.get("/audit/export?format=csv", headers=env.h(role="admin"))
+    sent = env.lite.requests[0].content.decode("utf-8")
+    out = capsys.readouterr()
+    for forbidden in (name, ARCHIVE_FILE, ARCHIVE_FOLDER):
+        _no([forbidden], sent, csv.content.decode("utf-8-sig"), out.out, out.err)
+    # clear columns of the database: no path, no file name
+    for table, sensitive in SENSITIVE_COLUMNS.items():
+        cols = [r[1] for r in env.conn.execute(f"PRAGMA table_info({table})") if r[1] not in sensitive]
+        for row in env.conn.execute(f"SELECT {', '.join(cols)} FROM {table}"):
+            _no([name, ARCHIVE_FILE, ARCHIVE_FOLDER], *[str(c) for c in row])
+    env.conn.execute("PRAGMA wal_checkpoint(FULL)")
+    raw = b"".join(
+        p.read_bytes()
+        for p in (env.db_path, Path(f"{env.db_path}-wal"), Path(f"{env.db_path}-shm"))
+        if p.exists()
+    )
+    assert not _bytes_have(raw, [name, ARCHIVE_FILE, ARCHIVE_FOLDER])

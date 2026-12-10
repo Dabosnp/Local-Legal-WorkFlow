@@ -22,8 +22,14 @@ SOURCES_HEADER: Final = "\n\nFonti:\n"
 
 _CITATION = re.compile(r"\[(?:S\d{1,3}(?:\s*,\s*S\d{1,3})*|\d{1,3})\]")
 _LABEL = re.compile(r"S\d{1,3}")
+_LABEL_FORM = re.compile(r"\[S\d{1,3}(?:\s*,\s*S\d{1,3})*\]")
 _HOLDABLE = frozenset("[S0123456789, ")
 _WORD = re.compile(r"\w{4,}")
+
+
+def strip_labels(text: str) -> str:
+    """Remove every ``[Sn]`` form: a stored turn must not carry labels of a past question."""
+    return _LABEL_FORM.sub("", text)
 
 
 def removed_warning(count: int) -> str:

@@ -75,7 +75,7 @@ CATALOG: Final[Mapping[ErrorCode, ErrorSpec]] = {
         404,
         "not_found_error",
         "Modello non disponibile. Modelli disponibili: studio-locale, archivio-locale, "
-        "studio-cloud-anonimizzato.",
+        "studio-cloud-anonimizzato, archivio-cloud-anonimizzato.",
     ),
     ErrorCode.INVALID_REQUEST: ErrorSpec(422, "invalid_request_error", "Richiesta non valida."),
     ErrorCode.NOT_FOUND: ErrorSpec(404, "not_found_error", "Risorsa non trovata."),

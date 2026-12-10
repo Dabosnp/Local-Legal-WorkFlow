@@ -1,10 +1,14 @@
 """Test doubles: a fake Ollama behind an httpx MockTransport."""
 
 import json
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
+from typing import Any
 
 import httpx
 import pytest
+
+from llw_core.auth import UserContext
+from llw_core.rag.retrieve import RetrievalResult, RetrievedPassage
 
 
 class FakeOllama:
@@ -150,3 +154,30 @@ class FakeLiteLLM:
             },
             headers={"x-litellm-response-cost": "0.0042"},
         )
+
+
+def make_passage(label: str, text: str, **kw: Any) -> RetrievedPassage:
+    """A retrieved passage with synthetic provenance (plan 009)."""
+    base: dict[str, Any] = {
+        "label": label, "chunk_id": f"id-{label}", "doc_id": 1, "rel_path": f"C/F/{label}.pdf",
+        "file_type": "pdf", "page_start": 3, "page_end": 3, "section": None, "paragraph": None,
+        "paragraph_end": None, "section_title": "", "text": text,
+    }  # fmt: skip
+    base.update(kw)
+    return RetrievedPassage(**base)
+
+
+class FakeRetrieval:
+    """Retriever double: a fixed result or a fixed error, and a record of the calls."""
+
+    def __init__(self, result: RetrievalResult, error: Exception | None = None) -> None:
+        self.result, self.error = result, error
+        self.calls: list[tuple[UserContext | None, str, dict[str, str]]] = []
+
+    async def retrieve(
+        self, user: UserContext | None, question: str, filters: Mapping[str, str]
+    ) -> RetrievalResult:
+        self.calls.append((user, question, dict(filters)))
+        if self.error:
+            raise self.error
+        return self.result

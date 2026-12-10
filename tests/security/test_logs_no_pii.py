@@ -380,3 +380,22 @@ def test_runtime_v1_logs_contain_no_marker() -> None:
             pytest.fail(f"prompt di sistema presente nei log del container {svc}")
         if svc == "core" and f'"user_id": "{user}"' not in text:
             pytest.fail("sonda non eseguita: user_id assente nei log del core")
+
+
+@pytest.mark.docker
+def test_runtime_source_labels_pass_through_the_real_anonymizer() -> None:
+    """Plan 009, R10: `[S1]` and `[S12]` are not entities and come back unchanged."""
+    found = containers()
+    if "core" not in found or "anonymizer" not in found:
+        pytest.fail("container core o anonymizer non in esecuzione")
+    body = json.dumps({"text": "Come da [S1] e da [S12], il canone e di mille euro.",
+                       "conversation_id": "c-labels"})  # fmt: skip
+    result = docker(
+        "run", "--rm", "--network", f"container:{found['core']}", BUSYBOX, "wget", "-q", "-O-",
+        "--post-data", body, "--header", "Content-Type: application/json",
+        "http://anonymizer:8000/analyze",
+    )  # fmt: skip
+    assert result.returncode == 0, "sonda non eseguita"
+    data = json.loads(result.stdout.decode("utf-8"))
+    assert "[S1]" in data["pseudonymized_text"] and "[S12]" in data["pseudonymized_text"]
+    assert data["entities"] == []

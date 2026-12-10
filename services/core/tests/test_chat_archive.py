@@ -15,7 +15,7 @@ from typing import Any, cast
 
 import httpx
 import pytest
-from fakes import FakeOllama
+from fakes import FakeOllama, FakeRetrieval, make_passage
 from fastapi.testclient import TestClient
 
 from llw_core.auth import UserContext
@@ -33,39 +33,18 @@ from llw_core.rag.errors import (
     SearchFailedError,
 )
 from llw_core.rag.query_filters import EMPTY_QUESTION_MESSAGE, WARNING_UNKNOWN_FILTER
-from llw_core.rag.retrieve import RetrievalResult, RetrievedPassage
+from llw_core.rag.retrieve import RetrievalResult
 from llw_core.settings import Settings
 
 NOT_FOUND_TEXT = "Nell'archivio non ho trovato nulla di pertinente a questa domanda."
 
 
-def passage(label: str, text: str, **kw: Any) -> RetrievedPassage:
-    base: dict[str, Any] = {
-        "label": label, "chunk_id": f"id-{label}", "doc_id": 1, "rel_path": f"C/F/{label}.pdf",
-        "file_type": "pdf", "page_start": 3, "page_end": 3, "section": None, "paragraph": None,
-        "paragraph_end": None, "section_title": "", "text": text,
-    }  # fmt: skip
-    base.update(kw)
-    return RetrievedPassage(**base)
+passage = make_passage
 
 
 PASSAGES = [passage("S1", "Il canone mensile e di mille euro."), passage("S2", "Altro brano.")]
 OK = RetrievalResult("ok", PASSAGES, 2, 1, 12)
 NOT_FOUND = RetrievalResult("not_found", [], 2, 0, 9)
-
-
-class FakeRetrieval:
-    def __init__(self, result: RetrievalResult = OK, error: Exception | None = None) -> None:
-        self.result, self.error = result, error
-        self.calls: list[tuple[UserContext | None, str, dict[str, str]]] = []
-
-    async def retrieve(
-        self, user: UserContext | None, question: str, filters: Any
-    ) -> RetrievalResult:
-        self.calls.append((user, question, dict(filters)))
-        if self.error:
-            raise self.error
-        return self.result
 
 
 def generating(fragments: list[str]) -> Callable[[httpx.Request], httpx.Response]:
@@ -101,7 +80,7 @@ def build(
 ) -> TestClient:
     return TestClient(
         create_app(
-            settings, fake.factory, retrieval=retrieval or FakeRetrieval(), start_rag_worker=False
+            settings, fake.factory, retrieval=retrieval or FakeRetrieval(OK), start_rag_worker=False
         )
     )
 
@@ -145,7 +124,7 @@ def test_the_model_gets_fixed_prompt_passages_and_only_the_last_user_message(
     settings: Settings, auth_headers: dict[str, str]
 ) -> None:
     fake = FakeOllama(generating(["Risposta [S1]."]))
-    retrieval = FakeRetrieval()
+    retrieval = FakeRetrieval(OK)
     payload = {
         "model": "archivio-locale",
         "messages": [
@@ -225,7 +204,7 @@ def test_filters_are_read_and_their_warnings_come_first(
     settings: Settings, auth_headers: dict[str, str]
 ) -> None:
     fake = FakeOllama(generating(["Ok [S1]."]))
-    retrieval = FakeRetrieval()
+    retrieval = FakeRetrieval(OK)
     r = build(settings, fake, retrieval).post(
         "/v1/chat/completions",
         json=body("[cliente=Rossi] [data=2026] quanto e il canone?"), headers=auth_headers,
@@ -240,7 +219,7 @@ def test_filters_are_read_and_their_warnings_come_first(
 def test_only_filters_means_no_retrieval_and_no_model(
     settings: Settings, auth_headers: dict[str, str]
 ) -> None:
-    fake, retrieval = FakeOllama(), FakeRetrieval()
+    fake, retrieval = FakeOllama(), FakeRetrieval(OK)
     r = build(settings, fake, retrieval).post(
         "/v1/chat/completions", json=body("[cliente=Rossi]"), headers=auth_headers
     )
@@ -267,7 +246,7 @@ def test_retrieval_failures_are_explicit_and_never_answer_from_memory(
     needle: str, stream: bool,
 ) -> None:  # fmt: skip
     fake = FakeOllama()
-    r = build(settings, fake, FakeRetrieval(error=error)).post(
+    r = build(settings, fake, FakeRetrieval(OK, error=error)).post(
         "/v1/chat/completions", json=body(stream=stream), headers=auth_headers
     )
     assert r.status_code == status
@@ -314,7 +293,7 @@ def test_chat_completion_log_has_counts_only(
     marker = f"MARKER-PII-{uuid.uuid4()}"
     fake = FakeOllama(generating(["Risposta [S1] [S9]."]))
     events, raw = _log_of(
-        settings, auth_headers, fake, FakeRetrieval(), f"[cliente={marker}] {marker}", stream
+        settings, auth_headers, fake, FakeRetrieval(OK), f"[cliente={marker}] {marker}", stream
     )
     if marker in raw:
         pytest.fail("question or filter value in the log")
@@ -333,7 +312,12 @@ def test_not_found_and_error_outcomes_are_logged(
     )
     assert [(e["outcome"], e["count"]) for e in events] == [("not_found", 0)]
     events, _ = _log_of(
-        settings, auth_headers, FakeOllama(), FakeRetrieval(error=SearchFailedError()), "d", False
+        settings,
+        auth_headers,
+        FakeOllama(),
+        FakeRetrieval(OK, error=SearchFailedError()),
+        "d",
+        False,
     )
     assert [e["outcome"] for e in events] == ["error"]
     assert events[0]["error_type"] == "rag_search_failed"

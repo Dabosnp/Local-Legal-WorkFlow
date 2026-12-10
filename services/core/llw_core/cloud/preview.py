@@ -49,6 +49,9 @@ class PreviewInput:
     manual_added: int = 0
     manual_removed: int = 0
     include_legend: bool = True
+    # Local legend of the archive sources ("S1 -> file, page"): always shown when there are any
+    # (plan 009, D12); outside the payload and outside the fingerprint, like the pseudonym legend.
+    sources_legend: tuple[str, ...] = field(default=(), repr=False)
 
 
 def _encode_char(ch: str) -> str:
@@ -189,6 +192,14 @@ def render(inp: PreviewInput) -> str:
             out += [f"**{label}**", "", block, ""]
         else:
             out += [f"<details><summary>{label}</summary>", "", block, "", "</details>", ""]
+    if inp.sources_legend:
+        out += [
+            "**Fonti dell'archivio incluse nell'invio** (visibili solo su questo computer: "
+            "nel testo inviato compaiono solo le sigle S1, S2, ...):",
+            "",
+            *(f"- {_cell(line)}" for line in inp.sources_legend),
+            "",
+        ]
     if inp.include_legend and inp.mapping:
         out += [
             "<details><summary>Legenda segnaposto (visibile solo su questo computer)</summary>",

@@ -49,6 +49,10 @@ async def chat_completions(
         raise CoreError(ErrorCode.MODEL_NOT_FOUND)
     if model is VirtualModel.STUDIO_CLOUD_ANONIMIZZATO:
         return await cloud.complete(body, user, request.app.state.drafts)
+    if model is VirtualModel.ARCHIVIO_CLOUD_ANONIMIZZATO:
+        return await cloud.complete(
+            body, user, request.app.state.drafts, request.app.state.archive_context
+        )
     if model is VirtualModel.ARCHIVIO_LOCALE:
         return await archive.complete(
             body, user, request.app.state.ollama, request.app.state.settings,
