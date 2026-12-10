@@ -57,6 +57,10 @@ def _evaluate(
     and `gates_v2_generated` (floors that apply only when the answers were generated).
     """
     tolerance = float(thresholds.get("tolerance", 0.0))
+    questions = int(report.get("counts", {}).get("questions", 0))
+    if questions and thresholds.get("tolerance_questions"):
+        # ADR 007: a regression of up to N questions is tolerated (N / number of questions).
+        tolerance = max(tolerance, float(thresholds["tolerance_questions"]) / questions)
     v2 = report.get("gold", "v1") != "v1"
     metrics = report["metrics"]
     before_all = {} if baseline is None else baseline["metrics"]

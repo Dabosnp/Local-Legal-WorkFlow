@@ -660,6 +660,13 @@ Autorizzazione dell'owner (via coordinatore): backup dei volumi, ricostruzione e
 - Holdout misurato **una sola volta**, dopo la taratura, senza aprirne i contenuti e senza ritarare; baseline v1 e v2 di dev e holdout in `eval/rag/baseline.json`.
 - Benchmark NF-12: la latenza di recupero (embedding della domanda + ricerche + fusione, 1.484 brani) e misurata da `eval_cli` e vale p50 62-71 ms e p95 77-94 ms su dev e holdout (v1 e v2). Scheda macchina: AMD Ryzen 7 H 255 (16 thread), 26 GB RAM, Radeon 780M (senza GPU per Ollama), Windows 11, Docker Desktop. Lo script autonomo `benchmarks/rag_retrieval.py` non e stato scritto: la misura sta in `eval_cli`.
 
+### Passo 16: decisioni dell'owner (2026-12-10)
+
+1. **Deviazione da D3 accettata**: `RELEVANCE_TEXT_MIN_SCORE` = 7,0, `retrieval_candidates` 6, `TOP_K` 6, `RELEVANCE_THRESHOLD` 0,54. I numeri del passo 15 sono la baseline di ADR 007 per l'MVP. **D2-A confermata**: nessun reranker. ADR 007 scritta come file (`docs/adr/007-soglie-qualita-rag.md`, Accettata); `thresholds.json` allineato (non regressione con tolleranza di una domanda su recall, MRR, `not_found_accuracy`, `false_not_found_rate`, `citation_accuracy`).
+2. **Nuove voci DEBT**: rimisura su documenti reali (T-38), domande "quasi pertinenti" senza "non trovato" (T-39), estensione di T-33 ai rossi dell'holdout v1 (`chunk_coverage` e `page_accuracy` 0,9167).
+3. **`.env`**: l'owner ha dichiarato di averlo corretto (`RERANK_ENABLED=0`, `RELEVANCE_THRESHOLD=0.54`, `RELEVANCE_TEXT_MIN_SCORE=7.0`). Ricreato il core senza override: `RELEVANCE_THRESHOLD` e `RELEVANCE_TEXT_MIN_SCORE` arrivano ai nuovi valori, ma `docker compose config` risolve ancora `RERANK_ENABLED=1` (la variabile non e nell'ambiente della shell; l'`mtime` di `.env` e 2026-11-10): il worker moriva in ciclo (`rag_settings_invalid`). Ripristinato lo stato sano ricreando il core con `RERANK_ENABLED=0` nella shell. Da verificare dall'owner (righe duplicate o file non salvato).
+4. **Scenario e2e del passo 13** con l'override di test (litellm solo sulla rete `llw_llm`, verificato; chiave sintetica in un file fuori da `secrets/`): `test_cloud_flow_with_mock_provider` **passa** sullo stack reale con `llw.db` v2. `test_archive_cloud_flow_with_mock_provider` **fallisce con 503** (indice dell'archivio dell'owner assente/non pronto): richiede lo stack che indicizza il corpus sintetico (`ARCHIVE_PATH` sul corpus), cosa che inquinerebbe l'indice reale dell'owner. Non eseguito per questo motivo; resta da fare in un progetto Compose isolato (DEBT). Dopo la prova: `.\run.ps1 up`, stack sano, litellm di nuovo su `llw_egress` e `llw_llm`.
+
 ## Esito review
 
 (compilato dal reviewer)

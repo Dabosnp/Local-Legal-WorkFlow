@@ -128,3 +128,12 @@ def test_gate_lines_name_every_gate_and_its_outcome() -> None:
     assert any("false_not_found_rate" in line and "ROSSO" in line for line in lines)
     assert any("not_found_accuracy" in line and "OK" in line for line in lines)
     assert r.compare(make_v2(GOOD_V2), None, V2) == 3
+
+
+def test_tolerance_is_one_question_when_configured() -> None:
+    thresholds = {**V2, "tolerance_questions": 1, "gates_v2": {"hybrid_recall_at_5": 0.0}}
+    base = make_v2({**GOOD_V2, "hybrid_recall_at_5": 0.6})
+    one_less = make_v2({**GOOD_V2, "hybrid_recall_at_5": 0.6 - 1 / 5})  # 5 questions
+    two_less = make_v2({**GOOD_V2, "hybrid_recall_at_5": 0.6 - 2 / 5})
+    assert r.compare(one_less, base, thresholds) == 0
+    assert r.compare(two_less, base, thresholds) == 1
