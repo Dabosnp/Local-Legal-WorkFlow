@@ -1,6 +1,6 @@
 # 009 — RAG, retrieval e citazioni verificate: ricerca ibrida con pre-filtro, soglia di pertinenza, `archivio-locale` reale, archivio in modalità cloud, metriche di retrieval e ADR 007, conferma delle cancellazioni (fase 7)
 
-Stato: APPROVATO (2026-12-09, dall'owner)
+Stato: IN REVIEW (implementazione completata il 2026-12-10; approvato dall'owner il 2026-12-09)
 Requisiti: F-43, F-44, F-45, F-46, F-47 (filtri cliente/fascicolo), F-49, F-50 (conferma delle cancellazioni, DEBT T-36), NF-02, NF-09, NF-11, NF-12, NF-14 (PRD) · Sezioni TRD: 1.2, 2.1, 2.5, 2.6 (Retrieval, Citazioni verificate, Modalità cloud), 3.3, 4.1b, 4.2, 5, 7, 8, 9
 Criticità: **critica** (permessi del RAG INV-8, citazioni INV-9, brani verso il cloud INV-11 e fail-closed INV-1, mapping INV-4, log INV-5, nuova colonna cifrata in `llw.db` (ADR 003), migrazioni di `llw.db` e `state.db`, endpoint admin che cancella brani dall'indice, modifica di un test di sicurezza (`test_egress.ps1`, DEBT T-37))
 Branch: `feat/009-rag-retrieval`, da `main` a `9fce867`
@@ -666,6 +666,15 @@ Autorizzazione dell'owner (via coordinatore): backup dei volumi, ricostruzione e
 2. **Nuove voci DEBT**: rimisura su documenti reali (T-38), domande "quasi pertinenti" senza "non trovato" (T-39), estensione di T-33 ai rossi dell'holdout v1 (`chunk_coverage` e `page_accuracy` 0,9167).
 3. **`.env`**: l'owner ha dichiarato di averlo corretto (`RERANK_ENABLED=0`, `RELEVANCE_THRESHOLD=0.54`, `RELEVANCE_TEXT_MIN_SCORE=7.0`). Ricreato il core senza override: `RELEVANCE_THRESHOLD` e `RELEVANCE_TEXT_MIN_SCORE` arrivano ai nuovi valori, ma `docker compose config` risolve ancora `RERANK_ENABLED=1` (la variabile non e nell'ambiente della shell; l'`mtime` di `.env` e 2026-11-10): il worker moriva in ciclo (`rag_settings_invalid`). Ripristinato lo stato sano ricreando il core con `RERANK_ENABLED=0` nella shell. Da verificare dall'owner (righe duplicate o file non salvato).
 4. **Scenario e2e del passo 13** con l'override di test (litellm solo sulla rete `llw_llm`, verificato; chiave sintetica in un file fuori da `secrets/`): `test_cloud_flow_with_mock_provider` **passa** sullo stack reale con `llw.db` v2. `test_archive_cloud_flow_with_mock_provider` **fallisce con 503** (indice dell'archivio dell'owner assente/non pronto): richiede lo stack che indicizza il corpus sintetico (`ARCHIVE_PATH` sul corpus), cosa che inquinerebbe l'indice reale dell'owner. Non eseguito per questo motivo; resta da fare in un progetto Compose isolato (DEBT). Dopo la prova: `.\run.ps1 up`, stack sano, litellm di nuovo su `llw_egress` e `llw_llm`.
+
+### Passi 17-19 e gate finali (2026-12-10)
+
+- **Passo 17 (T-37)**: `Get-Id` di `test_egress.ps1` filtra `oneoff=False` e segnala come errore piu di un container per servizio (nessuna scelta a caso; un container fermo resta una violazione); gli smoke RAG usano l'etichetta `llw.test=rag-smoke` e rimuovono i residui all'avvio (`remove_smoke_leftovers`). Commit ccb8500. `test_egress.ps1`: conforme.
+- **Passo 18**: `tests/integration/test_rag_retrieval_smoke.py` (container isolato, cinque documenti del dev, bge-m3 e `LOCAL_MODEL` reali): tre domande con risposta, una con filtro, una senza risposta (`not_found`); le etichette della risposta generata sono tutte tra i brani recuperati; nessun percorso o testo nei log. Insieme a `test_rag_ingest.py`: 3 passati in 235 s. Commit 222228c. **La prova manuale nel browser resta all'owner** (domanda con citazioni, senza risposta, con `[cliente=...]`, e una su `archivio-cloud-anonimizzato`).
+- **Passo 19**: TRD (2.1, 2.6, 4.1b, 5, 7, 9), `operations.md` (sezione "Domande sull'archivio"), `DEBT.md` (T-36 e T-37 chiuse, T-33 esteso all'holdout, nuove T-38..T-47), `CLAUDE.md`, `README.md`. Commit 338cdcc. `check_secrets.py` e `check_image_pins.py` senza segnalazioni; nessuna modifica a `services/anonymizer`.
+- **Gate finali** (stack attivo, core ricreato con `RERANK_ENABLED=0` nella shell finche il `.env` dell'owner non e corretto): `.\run.ps1 test` core 735 passati e 2 saltati, anonymizer 325 passati, ruff e mypy puliti; `.\run.ps1 test-security` 336 passati e 29 saltati (statici e unit), 24 di runtime passati, `test_egress.ps1` conforme.
+- **Non eseguito**: `test_archive_cloud_flow_with_mock_provider` (T-47); `eval-rag` completo dopo la taratura (la baseline viene dalle esecuzioni del passo 15, che escono con 1 per `page_accuracy` e `chunk_coverage`, T-33).
+- **Aperto per l'owner**: `.env` ancora con `RERANK_ENABLED` vero (il container lo riceve come `1`); finche non e corretto, `.\run.ps1 up` senza override fa morire il worker in ciclo.
 
 ## Esito review
 
