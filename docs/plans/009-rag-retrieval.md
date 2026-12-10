@@ -678,4 +678,16 @@ Autorizzazione dell'owner (via coordinatore): backup dei volumi, ricostruzione e
 
 ## Esito review
 
-(compilato dal reviewer)
+### Round 1 (reviewer, 2026-12-10): CHANGES REQUESTED
+
+Core: 735 passati, 2 saltati; test di sicurezza mirati 94 passati. Input ostili propri su CitationFilter e su LanceDB.
+
+1. ALTA, INV-9, rag/citations.py:23: forme numeriche diverse da [n] singolo ([1, 1], [2-3], [1,2], [ 3 ], [^3], ［3］) passano come testo e sembrano citazioni verificate, anche nel cloud (approve.py:136-139). Rimuoverle e contarle; test in test_rag_citations.py e test_citations.py, in streaming e non.
+2. MEDIA, INV-9 in streaming, citations.py:93 e 153-162: un gruppo di etichette oltre MAX_HELD (32) esce grezzo ([S7, ..., S14]) senza rimozione né avviso; diverge dal non streaming. Scartarlo e contarlo; test di equivalenza tra blocco unico e streaming.
+3. BASSA, approve.py:136: con lo snapshot delle fonti vuoto o illeggibile il filtro non viene applicato (contro il docstring di archive_context.py:81). Filtrare sempre le bozze d'archivio.
+4. BASSA, cloud/drafts.py:35: _LABEL_IN_TEXT non blocca [S1, S3]; in archivio-locale nessun controllo sui marcatori dentro i brani. Allineare a _CITATION e neutralizzare in locale.
+5. BASSA, rag/index.py:105 e query_filters.py:43: [cliente=\] diventa LIKE '%%' e non filtra niente, senza avviso. Rifiutare il valore.
+6. INFORMATIVO: un brano può far scrivere al modello una falsa sezione "Fonti:" con un file inventato; intestazione non imitabile oppure voce DEBT.
+
+Verificati senza rilievi: escape dei filtri LIKE e FTS, pre-filtro INV-8, percorso INV-1/INV-11 (con copertura con fornitori finti adeguata nonostante T-47), cifratura e purge di sources_enc, migrazioni llw.db e state.db, confirm-deletions solo admin.
+Aperti per la DoD: prova nel browser dell'owner; RERANK_ENABLED nel .env dell'owner.
