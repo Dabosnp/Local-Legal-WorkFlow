@@ -674,7 +674,7 @@ Autorizzazione dell'owner (via coordinatore): backup dei volumi, ricostruzione e
 - **Passo 19**: TRD (2.1, 2.6, 4.1b, 5, 7, 9), `operations.md` (sezione "Domande sull'archivio"), `DEBT.md` (T-36 e T-37 chiuse, T-33 esteso all'holdout, nuove T-38..T-47), `CLAUDE.md`, `README.md`. Commit 338cdcc. `check_secrets.py` e `check_image_pins.py` senza segnalazioni; nessuna modifica a `services/anonymizer`.
 - **Gate finali** (stack attivo, core ricreato con `RERANK_ENABLED=0` nella shell finche il `.env` dell'owner non e corretto): `.\run.ps1 test` core 735 passati e 2 saltati, anonymizer 325 passati, ruff e mypy puliti; `.\run.ps1 test-security` 336 passati e 29 saltati (statici e unit), 24 di runtime passati, `test_egress.ps1` conforme.
 - **Non eseguito**: `test_archive_cloud_flow_with_mock_provider` (T-47); `eval-rag` completo dopo la taratura (la baseline viene dalle esecuzioni del passo 15, che escono con 1 per `page_accuracy` e `chunk_coverage`, T-33).
-- **Aperto per l'owner**: `.env` ancora con `RERANK_ENABLED` vero (il container lo riceve come `1`); finche non e corretto, `.\run.ps1 up` senza override fa morire il worker in ciclo.
+- Il `.env` dell'owner e stato corretto (`RERANK_ENABLED=0`) il 2026-12-10: non serve piu l'override nella shell.
 
 ## Esito review
 
@@ -690,4 +690,15 @@ Core: 735 passati, 2 saltati; test di sicurezza mirati 94 passati. Input ostili 
 6. INFORMATIVO: un brano può far scrivere al modello una falsa sezione "Fonti:" con un file inventato; intestazione non imitabile oppure voce DEBT.
 
 Verificati senza rilievi: escape dei filtri LIKE e FTS, pre-filtro INV-8, percorso INV-1/INV-11 (con copertura con fornitori finti adeguata nonostante T-47), cifratura e purge di sources_enc, migrazioni llw.db e state.db, confirm-deletions solo admin.
-Aperti per la DoD: prova nel browser dell'owner; RERANK_ENABLED nel .env dell'owner.
+Aperti per la DoD: prova nel browser dell'owner.
+
+#### Risposta dell'implementer al round 1 (2026-12-10)
+
+Test scritti prima delle correzioni (51 rossi, poi verdi). Commit 11dceb7 (punto 5) e 561e660 (punti 1-4 e 6).
+
+1. **Fatto.** Una sola grammatica in `rag/citations.py` (`MARKER_GROUP`, `contains_marker`, `neutralize_markers`): ogni gruppo tra parentesi quadre, ASCII o a larghezza piena, di cifre, `S`, `^`, spazi e `, ; - –` con almeno una cifra; i gruppi di sole etichette valide si rinumerano, gli altri si rimuovono e si contano. Vale per streaming, blocco unico, approvazione cloud e controllo dei brani. Test: equivalenza parametrizzata blocco unico/un carattere alla volta su `[1, 1]`, `[2-3]`, `[1,2]`, `[ 3 ]`, `[3 ]`, `[^3]`, `［3］`, `[S7, ..., S14]`, gruppi lunghi di etichette valide (fino a 400); `test_citations.py` in streaming e non. Effetto collaterale voluto: `[ S1 ]` e ora un marcatore rimosso, e `[2020]` o `[3]` in una domanda/brano in modalita cloud con archivio bloccano la bozza.
+2. **Fatto.** Nessuna emissione grezza di un gruppo valido ancora aperto: `MAX_HELD` e ora 4096 (oltre, il gruppo non e un marcatore in tutte le modalita).
+3. **Fatto.** Le bozze d'archivio (`sources_enc` non NULL) sono sempre filtrate, anche con snapshot vuoto o illeggibile (test con `[]` e testo non JSON).
+4. **Fatto.** Cloud: `contains_marker` blocca ogni forma (`ANON_BLOCKED`); locale: `build_context_message` neutralizza i marcatori dentro i brani (parentesi tonde).
+5. **Fatto.** `[cliente=\]` e rifiutato con `WARNING_BAD_VALUE`; l'indice solleva `ValueError` invece di costruire `LIKE '%%'` (il caso del test del lettore che documentava il match-all e stato sostituito dal test del rifiuto).
+6. **Fatto.** L'intestazione diventa `Fonti verificate dal sistema:`; test, TRD, operations e ADR 013 aggiornati; nuova voce DEBT T-48 sul rischio residuo.

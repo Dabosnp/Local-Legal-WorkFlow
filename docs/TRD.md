@@ -161,7 +161,7 @@ Cancellazione di un file → rimozione dei relativi brani; rinomina o spostament
 #### Citazioni verificate
 
 - Il prompt chiede al modello di citare con i soli identificativi `[S1]…[Sn]`.
-- Dopo la generazione il core sostituisce ogni identificativo con un numero progressivo `[k]` e aggiunge la sezione "Fonti" (`percorso, pag. 3` per i PDF; `sezione «titolo», par. 12` per i DOCX); scarta e conta quelli che non corrispondono a un brano fornito per quella domanda, con un avviso fisso (F-45, INV-9).
+- Dopo la generazione il core sostituisce ogni identificativo con un numero progressivo `[k]` e aggiunge la sezione "Fonti verificate dal sistema" (`percorso, pag. 3` per i PDF; `sezione «titolo», par. 12` per i DOCX); scarta e conta quelli che non corrispondono a un brano fornito per quella domanda, con un avviso fisso (F-45, INV-9). Una sola grammatica decide cosa è un marcatore: ogni gruppo tra parentesi quadre (anche a larghezza piena) fatto solo di cifre, `S`, `^`, spazi e `, ; - –` con almeno una cifra; solo i gruppi di etichette valide si rinumerano, gli altri (`[3]`, `[1, 1]`, `[2-3]`, `[^3]`) sono rimossi e contati. Lo stesso vale in streaming, in blocco e all'approvazione cloud; i marcatori dentro i brani sono bloccati in cloud e neutralizzati in locale.
 - Una risposta senza alcuna citazione valida, a fronte di brani forniti, riceve un avviso esplicito.
 - In streaming la sostituzione avviene sul testo emesso, con buffer minimo sugli identificativi.
 

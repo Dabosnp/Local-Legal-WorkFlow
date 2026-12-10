@@ -363,3 +363,8 @@ Stato: `aperta`, `in corso`, `decisa` (con data e scelta). Le voci decise restan
 - Oggi: `test_archive_cloud_flow_with_mock_provider` esiste ma richiede lo stack di prova con `ARCHIVE_PATH` sul corpus sintetico; sullo stack dell'owner (archivio reale) risponde 503. Il flusso senza archivio passa con l'override di test (2026-12-10) e la parte con archivio è coperta dai test di sicurezza del core con indice vero (INV-1, 4, 5, 11).
 - Da fare: un progetto Compose isolato con il corpus sintetico (porte e volumi propri).
 - Origine: piano 009 (passo 13).
+
+**T-48. Un brano può far scrivere al modello una falsa sezione di fonti** — aperta (rischio residuo, review round 1 del piano 009)
+- Oggi: un brano dell'archivio può contenere testo che induce il modello a scrivere una sezione che sembra l'elenco delle fonti, con un file inventato. Il core intesta la sua sezione "Fonti verificate dal sistema:" (non imitabile da un brano che non conosce l'intestazione) e neutralizza i marcatori `[Sn]` e simili dentro i brani; il testo libero del modello resta però non verificabile oltre le citazioni.
+- Da fare: valutare un controllo sul testo emesso dal modello prima della sezione delle fonti (per esempio rimuovere un'intestazione simile) o un contrassegno grafico delle fonti verificate.
+- Origine: piano 009, review round 1 (punto 6).

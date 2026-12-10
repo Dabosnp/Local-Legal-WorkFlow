@@ -25,7 +25,7 @@ confermare le cancellazioni sospese dalla guardia (DEBT T-36).
    contesto in caratteri (D4). Al modello: prompt fisso, brani, ultimo messaggio (D5).
 4. Filtri `[cliente=…] [fascicolo=…]` nel messaggio, per sottostringa senza maiuscole (D6).
 5. Citazioni: il modello cita `[Sn]`; il core accetta solo identificativi di brani forniti per
-   quella domanda, li numera `[1]…[n]` e aggiunge le "Fonti" (percorso e pagina per i PDF,
+   quella domanda, li numera `[1]…[n]` e aggiunge le "Fonti verificate dal sistema" (percorso e pagina per i PDF,
    sezione e paragrafo per i DOCX); le altre sono rimosse e segnalate; senza citazioni valide
    la risposta riceve un avviso (D7, D8, INV-9). I percorsi non entrano mai nel prompt né nel
    payload cloud. `GET /rag/source` è rinviato (D9).
