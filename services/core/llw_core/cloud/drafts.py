@@ -8,7 +8,7 @@ import logging
 import time
 import uuid
 from collections.abc import Callable
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 from llw_core.auth import UserContext
 from llw_core.cloud import payload as payload_mod
@@ -25,10 +25,13 @@ from llw_core.cloud.preview import PreviewInput
 from llw_core.cloud.prompt import CLOUD_ARCHIVE_SYSTEM_PROMPT, CLOUD_SYSTEM_PROMPT
 from llw_core.cloud.store import Draft, NewDraft, Store
 from llw_core.errors import CoreError, ErrorCode
-from llw_core.rag.citations import contains_marker
+from llw_core.rag.citations import contains_marker, neutralize_markers
 from llw_core.settings import Settings
 
 _log = logging.getLogger("llw_core.cloud")
+# Longest question accepted in archive mode: scanned and anonymized as it is, so it stays well
+# under the 60,000 characters of the anonymizer (which also holds the passages).
+ARCHIVE_QUESTION_MAX_CHARS = 20_000
 SEPARATOR = "\n\n<<<LLW-SEP>>>\n\n"
 CONTEXT_HEADER = "Brani pertinenti dell'archivio dello studio (anonimizzati):\n\n"
 # A passage or a question that already contains a citation marker (any form of the one grammar of
@@ -89,11 +92,20 @@ class DraftService:
             passages = archive.passages
         else:
             passages = await self._context.passages(user, user_text)
+        if archive is not None:
+            if len(user_text) > ARCHIVE_QUESTION_MAX_CHARS:
+                raise CoreError(ErrorCode.ANON_TEXT_TOO_LARGE)
+            # Citation-like markers in the question or in a passage could pass for ours: their
+            # brackets become parentheses BEFORE the anonymizer, like in the local chat. The
+            # anonymizer still sees everything (INV-1, INV-11); the labels `[Sn]` are added
+            # after it.
+            user_text = neutralize_markers(user_text)
+            passages = [replace(p, text=neutralize_markers(p.text)) for p in passages]
         texts = [user_text, *(p.text for p in passages)]
         if any(SEPARATOR in t for t in texts):
             raise CoreError(ErrorCode.ANON_BLOCKED)
         if archive is not None and any(contains_marker(t) for t in texts):
-            raise CoreError(ErrorCode.ANON_BLOCKED)
+            raise CoreError(ErrorCode.ANON_BLOCKED)  # fail closed if the neutralization missed
         analysis = await self._anonymizer.analyze(SEPARATOR.join(texts), conversation.id, known)
         parts = analysis.text.split(SEPARATOR)
         if len(parts) != len(texts):

@@ -17,8 +17,8 @@ from llw_core.chat import sse
 from llw_core.chat.archive import error_code_for
 from llw_core.chat.schemas import ChatCompletionRequest
 from llw_core.cloud.archive_context import ArchiveContext, ArchiveContextProvider
-from llw_core.cloud.drafts import CreatedDraft, DraftService
-from llw_core.errors import CoreError
+from llw_core.cloud.drafts import ARCHIVE_QUESTION_MAX_CHARS, CreatedDraft, DraftService
+from llw_core.errors import CoreError, ErrorCode
 from llw_core.models_catalog import VirtualModel
 from llw_core.rag.errors import RetrievalError
 from llw_core.rag.query_filters import EMPTY_QUESTION_MESSAGE
@@ -70,7 +70,10 @@ async def complete(
     context: ArchiveContext | None = None
     try:
         if archive is not None:
-            context = await archive.fetch(user, last_user_text(req))
+            question = last_user_text(req)
+            if len(question) > ARCHIVE_QUESTION_MAX_CHARS:  # before any scan or retrieval
+                raise CoreError(ErrorCode.ANON_TEXT_TOO_LARGE)
+            context = await archive.fetch(user, question)
             early = _early_answer(context)
             if early is not None:
                 _log.info(

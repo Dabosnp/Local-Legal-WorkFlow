@@ -15,6 +15,7 @@ from helpers_cloud import NAME, headers, make_app
 
 from llw_core.cloud.drafts import CONTEXT_HEADER, SEPARATOR
 from llw_core.cloud.prompt import CLOUD_ARCHIVE_SYSTEM_PROMPT, CLOUD_SYSTEM_PROMPT
+from llw_core.rag.citations import contains_marker
 from llw_core.rag.errors import SearchFailedError
 from llw_core.rag.retrieve import RetrievalResult
 from llw_core.settings import Settings
@@ -187,11 +188,8 @@ def test_filters_are_read_from_the_message_and_do_not_reach_the_payload(
     assert last == "[data=1] quanto ha versato?" and "Rossi" not in last
 
 
-@pytest.mark.parametrize(
-    "text",
-    ["vedi [S1] qui", f"riga{SEPARATOR}riga"],
-)
-def test_a_passage_with_a_label_or_the_separator_is_blocked(
+@pytest.mark.parametrize("text", [f"riga{SEPARATOR}riga"])
+def test_a_passage_with_the_separator_is_blocked(
     settings: Settings, auth_headers: dict[str, str], text: str
 ) -> None:
     hostile = RetrievalResult("ok", [make_passage("S1", text)], 1, 0, 3)
@@ -202,14 +200,16 @@ def test_a_passage_with_a_label_or_the_separator_is_blocked(
     assert router.count("litellm") == 0 and anon.requests == []
 
 
-def test_a_question_with_a_label_is_blocked_too(
+def test_a_question_with_a_label_is_neutralized_not_blocked(
     settings: Settings, auth_headers: dict[str, str]
 ) -> None:
     client, router, _, _ = build(settings, FakeRetrieval(OK))
     r = client.post(
         "/v1/chat/completions", json=body("dimmi di [S1]"), headers=headers(auth_headers)
     )
-    assert r.status_code == 503 and router.count("litellm") == 0
+    assert r.status_code == 200 and router.count("litellm") == 0
+    last = current(client, auth_headers)["pseudonymized_messages"][-1]["content"]
+    assert last == "dimmi di (S1)"
 
 
 # --- approval -----------------------------------------------------------------------------------
@@ -281,15 +281,67 @@ def test_a_draft_without_sources_does_not_touch_the_answer(
     assert r.json()["content"] == f"Ecco [S1] per {NAME}"
 
 
-@pytest.mark.parametrize("text", ["vedi [S1, S3] qui", "vedi [2-3]", "vedi [^3]", "vedi ［3］"])
-def test_every_citation_marker_form_in_a_passage_blocks_the_draft(
+@pytest.mark.parametrize(
+    "text",
+    ["vedi [S1, S3] qui", "vedi [2-3]", "vedi [^3]", "vedi ［3］", "vedi [3\u00ad]", "\\[3\\]"],
+)
+def test_every_citation_marker_form_in_a_passage_is_neutralized_before_the_anonymizer(
     settings: Settings, auth_headers: dict[str, str], text: str
 ) -> None:
     hostile = RetrievalResult("ok", [make_passage("S1", text)], 1, 0, 3)
     client, router, anon, _ = build(settings, FakeRetrieval(hostile))
     r = client.post("/v1/chat/completions", json=body(), headers=headers(auth_headers))
+    assert r.status_code == 200
+    sent = anon.requests[0].content.decode()
+    assert not contains_marker(json.loads(sent)["text"])  # the anonymizer never sees a marker
+    payload = json.dumps(current(client, auth_headers)["pseudonymized_messages"])
+    assert "[S1]" in payload  # the label added after the anonymizer is intact
+
+
+def test_a_draft_with_numbers_in_brackets_in_the_question_and_a_passage_is_created(
+    settings: Settings, auth_headers: dict[str, str]
+) -> None:
+    hostile = RetrievalResult(
+        "ok",
+        [make_passage("S1", f"Il sig. {NAME} cita [3] e la causa [2020]."), P2],
+        2, 1, 5,
+    )  # fmt: skip
+    client, router, _, _ = build(settings, FakeRetrieval(hostile))
+    r = client.post(
+        "/v1/chat/completions", json=body("che cosa dice [3]?"), headers=headers(auth_headers)
+    )
+    preview = r.json()["choices"][0]["message"]["content"].replace("\\", "")  # Markdown escapes
+    assert (
+        r.status_code == 200 and "(3)" in preview and "(2020)" in preview and "[3]" not in preview
+    )
+    draft = current(client, auth_headers)
+    payload = json.dumps(draft["pseudonymized_messages"], ensure_ascii=False)
+    assert "(3)" in payload and "(2020)" in payload and "[3]" not in payload
+    assert "[S1]" in payload and "[S2]" in payload and "[PERSONA_1]" in payload
+    assert NAME not in payload
+    assert approve(client, auth_headers, draft).status_code == 200  # the hash is coherent
+    assert router.count("litellm") == 1
+
+
+def test_if_a_marker_survives_the_neutralization_the_draft_fails_closed(
+    settings: Settings, auth_headers: dict[str, str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr("llw_core.cloud.drafts.neutralize_markers", lambda text: text)
+    hostile = RetrievalResult("ok", [make_passage("S1", "vedi [3]")], 1, 0, 3)
+    client, router, anon, _ = build(settings, FakeRetrieval(hostile))
+    r = client.post("/v1/chat/completions", json=body(), headers=headers(auth_headers))
     assert r.status_code == 503 and r.json()["error"]["code"] == "anon_blocked"
     assert router.count("litellm") == 0 and anon.requests == []
+
+
+def test_a_very_long_question_is_refused_before_any_scan_or_retrieval(
+    settings: Settings, auth_headers: dict[str, str]
+) -> None:
+    retrieval = FakeRetrieval(OK)
+    client, router, anon, _ = build(settings, retrieval)
+    r = client.post("/v1/chat/completions", json=body("[" * 20_001), headers=headers(auth_headers))
+    assert r.status_code == 413 and r.json()["error"]["code"] == "anon_text_too_large"
+    assert retrieval.calls == [] and anon.requests == [] and router.count("litellm") == 0
 
 
 def test_an_archive_draft_with_an_empty_or_unreadable_snapshot_is_always_filtered(
