@@ -2,11 +2,10 @@
  "gates": {
   "chunk_coverage": 0.95,
   "low_text_flagged": 1.0,
+  "not_found_accuracy": 0.8,
   "page_accuracy": 1.0
  },
- "gates_v2": {
-  "not_found_accuracy": 0.8
- },
+ "gates_v2": {},
  "ceilings_v2": {
   "false_not_found_rate": 0.05
  },

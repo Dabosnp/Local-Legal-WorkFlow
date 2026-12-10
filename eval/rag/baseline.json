@@ -3,10 +3,14 @@
   "schema_version": 1,
   "split": "dev",
   "counts": {
+   "documents": 203,
    "questions": 36,
+   "scanned_questions": 10,
    "chunks": 1484,
+   "indexed": 200,
    "failed": 2,
-   "skipped": 1
+   "skipped": 1,
+   "low_text": 4
   },
   "metrics": {
    "chunk_coverage": 0.9615,
@@ -14,10 +18,83 @@
    "ocr_snippet_recall": 1.0,
    "recall_at_5": 0.0,
    "mrr": 0.0,
+   "doc_recall_at_10": 0.7692,
+   "fts_recall_at_5": 0.5385,
+   "fts_mrr": 0.2672,
    "low_text_flagged": 1.0,
-   "doc_recall_at_10": 0.7778,
-   "fts_recall_at_5": 0.4444,
-   "fts_mrr": 0.2315
+   "hybrid_recall_at_5": 0.2778,
+   "hybrid_mrr": 0.112,
+   "not_found_accuracy": 1.0,
+   "false_not_found_rate": 0.0,
+   "citation_validity": 1.0,
+   "answer_has_citation": 0.6111,
+   "citation_accuracy": 0.1667
   }
+ },
+ "dev_v2": {
+  "schema_version": 1,
+  "split": "dev",
+  "counts": {
+   "questions": 18
+  },
+  "metrics": {
+   "hybrid_recall_at_5": 0.6923,
+   "hybrid_mrr": 0.4295,
+   "not_found_accuracy": 0.0,
+   "false_not_found_rate": 0.0,
+   "citation_validity": 1.0,
+   "answer_has_citation": 0.8333,
+   "citation_accuracy": 0.6154
+  },
+  "gold": "v2"
+ },
+ "holdout": {
+  "schema_version": 1,
+  "split": "holdout",
+  "counts": {
+   "documents": 203,
+   "questions": 16,
+   "scanned_questions": 4,
+   "chunks": 1484,
+   "indexed": 200,
+   "failed": 2,
+   "skipped": 1,
+   "low_text": 4
+  },
+  "metrics": {
+   "chunk_coverage": 0.9167,
+   "page_accuracy": 0.9167,
+   "ocr_snippet_recall": 1.0,
+   "recall_at_5": 0.0,
+   "mrr": 0.0104,
+   "doc_recall_at_10": 0.8333,
+   "fts_recall_at_5": 0.5833,
+   "fts_mrr": 0.4914,
+   "low_text_flagged": 1.0,
+   "hybrid_recall_at_5": 0.5,
+   "hybrid_mrr": 0.1906,
+   "not_found_accuracy": 1.0,
+   "false_not_found_rate": 0.0,
+   "citation_validity": 1.0,
+   "answer_has_citation": 0.5625,
+   "citation_accuracy": 0.375
+  }
+ },
+ "holdout_v2": {
+  "schema_version": 1,
+  "split": "holdout",
+  "counts": {
+   "questions": 10
+  },
+  "metrics": {
+   "hybrid_recall_at_5": 0.8571,
+   "hybrid_mrr": 0.5,
+   "not_found_accuracy": 0.0,
+   "false_not_found_rate": 0.0,
+   "citation_validity": 1.0,
+   "answer_has_citation": 0.5,
+   "citation_accuracy": 0.5714
+  },
+  "gold": "v2"
  }
 }
