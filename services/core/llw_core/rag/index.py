@@ -8,7 +8,7 @@ query (``prefilter=True``): there is no Python-side filtering of the results.
 import re
 import time
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Protocol
 
@@ -108,19 +108,72 @@ def _like_literal(value: str) -> str:
     return cleaned.replace("%", "\\%").replace("_", "\\_").replace("'", "''")
 
 
+MAX_DOC_IDS = 200
+MAX_PREFIXES = 200
+
+
+@dataclass(frozen=True)
+class SearchFilters:
+    """Typed filters of one search (plan 010, D7, D8, D18); all of them are pre-filters (INV-8).
+
+    ``user`` are the client, case and file type filters of the message; ``rel_prefix`` restricts
+    to a sub-tree of the archive, ``doc_ids`` to some documents (match by file name) and
+    ``rel_prefixes_any`` to the union of some sub-trees (list of practices enabled for the
+    cloud). Values may be client names: nothing here is logged or shown in a ``repr``.
+    """
+
+    user: Mapping[str, str] = field(default_factory=dict, repr=False)
+    rel_prefix: str | None = field(default=None, repr=False)
+    doc_ids: tuple[int, ...] | None = field(default=None, repr=False)
+    rel_prefixes_any: tuple[str, ...] | None = field(default=None, repr=False)
+
+
+def _prefix_literal(prefix: str) -> str:
+    """LIKE pattern body: the folder ``prefix`` followed by ``/`` and anything (exact case)."""
+    cleaned = _DROP_IN_FILTER_VALUE.sub("", prefix).strip("/")
+    if not cleaned.strip():
+        raise ValueError("prefix is empty")  # `LIKE '/%'` would filter nothing useful
+    escaped = cleaned.replace("%", "\\%").replace("_", "\\_").replace("'", "''")
+    return f"{escaped}/%"
+
+
+def _prefix_predicate(prefix: str) -> str:
+    return f"rel_path LIKE '{_prefix_literal(prefix)}' ESCAPE '\\'"
+
+
+def _doc_ids_predicate(doc_ids: tuple[int, ...]) -> str:
+    if not doc_ids or len(doc_ids) > MAX_DOC_IDS:
+        raise ValueError("document list must have 1 to 200 items")
+    if any(isinstance(i, bool) or not isinstance(i, int) for i in doc_ids):
+        raise ValueError("document ids must be integers")
+    return "doc_id IN (" + ", ".join(str(int(i)) for i in doc_ids) + ")"
+
+
 def _full_predicate(
-    access: AccessFilter, user: UserContext | None, filters: Mapping[str, str] | None
-) -> str:
-    """Access predicate AND user filters: one expression for the pre-filtered query (INV-8)."""
+    access: AccessFilter, user: UserContext | None,
+    filters: SearchFilters | Mapping[str, str] | None,
+) -> str:  # fmt: skip
+    """Access predicate AND user filters AND scope: one expression, pre-filtered (INV-8)."""
     _require_filter(access)
     predicate = f"({access.predicate(user)})"
-    for name, value in (filters or {}).items():
+    scope = filters if isinstance(filters, SearchFilters) else SearchFilters(user=filters or {})
+    for name, value in scope.user.items():
         if name not in _FILTERABLE:
             raise ValueError("filter not allowed")
         if name in _SUBSTRING_FILTERS:
             predicate += f" AND (lower({name}) LIKE '%{_like_literal(value)}%' ESCAPE '\\')"
         else:
             predicate += f" AND ({name} = {_quote(value)})"
+    if scope.rel_prefix is not None:
+        predicate += f" AND ({_prefix_predicate(scope.rel_prefix)})"
+    if scope.doc_ids is not None:
+        predicate += f" AND ({_doc_ids_predicate(scope.doc_ids)})"
+    if scope.rel_prefixes_any is not None:
+        if not scope.rel_prefixes_any or len(scope.rel_prefixes_any) > MAX_PREFIXES:
+            raise ValueError("prefix list must have 1 to 200 items")
+        predicate += (
+            " AND (" + " OR ".join(_prefix_predicate(p) for p in scope.rel_prefixes_any) + ")"
+        )
     return predicate
 
 
@@ -145,7 +198,7 @@ class _Searchable:
         k: int,
         access: AccessFilter,
         user: UserContext | None = None,
-        filters: Mapping[str, str] | None = None,
+        filters: SearchFilters | Mapping[str, str] | None = None,
     ) -> list[dict[str, Any]]:
         """Nearest chunks. The access predicate is part of the query (pre-filter, INV-8)."""
         predicate = _full_predicate(access, user, filters)
@@ -166,7 +219,7 @@ class _Searchable:
         k: int,
         access: AccessFilter,
         user: UserContext | None = None,
-        filters: Mapping[str, str] | None = None,
+        filters: SearchFilters | Mapping[str, str] | None = None,
     ) -> list[dict[str, Any]]:
         """Full-text search with the same mandatory access pre-filter and user filters."""
         predicate = _full_predicate(access, user, filters)

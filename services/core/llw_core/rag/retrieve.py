@@ -17,18 +17,19 @@ from typing import Any, Protocol
 
 from llw_core.auth import UserContext
 from llw_core.rag.access import AccessFilter
+from llw_core.rag.index import SearchFilters
 from llw_core.rag.settings import RagSettings
 
 
 class SearchBackend(Protocol):
     def search_dense(
         self, vector: list[float], k: int, access: AccessFilter, user: UserContext | None = None,
-        filters: Mapping[str, str] | None = None,
+        filters: SearchFilters | Mapping[str, str] | None = None,
     ) -> list[dict[str, Any]]: ...  # fmt: skip
 
     def search_text(
         self, query: str, k: int, access: AccessFilter, user: UserContext | None = None,
-        filters: Mapping[str, str] | None = None,
+        filters: SearchFilters | Mapping[str, str] | None = None,
     ) -> list[dict[str, Any]]: ...  # fmt: skip
 
 

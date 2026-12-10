@@ -371,3 +371,27 @@ def test_a_restrictive_filter_limits_both_dense_and_full_text_results(tmp_path: 
     result = anyio.run(retriever.retrieve, None, "contratto", {})
     assert {p.doc_id for p in result.passages} == {2}
     assert result.dense_candidates == 1 and result.text_candidates == 1
+
+
+def test_scope_filters_are_prefilters_and_keep_the_access_filter(tmp_path: Path) -> None:
+    """Sub-tree, documents and cloud prefixes live in the pre-filtered predicate (plan 010, INV-8).
+
+    k=1 and the nearest chunk (document 1) is OUTSIDE the scope: a post-filter would return
+    nothing, the pre-filter returns the best chunk inside the scope.
+    """
+    from llw_core.rag.index import SearchFilters
+
+    _, reader = _reader(tmp_path)
+    allow = AllowAllFilter()
+    for scope in (
+        SearchFilters(rel_prefix="Bianchi"),
+        SearchFilters(doc_ids=(2,)),
+        SearchFilters(rel_prefixes_any=("Bianchi", "Nessuno")),
+    ):
+        assert [r["doc_id"] for r in reader.search_dense(vec(0), 1, allow, None, scope)] == [2]
+        assert [r["doc_id"] for r in reader.search_text("contratto", 1, allow, None, scope)] == [2]
+    spy = SpyFilter("doc_id = 1")
+    scope = SearchFilters(rel_prefix="Bianchi")
+    assert reader.search_dense(vec(0), 1, spy, None, scope) == []  # access AND scope
+    assert reader.search_text("contratto", 1, spy, None, scope) == []
+    assert spy.calls == 2

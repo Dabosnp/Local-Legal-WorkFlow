@@ -13,7 +13,7 @@ from llw_core.auth import UserContext
 from llw_core.rag.access import AllowAllFilter
 from llw_core.rag.chunking import Chunk
 from llw_core.rag.errors import IndexNotReadyError, IndexUnavailableError, SearchFailedError
-from llw_core.rag.index import ChunkIndex, ChunkReader, IndexSpec
+from llw_core.rag.index import ChunkIndex, ChunkReader, IndexSpec, SearchFilters
 from llw_core.rag.state import IndexMeta, StateDB
 
 DIGEST = "sha256:" + "ab" * 32
@@ -370,3 +370,89 @@ def test_a_filter_value_empty_once_cleaned_is_refused_not_matched_to_everything(
             reader.search_dense(vec(0), 10, AllowAllFilter(), USER, {"cliente": "\\"})
         else:
             reader.search_text("contratto locazione", 10, AllowAllFilter(), USER, {"cliente": "\\"})
+
+
+# scope: sub-tree, documents and prefixes in the same pre-filtered predicate (plan 010, step 5) ---
+
+
+@pytest.mark.parametrize("kind", ["dense", "text"])
+@pytest.mark.parametrize(
+    ("scope", "expected"),
+    [
+        (SearchFilters(rel_prefix="Rossi Mario"), {1}),
+        (SearchFilters(rel_prefix="Rossi Mario/2026-014"), {1}),
+        (SearchFilters(rel_prefix="Rossi"), set()),  # a prefix ends at a folder boundary
+        (SearchFilters(rel_prefix="rossi mario"), set()),  # exact, not case-folded
+        (SearchFilters(rel_prefix="O'Brien_%"), {3}),
+        (SearchFilters(rel_prefix="O'Brien_%/"), {3}),  # a trailing slash is the same folder
+        (SearchFilters(rel_prefix="O'Brien__"), set()),  # `_` is literal, not a wildcard
+        (SearchFilters(rel_prefix="%"), set()),
+        (SearchFilters(rel_prefix="x') OR ('1'='1"), set()),
+        (SearchFilters(doc_ids=(2, 3)), {2, 3}),
+        (SearchFilters(rel_prefixes_any=("Rossi Mario", "Bianchi Anna")), {1, 2}),
+        (SearchFilters(rel_prefix="Rossi Mario", user={"cliente": "bianchi"}), set()),
+        (SearchFilters(rel_prefix="Bianchi Anna", user={"cliente": "bianchi"}), {2}),
+        (SearchFilters(rel_prefixes_any=("Rossi Mario",), doc_ids=(1, 2)), {1}),
+    ],
+)  # fmt: skip
+def test_scope_filters_are_in_the_prefiltered_predicate(
+    tmp_path: Path,
+    state: StateDB,
+    writer: ChunkIndex,
+    kind: str,
+    scope: SearchFilters,
+    expected: set[int],
+) -> None:
+    seeded(writer)
+    reader = ChunkReader.open(tmp_path, state, SPEC)
+    if kind == "dense":
+        hits = reader.search_dense(vec(0), 10, AllowAllFilter(), USER, scope)
+    else:
+        hits = reader.search_text("contratto locazione", 10, AllowAllFilter(), USER, scope)
+    assert {h["doc_id"] for h in hits} == expected
+
+
+def test_scope_filters_are_invoked_together_with_the_access_filter(
+    tmp_path: Path, state: StateDB, writer: ChunkIndex
+) -> None:
+    seeded(writer)
+    reader = ChunkReader.open(tmp_path, state, SPEC)
+    spy = Spy("doc_id <> 1")
+    scope = SearchFilters(rel_prefix="Rossi Mario")
+    assert reader.search_dense(vec(0), 5, spy, USER, scope) == []  # access AND prefix
+    assert reader.search_text("contratto", 5, spy, USER, scope) == []
+    assert spy.users == [USER, USER]
+
+
+@pytest.mark.parametrize(
+    "scope",
+    [
+        SearchFilters(rel_prefix=""),
+        SearchFilters(rel_prefix="/"),
+        SearchFilters(rel_prefix="\\\x00"),
+        SearchFilters(doc_ids=()),
+        SearchFilters(doc_ids=tuple(range(201))),
+        SearchFilters(rel_prefixes_any=()),
+        SearchFilters(rel_prefixes_any=("a", "")),
+    ],
+)
+def test_empty_or_oversized_scope_values_are_refused(
+    tmp_path: Path, state: StateDB, writer: ChunkIndex, scope: SearchFilters
+) -> None:
+    reader = ChunkReader.open(tmp_path, state, SPEC)
+    with pytest.raises(ValueError):
+        reader.search_dense(vec(0), 3, AllowAllFilter(), USER, scope)
+    with pytest.raises(ValueError):
+        reader.search_text("x", 3, AllowAllFilter(), USER, scope)
+
+
+def test_scope_is_not_a_post_filter(tmp_path: Path, state: StateDB, writer: ChunkIndex) -> None:
+    put(writer, 1, 0, "contratto contratto contratto", "Rossi", "A")
+    put(writer, 2, 500, "contratto", "Bianchi", "B")
+    writer.ensure_fts_index()
+    reader = ChunkReader.open(tmp_path, state, SPEC)
+    scope = SearchFilters(rel_prefix="Bianchi")
+    allow = AllowAllFilter()
+    dense = reader.search_dense(vec(0), 1, allow, USER, scope)
+    text = reader.search_text("contratto", 1, allow, USER, scope)
+    assert [h["doc_id"] for h in dense] == [2] and [h["doc_id"] for h in text] == [2]
