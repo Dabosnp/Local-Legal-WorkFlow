@@ -365,6 +365,7 @@ Stato: `aperta`, `in corso`, `decisa` (con data e scelta). Le voci decise restan
 - Origine: piano 009 (passo 13).
 
 **T-48. Un brano può far scrivere al modello una falsa sezione di fonti** — aperta (rischio residuo, review round 1 del piano 009)
-- Oggi: un brano dell'archivio può contenere testo che induce il modello a scrivere una sezione che sembra l'elenco delle fonti, con un file inventato. Il core intesta la sua sezione "Fonti verificate dal sistema:" (non imitabile da un brano che non conosce l'intestazione) e neutralizza i marcatori `[Sn]` e simili dentro i brani; il testo libero del modello resta però non verificabile oltre le citazioni.
+- Oggi: un brano dell'archivio può contenere testo che induce il modello a scrivere una sezione che sembra l'elenco delle fonti, con un file inventato. Il core intesta la sua sezione "Fonti verificate dal sistema:" (più difficile da imitare, ma è una stringa pubblica) e neutralizza i marcatori `[Sn]` e simili dentro i brani; il testo libero del modello resta però non verificabile oltre le citazioni.
+- Forme residue che restano testo normale e non sono marcatori (review round 2, punto 2): Markdown (`[**3**]`), entità HTML (`&#91;3&#93;`), parole italiane dentro le parentesi (`[1 e 2]`, `[3, p. 4]`, `[S1, pag. 3]`) e gruppi con spazi oltre 4096 caratteri. Il rischio è basso (servono un output insolito del modello o un brano ostile) e le fonti mostrate restano solo quelle verificate dal core.
 - Da fare: valutare un controllo sul testo emesso dal modello prima della sezione delle fonti (per esempio rimuovere un'intestazione simile) o un contrassegno grafico delle fonti verificate.
 - Origine: piano 009, review round 1 (punto 6).

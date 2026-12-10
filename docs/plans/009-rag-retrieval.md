@@ -723,3 +723,13 @@ Aperti per la DoD: prova nel browser dell'owner.
 #### Decisione dell'owner (2026-12-10): round 3 limitato
 
 L'owner ha autorizzato un round 3 limitato a: (a) punti 1 e 3 (scanner lineare ovunque, test di regressione temporale, limite alla lunghezza della domanda in archivio-cloud); (b) parte economica del punto 2 (caratteri Cf e U+00AD nel gruppo, trattini Pd e U+2212 come separatori, `\` prima della parentesi; il resto in DEBT); (c) punto 4 (separatore prima di `(` dopo una citazione); (d) neutralizzazione di domanda e brani prima di `SEPARATOR.join` in archivio-cloud, con `contains_marker` come asserzione successiva; (e) correzione di T-48 ("più difficile da imitare"). Nient'altro.
+
+#### Risposta dell'implementer al round 2 / round 3 (2026-12-10)
+
+Test scritti prima (25 rossi, poi verdi). Commit e6876f1 (a, b, c) e f5a1e5e (d).
+
+- **a. Fatto.** `contains_marker`, `neutralize_markers` e `strip_labels` usano lo stesso scanner del filtro (`_OPENER`, `_scan_group`, `_groups`): lineare e limitato da `MAX_GROUP` (4096) ovunque; tolta la regex quadratica. Test di regressione temporale (sotto 1 s) su `"["*200_000`, `"[1 "*70_000`, `"["+"1 "*100_000`, `"\\["*100_000` e un gruppo con 4100 spazi, per le tre funzioni e per il filtro in blocco unico. In archivio-cloud la domanda e limitata a 20.000 caratteri (`ARCHIVE_QUESTION_MAX_CHARS`, sotto i 60.000 dell'anonymizer che contiene anche i brani) con `anon_text_too_large` (413) prima di qualunque scansione o ricerca; due controlli: `chat/cloud.py` e `DraftService.create`.
+- **b. Fatto.** Cf e U+00AD nel gruppo, tutti i trattini Pd e U+2212 come separatori, `\\` davanti a `[` o `]` parte del marcatore (anche un `\\` finale tenuto in streaming); `isdigit()` ovunque (`[³]`, `[①]` rimossi, neutralizzati e rilevati). Test di equivalenza blocco/un carattere alla volta su 14 casi. Le forme residue (Markdown, entita HTML, parole italiane dentro le parentesi, spazi oltre 4096) sono in DEBT T-48, che dice ora "più difficile da imitare".
+- **c. Fatto.** Dopo una citazione verificata, un `(` immediato riceve uno spazio (anche tra chunk e dopo gruppi rimossi): niente link Markdown su un numero verificato.
+- **d. Fatto.** In archivio-cloud i marcatori di domanda e brani sono neutralizzati prima di `SEPARATOR.join`; `contains_marker` resta come asserzione a valle (fail-closed, test con la neutralizzazione disattivata). Una bozza con `[3]` e `[2020]` nella domanda e in un brano ora si crea: l'anteprima mostra `(3)` e `(2020)`, il payload non ha `[3]`, le etichette `[S1]`/`[S2]` sono intatte, `[PERSONA_1]` non e alterato, l'approvazione con l'hash passa (200).
+- **e. Fatto** (T-48).
