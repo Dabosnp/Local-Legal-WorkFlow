@@ -11,6 +11,7 @@ import json
 import logging
 import os
 import subprocess
+import uuid
 from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
@@ -211,7 +212,7 @@ def test_ocr_content_never_reaches_the_logs_in_the_image(tmp_path: Path) -> None
 def _retrieval_client(tmp_path: Path) -> tuple[Any, dict[str, str]]:
     """App with a real index; markers in folder, file name and passage text."""
     import httpx
-    from _cloud_harness import auth_for, settings_in
+    from _cloud_harness import ArchiveProvider, auth_for, settings_in
     from fakes import FakeOllama
     from fastapi.testclient import TestClient
     from llw_core.main import create_app
@@ -235,6 +236,13 @@ def _retrieval_client(tmp_path: Path) -> tuple[Any, dict[str, str]]:
         fascicolo="Fascicolo", file_type="pdf", ocr=False, chunks=[chunk], vectors=[vector],
     )  # fmt: skip
     index.ensure_fts_index()
+    record = state.add_document(
+        rel_path=f"{M_FOLDER}/Fascicolo/{M_FILE}.pdf", cliente=M_FOLDER, fascicolo="Fascicolo",
+        size=1, mtime_ns=1, sha256="0" * 64, file_type="pdf",
+    )  # fmt: skip
+    state.connection.execute(
+        "UPDATE documents SET state='indexed' WHERE doc_id=?", (record.doc_id,)
+    )
     rag = RagSettings(index_dir=index_dir, embed_model_digest=spec.embed_digest)
 
     class Embedder:
@@ -256,7 +264,8 @@ def _retrieval_client(tmp_path: Path) -> tuple[Any, dict[str, str]]:
 
     settings = settings_in(tmp_path / "secrets")
     app = create_app(
-        settings, FakeOllama(answer).factory, retrieval=retriever, start_rag_worker=False
+        settings, FakeOllama(answer).factory, retrieval=ArchiveProvider(retriever, state),
+        start_rag_worker=False
     )
     return TestClient(app), {**auth_for(settings), "X-OpenWebUI-User-Id": "u-1"}
 
@@ -290,3 +299,88 @@ def test_retrieval_and_citations_leave_no_marker_in_logs(
     for marker in (marker_q, marker_f):
         if marker in nothing.text:
             pytest.fail("question or filter echoed in the response")
+
+
+# --- practice from folder names (plan 010, step 7; INV-5, D19) --------------------------------------
+
+
+def test_practice_flow_logs_no_folder_file_syntax_or_question(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], caplog: pytest.LogCaptureFixture
+) -> None:
+    """Markers in folder and file names, in `[pratica=...]` and in the questions never get logged."""
+    from _cloud_harness import auth_for, settings_in
+    from fakes import FakeOllama, FakeRetrieval, make_passage
+    from fastapi.testclient import TestClient
+    from llw_core.chat.archive import MODEL
+    from llw_core.main import create_app
+    from llw_core.rag.catalog import FolderCatalog
+    from llw_core.rag.errors import SearchFailedError
+    from llw_core.rag.practice_state import choice_message
+    from llw_core.rag.retrieve import RetrievalResult
+
+    # Distinct random words: near-identical markers would be matched to each other by the typo rule.
+    marks = {n: f"marker{uuid.uuid4().hex[:12]}" for n in ("A", "B", "Q", "S")}
+    state = StateDB(tmp_path / "idx" / "state.db", index_dir=tmp_path / "idx")
+    for rel in (
+        f"{marks['A']} Alfa/Fascicolo/{marks['S']}.pdf",
+        f"{marks['B']} Beta/Fascicolo/doc.pdf",
+    ):
+        record = state.add_document(
+            rel_path=rel, cliente=None, fascicolo=None, size=1, mtime_ns=1, sha256="0" * 64,
+            file_type="pdf",
+        )  # fmt: skip
+        state.connection.execute(
+            "UPDATE documents SET state='indexed' WHERE doc_id=?", (record.doc_id,)
+        )
+    catalog = FolderCatalog.load(state)
+    ok = RetrievalResult("ok", [make_passage("S1", "Testo sintetico.")], 1, 1, 4)
+    settings = settings_in(tmp_path / "s")
+    auth = {**auth_for(settings), "X-OpenWebUI-User-Id": "u1", "X-OpenWebUI-User-Role": "user"}
+
+    def ask(provider: FakeRetrieval, text: str, history: list[dict[str, str]] | None = None) -> Any:
+        client = TestClient(
+            create_app(
+                settings, FakeOllama().factory, retrieval=provider, start_rag_worker=False
+            )
+        )
+        messages = [*(history or []), {"role": "user", "content": text}]
+        return client.post(
+            "/v1/chat/completions", json={"model": MODEL, "messages": messages}, headers=auth
+        )
+
+    answers: list[Any] = []
+    with caplog.at_level(logging.DEBUG):
+        provider = FakeRetrieval(ok, catalog=catalog)
+        answers.append(ask(provider, f"cosa dice {marks['Q']} della pratica {marks['A']}?"))
+        answers.append(ask(provider, f"[pratica={marks['B']}] {marks['Q']}"))
+        answers.append(ask(provider, f"[pratica={marks['Q']}] domanda"))  # no such folder
+        both = FolderCatalog.from_paths([(1, "Gamma Uno/a.pdf"), (2, "Gamma Due/b.pdf")])
+        listing = ask(FakeRetrieval(ok, catalog=both), "pratica Gamma").text  # ambiguous
+        history = [{"role": "assistant", "content": choice_message(tuple(both.nodes))}]
+        answers.append(ask(provider, "2", history))
+        stale = f"**Pratica in uso:** {marks['Q']} (sottocartelle comprese)\n\nrisposta"
+        answers.append(ask(provider, "e poi?", [{"role": "assistant", "content": stale}]))
+        failing = ask(FakeRetrieval(ok, error=SearchFailedError(), catalog=catalog), f"{marks['A']} {marks['Q']}")
+        broken = ask(
+            FakeRetrieval(ok, context_error=SearchFailedError()), f"[pratica={marks['A']}] {marks['Q']}"
+        )
+    assert all(a.status_code == 200 for a in answers) and listing
+    for error in (failing, broken):
+        assert error.status_code >= 400
+        if any(m in error.text for m in marks.values()):
+            pytest.fail("a name or the question is in an error body")
+    captured = capsys.readouterr()
+    logged = "\n".join(r.getMessage() for r in caplog.records)
+    everything = captured.out + captured.err + logged
+    for m in marks.values():
+        if m in everything:
+            pytest.fail("marker in the logs")
+    events = [json.loads(x) for x in captured.out.splitlines() if x.startswith("{")]
+    chats = [e for e in events if e["event"] == "chat_completion"]
+    assert len(chats) >= 6
+    for event in chats:
+        assert set(event) <= {"ts", "level", "service", "event"} | set(ALLOWED_FIELDS), event
+        assert event.get("practice", "none") in {
+            "reset", "explicit", "question", "history", "choice", "none", "stale", "ambiguous",
+            "too_many",
+        }  # fmt: skip

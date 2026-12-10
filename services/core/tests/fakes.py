@@ -8,7 +8,11 @@ import httpx
 import pytest
 
 from llw_core.auth import UserContext
-from llw_core.rag.retrieve import RetrievalResult, RetrievedPassage
+from llw_core.rag.catalog import FolderCatalog
+from llw_core.rag.practice import PracticeMatcher
+from llw_core.rag.relevance import FileNameMatcher
+from llw_core.rag.retrieve import RetrievalResult, RetrievalScope, RetrievedPassage
+from llw_core.rag.service import PracticeContext
 
 
 class FakeOllama:
@@ -168,16 +172,41 @@ def make_passage(label: str, text: str, **kw: Any) -> RetrievedPassage:
 
 
 class FakeRetrieval:
-    """Retriever double: a fixed result or a fixed error, and a record of the calls."""
+    """Retriever double: a fixed result or a fixed error, and a record of the calls.
 
-    def __init__(self, result: RetrievalResult, error: Exception | None = None) -> None:
+    ``catalog`` (folder paths with one file each) gives the practice recognition something to
+    match; without it the archive has no folders and every answer is "whole archive".
+    """
+
+    def __init__(
+        self,
+        result: RetrievalResult,
+        error: Exception | None = None,
+        catalog: FolderCatalog | None = None,
+        context_error: Exception | None = None,
+    ) -> None:
         self.result, self.error = result, error
+        self.catalog = catalog or FolderCatalog.from_paths([])
+        self.context_error = context_error
         self.calls: list[tuple[UserContext | None, str, dict[str, str]]] = []
+        self.scopes: list[RetrievalScope | None] = []
+        self.context_calls = 0
 
     async def retrieve(
-        self, user: UserContext | None, question: str, filters: Mapping[str, str]
+        self,
+        user: UserContext | None,
+        question: str,
+        filters: Mapping[str, str],
+        scope: RetrievalScope | None = None,
     ) -> RetrievalResult:
         self.calls.append((user, question, dict(filters)))
+        self.scopes.append(scope)
         if self.error:
             raise self.error
         return self.result
+
+    async def practice_context(self) -> PracticeContext:
+        self.context_calls += 1
+        if self.context_error:
+            raise self.context_error
+        return PracticeContext(PracticeMatcher(self.catalog), FileNameMatcher(self.catalog))

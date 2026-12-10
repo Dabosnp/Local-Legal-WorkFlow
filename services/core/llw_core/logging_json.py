@@ -47,6 +47,10 @@ ALLOWED_FIELDS = (
     "citations_valid",
     "citations_removed",
     "filters",
+    # plan 010 (practice and relevance): enumerated outcomes and counts, never a name or a path.
+    "practice",
+    "practice_candidates",
+    "relevance_path",
 )
 
 

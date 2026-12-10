@@ -1,9 +1,13 @@
 """`archivio-locale`: answers from the archive with verified citations (plan 009, step 11).
 
-The last user message is the question (D5): filters are read from it (F-47), the retriever runs
-(INV-8), below the threshold the answer is fixed and the model is never called (F-46), otherwise
-the local model receives the fixed prompt, the labelled passages and the question. Citations are
-verified while streaming (INV-9). Logs carry counts, durations and outcomes only (INV-5, D24).
+The last user message is the question (D5): filters are read from it (F-47), the practice is
+recognised from the folder names or read back from the conversation (plan 010, ADR 014), the
+retriever runs (INV-8), below the threshold the answer is fixed and the model is never called
+(F-46), otherwise the local model receives the fixed prompt, the labelled passages and the
+question. Every answer starts with the header line of the practice in use (D9); it is local text
+and never reaches the model. Several practices matching means a numbered list and no model call.
+Citations are verified while streaming (INV-9). Logs carry counts, durations and outcomes only
+(INV-5, D24): never a folder name, the question or the header.
 """
 
 import asyncio
@@ -12,6 +16,7 @@ import time
 from collections.abc import AsyncGenerator, AsyncIterator
 from contextlib import aclosing
 from dataclasses import dataclass
+from typing import Any
 
 from fastapi.responses import JSONResponse, Response, StreamingResponse
 
@@ -30,14 +35,16 @@ from llw_core.rag.errors import (
     RetrievalError,
     RetrievalUnavailableError,
 )
+from llw_core.rag.practice_state import choice_message, practice_header, resolve
 from llw_core.rag.query_filters import EMPTY_QUESTION_MESSAGE, parse_question
-from llw_core.rag.retrieve import RetrievedPassage
+from llw_core.rag.retrieve import RetrievalScope, RetrievedPassage
 from llw_core.rag.service import RetrievalProvider
 from llw_core.settings import Settings
 
 _log = logging.getLogger("llw_core.chat")
 MODEL = VirtualModel.ARCHIVIO_LOCALE.value
 NOT_FOUND_TEXT = "Nell'archivio non ho trovato nulla di pertinente a questa domanda."
+EMPTY_PRACTICE_TEXT = "Nella pratica indicata non ci sono documenti indicizzati."
 
 
 @dataclass
@@ -49,6 +56,16 @@ class Run:
     retrieval_ms: int
     filters: int
     prompt_chars: int
+    practice: str = "none"
+    practice_candidates: int = 0
+    relevance_path: str = "none"
+
+    def seen(self) -> dict[str, Any]:
+        return {
+            "practice": self.practice,
+            "practice_candidates": self.practice_candidates,
+            "relevance_path": self.relevance_path,
+        }
 
     def new_filter(self) -> CitationFilter:
         return CitationFilter({p.label: SourceRef.from_passage(p) for p in self.passages})
@@ -87,6 +104,9 @@ def _log_chat(
     citations_removed: int | None = None,
     error_type: str | None = None,
     ttft_ms: float | None = None,
+    practice: str | None = None,
+    practice_candidates: int | None = None,
+    relevance_path: str | None = None,
 ) -> None:
     _log.info(
         "chat_completion",
@@ -107,6 +127,9 @@ def _log_chat(
             "completion_tokens": completion_tokens,
             "duration_ms": _ms(start),
             "ttft_ms": ttft_ms,
+            "practice": practice,
+            "practice_candidates": practice_candidates,
+            "relevance_path": relevance_path,
         },
     )
 
@@ -143,22 +166,46 @@ async def complete(
 ) -> Response:
     start = time.perf_counter()
     parsed = parse_question(_last_user_text(req))
-    warnings = "".join(f"{w}\n\n" for w in parsed.warnings)
     n_filters = len(parsed.filters)
-    if not parsed.question:
-        _log_chat(user, req, "empty_question", start, filters=n_filters)
-        return _fixed(warnings + EMPTY_QUESTION_MESSAGE, req.stream)
     try:
-        result = await retrieval.retrieve(user, parsed.question, parsed.filters)
+        context = await retrieval.practice_context()
     except RetrievalError as exc:
         code = error_code_for(exc)
         _log_chat(user, req, "error", start, filters=n_filters, error_type=code.value)
         raise CoreError(code) from None
+    resolution = resolve(req.messages, parsed, context.matcher)
+    notes = "".join(f"{w}\n\n" for w in (*parsed.warnings, *resolution.warnings))
+    seen: dict[str, Any] = {
+        "practice": resolution.source,
+        "practice_candidates": resolution.candidate_count,
+    }
+    if resolution.source in ("ambiguous", "too_many"):
+        _log_chat(user, req, "practice_choice", start, filters=n_filters, **seen)
+        return _fixed(choice_message(resolution.candidates) + "\n\n" + notes.rstrip(), req.stream)
+    header = practice_header(resolution.node)
+    warnings = header + notes
+    if not parsed.question:
+        _log_chat(user, req, "empty_question", start, filters=n_filters, **seen)
+        return _fixed(warnings + EMPTY_QUESTION_MESSAGE, req.stream)
+    scope = RetrievalScope(
+        rel_prefix=resolution.node.path if resolution.node else None,
+        practice_terms=resolution.terms,
+        established=resolution.node is not None,
+        file_matcher=context.files,
+    )
+    try:
+        result = await retrieval.retrieve(user, parsed.question, parsed.filters, scope)
+    except RetrievalError as exc:
+        code = error_code_for(exc)
+        _log_chat(user, req, "error", start, filters=n_filters, error_type=code.value, **seen)
+        raise CoreError(code) from None
     if result.outcome != "ok" or not result.passages:
         _log_chat(
-            user, req, "not_found", start, retrieval_ms=result.retrieval_ms, filters=n_filters
-        )
-        return _fixed(warnings + NOT_FOUND_TEXT, req.stream)
+            user, req, "not_found", start, retrieval_ms=result.retrieval_ms, filters=n_filters,
+            relevance_path=result.relevance_path, **seen,
+        )  # fmt: skip
+        text = EMPTY_PRACTICE_TEXT if result.reason == "empty_practice" else NOT_FOUND_TEXT
+        return _fixed(warnings + text, req.stream)
 
     messages = [
         {"role": "system", "content": ARCHIVE_SYSTEM_PROMPT},
@@ -171,6 +218,9 @@ async def complete(
         retrieval_ms=result.retrieval_ms,
         filters=n_filters,
         prompt_chars=sum(len(m["content"]) for m in messages),
+        practice=resolution.source,
+        practice_candidates=resolution.candidate_count,
+        relevance_path=result.relevance_path,
     )
     options = build_options(
         temperature=req.temperature, top_p=req.top_p, max_tokens=req.max_tokens, stop=req.stop,
@@ -182,6 +232,7 @@ async def complete(
         _log_chat(
             user, req, "error", start, count=len(run.passages), retrieval_ms=run.retrieval_ms,
             filters=n_filters, prompt_chars=run.prompt_chars, error_type=exc.code.value,
+            **run.seen(),
         )  # fmt: skip
 
     if not req.stream:
@@ -196,7 +247,7 @@ async def complete(
             user, req, "ok", start, count=len(run.passages), retrieval_ms=run.retrieval_ms,
             filters=n_filters, prompt_chars=run.prompt_chars, completion_chars=len(text),
             prompt_tokens=answer.prompt_eval_count, completion_tokens=answer.eval_count,
-            citations_valid=verified.valid, citations_removed=verified.removed,
+            citations_valid=verified.valid, citations_removed=verified.removed, **run.seen(),
         )  # fmt: skip
         return JSONResponse(
             sse.completion(
@@ -294,5 +345,5 @@ async def _stream(
             filters=run.filters, prompt_chars=run.prompt_chars, completion_chars=chars,
             prompt_tokens=prompt_tokens, completion_tokens=completion_tokens,
             citations_valid=verified.valid, citations_removed=verified.removed,
-            error_type=error_type, ttft_ms=ttft,
+            error_type=error_type, ttft_ms=ttft, **run.seen(),
         )  # fmt: skip

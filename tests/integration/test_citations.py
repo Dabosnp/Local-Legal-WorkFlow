@@ -25,7 +25,11 @@ from llw_core.rag.access import AllowAllFilter
 from llw_core.rag.chunking import Chunk
 from llw_core.rag.citations import SourceRef, format_source
 from llw_core.rag.index import ChunkIndex, ChunkReader, IndexSpec
-from llw_core.rag.retrieve import RetrievalResult, Retriever
+from llw_core.rag.catalog import FolderCatalog
+from llw_core.rag.practice import PracticeMatcher
+from llw_core.rag.relevance import FileNameMatcher
+from llw_core.rag.retrieve import RetrievalResult, RetrievalScope, Retriever
+from llw_core.rag.service import PracticeContext
 from llw_core.rag.settings import RagSettings
 from llw_core.rag.state import StateDB
 
@@ -70,6 +74,13 @@ def build_index(index_dir: Path) -> None:
             cliente=cliente, fascicolo=fascicolo, file_type=file_type, ocr=False,
             chunks=[_chunk(doc_id, text, **where)], vectors=[vector],
         )  # fmt: skip
+        record = state.add_document(
+            rel_path=f"{cliente}/{fascicolo}/atto{doc_id}.{file_type}", cliente=cliente,
+            fascicolo=fascicolo, size=1, mtime_ns=1, sha256="0" * 64, file_type=file_type,
+        )  # fmt: skip
+        state.connection.execute(
+            "UPDATE documents SET state='indexed' WHERE doc_id=?", (record.doc_id,)
+        )
     index.ensure_fts_index()
 
 
@@ -81,15 +92,24 @@ class FixedEmbedder:
 class Recording:
     """The real retriever, remembering the passages of the last question."""
 
-    def __init__(self, inner: Retriever) -> None:
+    def __init__(self, inner: Retriever, state: StateDB) -> None:
         self.inner = inner
+        self.state = state
         self.last: RetrievalResult | None = None
 
     async def retrieve(
-        self, user: UserContext | None, question: str, filters: Mapping[str, str]
+        self,
+        user: UserContext | None,
+        question: str,
+        filters: Mapping[str, str],
+        scope: RetrievalScope | None = None,
     ) -> RetrievalResult:
-        self.last = await self.inner.retrieve(user, question, filters)
+        self.last = await self.inner.retrieve(user, question, filters, scope)
         return self.last
+
+    async def practice_context(self) -> PracticeContext:
+        catalog = FolderCatalog.load(self.state)
+        return PracticeContext(PracticeMatcher(catalog), FileNameMatcher(catalog))
 
 
 class Env:
@@ -99,11 +119,10 @@ class Env:
         rag = RagSettings(
             index_dir=index_dir, embed_model_digest=DIGEST, relevance_min_similarity=0.5
         )
-        reader = ChunkReader.open(
-            index_dir, StateDB(index_dir / "state.db", index_dir), SPEC
-        )
+        state = StateDB(index_dir / "state.db", index_dir)
+        reader = ChunkReader.open(index_dir, state, SPEC)
         self.recording = Recording(
-            Retriever(rag, reader, FixedEmbedder(), AllowAllFilter())
+            Retriever(rag, reader, FixedEmbedder(), AllowAllFilter()), state
         )
         self.script: list[str] = []
         self.ollama = FakeOllama(self._generate)
@@ -162,8 +181,14 @@ class Env:
         }
 
 
+HEADER = re.compile(r"\A\*\*(?:Ricerca su tutto l'archivio\.|Pratica in uso:\*\* [^\n]*)\*?\*?\n\n")
+
+
 def split_answer(text: str) -> tuple[str, dict[int, str], str]:
-    body, sep, tail = text.partition(SOURCES)
+    """Body, source rows and the rest; the local header line (plan 010, D9) is dropped first."""
+    header = HEADER.match(text)
+    assert header, "every answer from the archive starts with the practice header"
+    body, sep, tail = text[header.end() :].partition(SOURCES)
     rows: dict[int, str] = {}
     rest = tail
     if sep:
@@ -278,3 +303,19 @@ def test_numeric_and_grouped_forms_are_never_shown_as_citations(
     assert re.findall(r"\[(\d+)\]", body) == ["1"]
     assert "citazion" in rest and "rimoss" in rest
     assert_inv9(env, text, [sources["S1"]])
+
+
+@pytest.mark.parametrize("stream", [False, True])
+def test_with_a_practice_the_sources_are_only_in_its_subtree(env: Env, stream: bool) -> None:
+    text = env.ask(
+        "pratica Bianchi canone mensile locazione assemblea bilancio sentenza",
+        ["Vale [S1], [S2] e [S3]."],
+        stream,
+    )
+    assert text.startswith("**Pratica in uso:** Bianchi (sottocartelle comprese)\n\n")
+    sources = env.expected_sources()
+    assert len(sources) == 1 and all(v.startswith("Bianchi/") for v in sources.values())
+    body, rows, rest = split_answer(text)
+    assert list(rows.values()) == list(sources.values())
+    assert "2 citazioni non verificabili sono state rimosse." in rest
+    assert_inv9(env, text, list(rows.values()))

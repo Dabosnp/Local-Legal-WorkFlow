@@ -145,7 +145,27 @@ def archive_retrieval(tmp_path: Path, passage_text: str) -> Any:
 
     settings = RagSettings(index_dir=index_dir, embed_model_digest=spec.embed_digest)
     reader = ChunkReader.open(index_dir, state, spec)
-    return Retriever(settings, reader, Embedder(), AllowAllFilter())
+    return ArchiveProvider(Retriever(settings, reader, Embedder(), AllowAllFilter()), state)
+
+
+class ArchiveProvider:
+    """The real retriever plus the practice context of the real state (plan 010)."""
+
+    def __init__(self, retriever: Any, state: Any) -> None:
+        self._retriever = retriever
+        self._state = state
+
+    async def retrieve(self, user: Any, question: str, filters: Any, scope: Any = None) -> Any:
+        return await self._retriever.retrieve(user, question, filters, scope)
+
+    async def practice_context(self) -> Any:
+        from llw_core.rag.catalog import FolderCatalog
+        from llw_core.rag.practice import PracticeMatcher
+        from llw_core.rag.relevance import FileNameMatcher
+        from llw_core.rag.service import PracticeContext
+
+        catalog = FolderCatalog.load(self._state)
+        return PracticeContext(PracticeMatcher(catalog), FileNameMatcher(catalog))
 
 
 __all__ = ["Env", "HostRouter", "Passage", "TestClient", "marker", "new_value"]

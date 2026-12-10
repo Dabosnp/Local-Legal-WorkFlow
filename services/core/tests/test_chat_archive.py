@@ -21,10 +21,12 @@ from fastapi.testclient import TestClient
 from llw_core.auth import UserContext
 from llw_core.chat import archive
 from llw_core.chat.schemas import ChatCompletionRequest, ChatMessage
+from llw_core.cloud.preview import encode_cell
 from llw_core.llm.ollama import OllamaChunk
 from llw_core.logging_json import JsonFormatter
 from llw_core.main import create_app
 from llw_core.rag.archive_prompt import ARCHIVE_SYSTEM_PROMPT, build_context_message
+from llw_core.rag.catalog import FolderCatalog
 from llw_core.rag.errors import (
     EmbedModelNotReadyError,
     IndexNotReadyError,
@@ -37,6 +39,7 @@ from llw_core.rag.retrieve import RetrievalResult
 from llw_core.settings import Settings
 
 NOT_FOUND_TEXT = "Nell'archivio non ho trovato nulla di pertinente a questa domanda."
+ALL = "**Ricerca su tutto l'archivio.**\n\n"  # header of every answer without a practice (D9)
 
 
 passage = make_passage
@@ -113,7 +116,7 @@ def test_below_threshold_answers_without_calling_the_model(
         "/v1/chat/completions", json=body(stream=stream), headers=auth_headers
     )
     assert r.status_code == 200
-    assert content_of(r, stream) == NOT_FOUND_TEXT
+    assert content_of(r, stream) == ALL + NOT_FOUND_TEXT
     assert fake.requests == []  # no generation call at all (F-46)
 
 
@@ -166,7 +169,7 @@ def test_citations_are_verified_numbered_and_sources_follow(
     )
     assert r.status_code == 200
     text = content_of(r, stream)
-    assert text.startswith("Il canone [1] e di mille euro [2], poi .")
+    assert text.startswith(ALL + "Il canone [1] e di mille euro [2], poi .")
     assert (
         "\n\nFonti verificate dal sistema:\n[1] C/F/S2.pdf, pag. 3\n[2] C/F/S1.pdf, pag. 3" in text
     )
@@ -213,7 +216,7 @@ def test_filters_are_read_and_their_warnings_come_first(
     )  # fmt: skip
     (_, question, filters) = retrieval.calls[0]
     assert filters == {"cliente": "Rossi"} and question == "[data=2026] quanto e il canone?"
-    assert content_of(r, False).startswith(WARNING_UNKNOWN_FILTER)
+    assert content_of(r, False).startswith(ALL + WARNING_UNKNOWN_FILTER)
     sent = json.loads(fake.requests[0].content)
     assert sent["messages"][-1] == {"role": "user", "content": question}
 
@@ -225,7 +228,7 @@ def test_only_filters_means_no_retrieval_and_no_model(
     r = build(settings, fake, retrieval).post(
         "/v1/chat/completions", json=body("[cliente=Rossi]"), headers=auth_headers
     )
-    assert content_of(r, False) == EMPTY_QUESTION_MESSAGE
+    assert content_of(r, False) == ALL + EMPTY_QUESTION_MESSAGE
     assert retrieval.calls == [] and fake.requests == []
 
 
@@ -367,4 +370,196 @@ def test_closing_the_stream_closes_the_ollama_generator() -> None:
     events = [json.loads(x) for x in stream.getvalue().splitlines() if x.startswith("{")]
     assert [e["outcome"] for e in events if e["event"] == "chat_completion"] == [
         "client_disconnected"
+    ]
+
+
+# --- practice (plan 010, step 7; D2, D4, D5, D6, D9, D19) ---------------------------------------
+
+CATALOG = FolderCatalog.from_paths(
+    [
+        (1, "Rossi Mario/Locazione/contratto.pdf"),
+        (2, "Rossi Luigi/Altro/atto.pdf"),
+        (3, "Verdi Anna/Sentenza/sentenza.pdf"),
+    ]
+)
+
+
+def practice_body(
+    text: str, history: list[dict[str, str]] | None = None, **extra: Any
+) -> dict[str, Any]:
+    messages = [*(history or []), {"role": "user", "content": text}]
+    return {"model": "archivio-locale", "messages": messages, "stream": False, **extra}
+
+
+def header_of(path: str) -> str:
+    return f"**Pratica in uso:** {encode_cell(path)} (sottocartelle comprese)\n\n"
+
+
+def test_a_practice_in_the_question_restricts_the_search_and_heads_the_answer(
+    settings: Settings, auth_headers: dict[str, str]
+) -> None:
+    fake = FakeOllama(generating(["Vale [S1]."]))
+    retrieval = FakeRetrieval(OK, catalog=CATALOG)
+    r = build(settings, fake, retrieval).post(
+        "/v1/chat/completions",
+        json=practice_body("canone della pratica Verdi"),
+        headers=auth_headers,
+    )
+    text = content_of(r, False)
+    assert text.startswith(header_of("Verdi Anna"))
+    scope = retrieval.scopes[0]
+    assert scope is not None and scope.rel_prefix == "Verdi Anna" and scope.established
+    sent = json.loads(fake.requests[0].content)
+    assert "pratica in uso" not in json.dumps(sent).lower()  # the header never reaches the model
+    assert sent["messages"][-1]["content"] == "canone della pratica Verdi"
+
+
+@pytest.mark.parametrize("stream", [False, True])
+def test_every_kind_of_answer_has_the_header_first(
+    settings: Settings, auth_headers: dict[str, str], stream: bool
+) -> None:
+    client = build(
+        settings, FakeOllama(generating(["Vale [S1]."])), FakeRetrieval(OK, catalog=CATALOG)
+    )
+    ok = client.post(
+        "/v1/chat/completions",
+        json=practice_body("pratica Verdi", stream=stream),
+        headers=auth_headers,
+    )
+    assert content_of(ok, stream).startswith(header_of("Verdi Anna"))
+    empty = build(settings, FakeOllama(), FakeRetrieval(OK, catalog=CATALOG)).post(
+        "/v1/chat/completions",
+        json=practice_body("[pratica=Verdi]", stream=stream),
+        headers=auth_headers,
+    )
+    assert content_of(empty, stream) == header_of("Verdi Anna") + EMPTY_QUESTION_MESSAGE
+    nf = build(settings, FakeOllama(), FakeRetrieval(NOT_FOUND, catalog=CATALOG)).post(
+        "/v1/chat/completions",
+        json=practice_body("pratica Verdi", stream=stream),
+        headers=auth_headers,
+    )
+    assert content_of(nf, stream) == header_of("Verdi Anna") + NOT_FOUND_TEXT
+
+
+def test_an_empty_practice_has_its_own_message(
+    settings: Settings, auth_headers: dict[str, str]
+) -> None:
+    empty = RetrievalResult("not_found", [], 0, 0, 3, reason="empty_practice")
+    r = build(settings, FakeOllama(), FakeRetrieval(empty, catalog=CATALOG)).post(
+        "/v1/chat/completions", json=practice_body("pratica Verdi"), headers=auth_headers
+    )
+    assert content_of(r, False) == header_of("Verdi Anna") + archive.EMPTY_PRACTICE_TEXT
+
+
+@pytest.mark.parametrize("stream", [False, True])
+def test_ambiguity_gives_a_numbered_list_and_calls_neither_embedding_nor_model(
+    settings: Settings, auth_headers: dict[str, str], stream: bool
+) -> None:
+    fake, retrieval = FakeOllama(), FakeRetrieval(OK, catalog=CATALOG)
+    r = build(settings, fake, retrieval).post(
+        "/v1/chat/completions",
+        json=practice_body("pratica Rossi", stream=stream),
+        headers=auth_headers,
+    )
+    text = content_of(r, stream)
+    assert text.startswith("**Più pratiche corrispondono alla domanda")
+    assert "\n1. Rossi Luigi\n2. Rossi Mario" in text
+    assert retrieval.calls == [] and fake.requests == []
+
+
+def test_choosing_by_number_searches_the_chosen_subtree(
+    settings: Settings, auth_headers: dict[str, str]
+) -> None:
+    fake = FakeOllama(generating(["Vale [S1]."]))
+    retrieval = FakeRetrieval(OK, catalog=CATALOG)
+    client = build(settings, fake, retrieval)
+    first = content_of(
+        client.post(
+            "/v1/chat/completions", json=practice_body("pratica Rossi"), headers=auth_headers
+        ),
+        False,
+    )
+    history = [
+        {"role": "user", "content": "pratica Rossi"},
+        {"role": "assistant", "content": first},
+    ]
+    r = client.post("/v1/chat/completions", json=practice_body("2", history), headers=auth_headers)
+    assert content_of(r, False).startswith(header_of("Rossi Mario"))
+    scope = retrieval.scopes[0]
+    assert scope is not None and scope.rel_prefix == "Rossi Mario"
+    assert retrieval.calls[0][1] == "2"
+
+
+def test_the_practice_is_inherited_from_the_history_and_reset_clears_it(
+    settings: Settings, auth_headers: dict[str, str]
+) -> None:
+    fake = FakeOllama(generating(["Vale [S1]."]))
+    retrieval = FakeRetrieval(OK, catalog=CATALOG)
+    client = build(settings, fake, retrieval)
+    history = [
+        {"role": "user", "content": "pratica Verdi"},
+        {"role": "assistant", "content": header_of("Verdi Anna") + "Risposta."},
+    ]
+    r = client.post(
+        "/v1/chat/completions", json=practice_body("e il termine?", history), headers=auth_headers
+    )
+    assert content_of(r, False).startswith(header_of("Verdi Anna"))
+    assert retrieval.scopes[-1] is not None and retrieval.scopes[-1].rel_prefix == "Verdi Anna"
+    r = client.post(
+        "/v1/chat/completions",
+        json=practice_body("e il termine in tutto l'archivio?", history),
+        headers=auth_headers,
+    )
+    assert content_of(r, False).startswith(ALL)
+    assert retrieval.scopes[-1] is not None and retrieval.scopes[-1].rel_prefix is None
+
+
+def test_explicit_practice_and_client_filter_combine(
+    settings: Settings, auth_headers: dict[str, str]
+) -> None:
+    retrieval = FakeRetrieval(OK, catalog=CATALOG)
+    build(settings, FakeOllama(generating(["Ok [S1]."])), retrieval).post(
+        "/v1/chat/completions",
+        json=practice_body("[pratica=Verdi] [cliente=Anna] canone"),
+        headers=auth_headers,
+    )
+    (_, question, filters) = retrieval.calls[0]
+    assert filters == {"cliente": "Anna"} and question == "canone"
+    assert retrieval.scopes[0] is not None and retrieval.scopes[0].rel_prefix == "Verdi Anna"
+
+
+def test_a_missing_index_is_the_existing_error_also_for_the_catalog(
+    settings: Settings, auth_headers: dict[str, str]
+) -> None:
+    fake = FakeOllama()
+    r = build(settings, fake, FakeRetrieval(OK, context_error=IndexUnavailableError())).post(
+        "/v1/chat/completions", json=body(), headers=auth_headers
+    )
+    assert r.status_code == 503 and r.json()["error"]["code"] == "rag_index_missing"
+    assert fake.requests == []
+
+
+@pytest.mark.parametrize("stream", [False, True])
+def test_practice_log_fields_are_enumerations_and_counts(
+    settings: Settings, auth_headers: dict[str, str], stream: bool
+) -> None:
+    marker = f"MARKER-PII-{uuid.uuid4()}"
+    catalog = FolderCatalog.from_paths([(1, f"{marker} Alfa/x.pdf"), (2, f"{marker} Beta/y.pdf")])
+    retrieval = FakeRetrieval(OK, catalog=catalog)
+    events, raw = _log_of(
+        settings, auth_headers, FakeOllama(generating(["Ok [S1]."])), retrieval,
+        f"[pratica={marker} Alfa] {marker}", stream,
+    )  # fmt: skip
+    if marker in raw:
+        pytest.fail("a folder name, the syntax or the question is in the log")
+    (event,) = events
+    assert (event["practice"], event["practice_candidates"]) == ("explicit", 1)
+    assert event["relevance_path"] == "none"
+    events, raw = _log_of(
+        settings, auth_headers, FakeOllama(), retrieval, f"pratica {marker}", stream
+    )
+    if marker in raw:
+        pytest.fail("a folder name or the question is in the log")
+    assert [(e["outcome"], e["practice"], e["practice_candidates"]) for e in events] == [
+        ("practice_choice", "ambiguous", 2)
     ]
