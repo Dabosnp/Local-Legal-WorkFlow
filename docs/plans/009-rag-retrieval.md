@@ -631,6 +631,22 @@ Scratch fuori dal repository, `lancedb==0.42.1`, indice di prova da 1.200 brani 
 6. **Ollama sul PC dell'owner** (stack attivo, nessun volume toccato; misura con un client httpx lanciato in `docker exec` nel container `core`): `/api/embed` di una domanda con `bge-m3:567m`: 2,85 s a freddo (modello da caricare), poi 35-38 ms a caldo; con `qwen3:1.7b` (LOCAL_MODEL dell'owner) **e** bge-m3 caricati insieme (`OLLAMA_MAX_LOADED_MODELS=2`) l'embedding resta a 36-48 ms. `/api/tags` 1 ms. Misura con il worker in indicizzazione: rinviata al benchmark del passo 15.
 7. Non applicabile (D2-A, nessun reranker).
 
+### Passi 2-14 (implementer, 2026-12-10)
+
+Un commit per passo (passo 9: 2c49fe9, 10: 6da6fd8, 11: c073f50, 12: d8d215d, 13: b9b48d4, 14: 3155254; passi 2-8 gia nel log di git). Verifiche dopo ogni passo: `ruff format/check`, `mypy --strict`, `pytest` del core. Alla chiusura del passo 12: core 730 passati e 2 saltati; `tests/security` + `test_citations`: 342 passati, 29 saltati (marcatori docker/runtime). Passo 14: `eval/rag/tests` + test del core, 135 passati; `tests/security/test_run_ps1_static.py` ok.
+
+Deviazioni e dettagli non previsti dal piano:
+
+- `StateDB.get_index_meta` apre una connessione sqlite propria e breve (il lettore gira in thread di `asyncio.to_thread`).
+- `chat/placeholder.py` rimosso; i test segnaposto di `test_chat_completions.py` riscritti sul comportamento reale (503 `rag_index_missing`, nessuna chiamata a Ollama).
+- Nuovi codici di errore: `rag_index_missing`, `rag_index_busy`, `rag_embed_not_ready`, `rag_search_failed`; nuovi campi di log `retrieval_ms`, `citations_valid`, `citations_removed`, `filters`.
+- `LazyRetrieval` (service.py) apre `StateDB` e `ChunkReader` in modo pigro e non crea nulla se l'indice manca; `ChunkReader.exists` aggiunto perche solo `index.py` puo nominare LanceDB (test AST).
+- Avviso singolare/plurale per le citazioni rimosse (`removed_warning`); `strip_labels` aggiunto al passo 12 per il turno assistente salvato.
+- Helper di test aggiunti: `make_passage` e `FakeRetrieval` in `tests/fakes.py`, `retrieval=` in `helpers_cloud.make_app`, `Env(retrieval=)` nell'harness di sicurezza.
+- Passo 13: lo scenario e2e in `tests/integration/test_cloud_flow.py` e scritto e compila, **ma non e stato eseguito**: richiede di ricostruire e ricreare il container `core` con lo stack di prova e il corpus sintetico indicizzato (serve l'ok dell'owner).
+- Passo 14: `CitationFilter.shown_labels` aggiunto (etichette valide in ordine, ripetizioni incluse); nel gold v2 `parafrasi` 6/3, `numero` 3/2, `filtro` 4/2, `quasi_pertinente` 5/3 (dev/holdout), unanswerable 5 su 18 (dev) e 3 su 10 (holdout); soglie provvisorie in `thresholds.json` (`gates_v2`, `ceilings_v2`, `gates_v2_generated`) da confermare al passo 15; i baseline v2 non esistono ancora.
+- Passo 15 e 16 **non eseguiti**: `eval-rag` usa l'immagine `llw-core:local` (da ricostruire con il nuovo `eval_cli`), richiede lo stack attivo con bge-m3 e `LOCAL_MODEL`, e tocca lo stack dell'owner.
+
 ## Esito review
 
 (compilato dal reviewer)
