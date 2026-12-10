@@ -335,9 +335,22 @@ function Invoke-EvalRagMeasure {
     if (-not $splits) { $splits = 'dev,holdout' }
     $cli = @('/app/.venv/bin/python', '-m', 'llw_core.rag.eval_cli', '--splits', $splits)
     if ($env:LLW_EVAL_BENCH) { $cli += '--bench' }
+    $modelArgs = @()
+    if ($env:LLW_EVAL_GENERATE) {
+        $cli += '--generate'
+        # Only the model name is read from .env (never keys).
+        $localModel = 'qwen3:1.7b'
+        $envPath = Join-Path $Root '.env'
+        if (Test-Path $envPath) {
+            $v = Get-EnvValue -EnvFile $envPath -Name 'LOCAL_MODEL'
+            if ($v) { $localModel = $v }
+        }
+        $modelArgs = @('-e', ('LOCAL_MODEL={0}' -f $localModel))
+    }
     if ($env:LLW_EVAL_CHUNK_TOKENS) { $cli += @('--chunk-max-tokens', $env:LLW_EVAL_CHUNK_TOKENS) }
     $run = @('run', '--rm', '--network', ('{0}_internal' -f $Project), '--read-only', '--tmpfs', '/tmp',
-        '--cap-drop', 'ALL', '--security-opt', 'no-new-privileges', '--user', '10001:10001', '--memory', '4g',
+        '--cap-drop', 'ALL', '--security-opt', 'no-new-privileges', '--user', '10001:10001', '--memory', '4g') +
+        $modelArgs + @(
         '-v', ('{0}:/archive:ro' -f (Join-Path $cache 'corpus')),
         '-v', ('{0}:/data/rag-index' -f $vol),
         '-v', ('{0}:/eval:ro' -f (Join-Path $Root 'eval\rag')),

@@ -6,15 +6,43 @@ from collections.abc import Collection
 from typing import Any
 
 KINDS = ("answerable", "unanswerable")
+CATEGORIES = ("parafrasi", "filtro", "numero", "quasi_pertinente")  # gold set v2 (plan 009, D18)
+FILTER_KEYS = ("cliente", "fascicolo")
 
 
-def validate(data: dict[str, Any], manifest_paths: Collection[str]) -> list[str]:
+def _validate_v2(q: dict[str, Any], qid: str) -> list[str]:
+    problems: list[str] = []
+    category = q.get("category")
+    if category not in CATEGORIES:
+        problems.append(f"{qid}: category non valida")
+    filters = q.get("filters")
+    if filters is not None:
+        if not isinstance(filters, dict) or not filters:
+            problems.append(f"{qid}: filters non valido")
+        else:
+            for key, value in filters.items():
+                if key not in FILTER_KEYS or not isinstance(value, str) or not value.strip():
+                    problems.append(f"{qid}: filtro non ammesso")
+    if (category == "filtro") != (filters is not None):
+        problems.append(f"{qid}: filters solo nella categoria filtro")
+    if (category == "quasi_pertinente") != (q.get("kind") == "unanswerable"):
+        problems.append(f"{qid}: quasi_pertinente e unanswerable vanno insieme")
+    return problems
+
+
+def validate(
+    data: dict[str, Any], manifest_paths: Collection[str], v2: bool = False
+) -> list[str]:
     """Return the list of problems (ids only, never the text) of a gold file."""
     problems: list[str] = []
     for index, q in enumerate(data.get("questions", [])):
         qid = str(q.get("id", f"#{index}"))
         if not q.get("id") or not q.get("question"):
             problems.append(f"{qid}: id o question mancanti")
+        if v2:
+            problems.extend(_validate_v2(q, qid))
+        elif "category" in q or "filters" in q:
+            problems.append(f"{qid}: campi del gold v2 in un file v1")
         kind = q.get("kind")
         if kind not in KINDS:
             problems.append(f"{qid}: kind non valido")

@@ -7,6 +7,7 @@ counts, durations and metrics: never a path or a text (INV-5).
 """
 
 import argparse
+import asyncio
 import json
 import logging
 import os
@@ -16,14 +17,20 @@ import time
 from pathlib import Path
 from typing import Any
 
+import httpx
+
 from llw_core.logging_json import configure_logging
 from llw_core.rag.access import AllowAllFilter
+from llw_core.rag.archive_prompt import ARCHIVE_SYSTEM_PROMPT, build_context_message
 from llw_core.rag.chunking import DocChunker
+from llw_core.rag.citations import CitationFilter, SourceRef
 from llw_core.rag.convert import ConverterProcess
 from llw_core.rag.embed import EmbedClient
 from llw_core.rag.fsguard import append_under, copy_under, remove_tree_under, write_text_under
-from llw_core.rag.index import ChunkIndex, IndexSpec
+from llw_core.rag.index import ChunkIndex, ChunkReader, IndexSpec
+from llw_core.rag.query_embed import QueryEmbedder
 from llw_core.rag.quiet_logs import silence_third_party
+from llw_core.rag.retrieve import RetrievalResult, RetrievedPassage, Retriever
 from llw_core.rag.settings import RagSettings, load_rag_settings
 from llw_core.rag.state import StateDB
 from llw_core.rag.worker import Worker, apply_resource_limits
@@ -85,7 +92,7 @@ def _chunks_by_path(state: StateDB, index: ChunkIndex) -> dict[str, list[dict[st
 
 def _measure(
     split: str, gold: dict[str, Any], manifest: dict[str, Any], state: StateDB,
-    index: ChunkIndex, embed: EmbedClient,
+    index: ChunkIndex, embed: EmbedClient, extra: dict[str, float] | None = None,
 ) -> dict[str, Any]:  # fmt: skip
     from llw_eval_rag import metrics as m
     from llw_eval_rag import report as rep
@@ -123,6 +130,7 @@ def _measure(
         "fts_mrr": m.mrr(ranked_text, first),
         "low_text_flagged": m.low_text_flagged(flagged, low_expected),
     }
+    metrics.update(extra or {})  # hybrid retrieval, "not found", citations (plan 009)
     counts = state.counts()
     return rep.build_report(
         split,
@@ -138,6 +146,116 @@ def _measure(
         },
         metrics,
     )
+
+
+def _passage_row(p: RetrievedPassage) -> dict[str, Any]:
+    return {
+        "rel_path": p.rel_path, "text": p.text, "page_start": p.page_start,
+        "page_end": p.page_end, "section": p.section, "paragraph": p.paragraph,
+        "paragraph_end": p.paragraph_end,
+    }  # fmt: skip
+
+
+async def _generate(
+    client: httpx.AsyncClient, settings: RagSettings, model: str, question: str,
+    passages: list[RetrievedPassage],
+) -> str:  # fmt: skip
+    """The answer of the local model, with the same messages as `archivio-locale` (D5)."""
+    messages = [
+        {"role": "system", "content": ARCHIVE_SYSTEM_PROMPT},
+        {"role": "system", "content": build_context_message(passages)},
+        {"role": "user", "content": question},
+    ]
+    payload = {
+        "model": model, "messages": messages, "stream": False, "think": False,
+        "options": {"temperature": 0, "seed": 42},
+    }  # fmt: skip
+    response = await client.post(f"{settings.ollama_url}/api/chat", json=payload, timeout=600)
+    response.raise_for_status()
+    return str(response.json()["message"]["content"])
+
+
+async def _retrieval_pass(
+    gold: dict[str, Any], retriever: Retriever, client: httpx.AsyncClient | None,
+    settings: RagSettings, model: str, gold_version: str, generate: bool,
+) -> tuple[dict[str, float], dict[str, float]]:  # fmt: skip
+    """Hybrid retrieval, "not found" and (optionally) citations on a gold file (plan 009).
+
+    Returns the metrics and the latency figures (milliseconds, never per question).
+    """
+    from llw_eval_rag import metrics as m
+
+    questions = gold["questions"]
+    results: list[RetrievalResult] = []
+    for q in questions:
+        results.append(await retriever.retrieve(None, q["question"], q.get("filters", {})))
+    kinds = [q["kind"] for q in questions]
+    outcomes = [r.outcome for r in results]
+    answerable = [
+        (q, r) for q, r in zip(questions, results, strict=True) if q["kind"] == "answerable"
+    ]
+    ranked = [[_passage_row(p) for p in r.passages] for _, r in answerable]
+    first = [q["expected"][0] for q, _ in answerable]
+    metrics: dict[str, float] = {
+        "hybrid_recall_at_5": m.recall_at_k(ranked, first, 5),
+        "hybrid_mrr": m.mrr(ranked, first),
+        "not_found_accuracy": m.not_found_accuracy(kinds, outcomes),
+        "false_not_found_rate": m.false_not_found_rate(kinds, outcomes),
+    }
+    if generate and client is not None:
+        shown_labels: list[list[str]] = []
+        retrieved_labels: list[set[str]] = []
+        shown_sources: list[list[dict[str, Any]]] = []
+        expected_all: list[list[dict[str, Any]]] = []
+        for q, r in zip(questions, results, strict=True):
+            if r.outcome != "ok":
+                continue
+            text = await _generate(client, settings, model, q["question"], r.passages)
+            verified = CitationFilter({p.label: SourceRef.from_passage(p) for p in r.passages})
+            verified.feed(text)
+            verified.finish()
+            used = list(verified.shown_labels)
+            shown_labels.append(used)
+            retrieved_labels.append({p.label for p in r.passages})
+            by_label = {p.label: p for p in r.passages}
+            shown_sources.append([_passage_row(by_label[label]) for label in used])
+            if q["kind"] == "answerable":
+                expected_all.append(q["expected"])
+        metrics["citation_validity"] = m.citation_validity(shown_labels, retrieved_labels)
+        metrics["answer_has_citation"] = m.answer_has_citation(shown_labels)
+        answerable_shown = [
+            s for (q, r), s in zip(
+                [(q, r) for q, r in zip(questions, results, strict=True) if r.outcome == "ok"],
+                shown_sources, strict=True,
+            ) if q["kind"] == "answerable"
+        ]  # fmt: skip
+        metrics["citation_accuracy"] = m.citation_accuracy(expected_all, answerable_shown)
+    times = sorted(r.retrieval_ms for r in results)
+    latency = {
+        f"retrieval_ms_p50_{gold_version}": float(times[len(times) // 2]) if times else 0.0,
+        f"retrieval_ms_p95_{gold_version}": float(times[int(len(times) * 0.95)]) if times else 0.0,
+    }
+    return metrics, latency
+
+
+async def _all_retrieval(
+    settings: RagSettings, reader: ChunkReader, splits: list[str],
+    files: dict[str, tuple[str, str]], generate: bool, model: str,
+) -> tuple[dict[tuple[str, str], dict[str, float]], dict[str, float]]:  # fmt: skip
+    """Retrieval (and citations) for every split and gold version, with one HTTP client."""
+    out: dict[tuple[str, str], dict[str, float]] = {}
+    latency: dict[str, float] = {}
+    async with httpx.AsyncClient() as client:
+        retriever = Retriever(settings, reader, QueryEmbedder(settings, client), AllowAllFilter())
+        for split in splits:
+            for version, name in zip(("v1", "v2"), files[split], strict=True):
+                gold = json.loads((EVAL_DIR / name).read_text(encoding="utf-8"))
+                metrics, times = await _retrieval_pass(
+                    gold, retriever, client, settings, model, f"{split}_{version}", generate
+                )
+                out[(split, version)] = metrics
+                latency.update(times)
+    return out, latency
 
 
 def _bench_modify(settings: RagSettings, manifest: dict[str, Any], archive: Path) -> dict[str, Any]:
@@ -170,11 +288,14 @@ def main(argv: list[str]) -> int:
     parser.add_argument("--splits", default="dev")
     parser.add_argument("--bench", action="store_true")
     parser.add_argument("--chunk-max-tokens", type=int, default=0)
+    parser.add_argument("--generate", action="store_true")  # citations with LOCAL_MODEL (D17)
     args = parser.parse_args(argv)
     configure_logging()
     logging.getLogger().setLevel(logging.WARNING)  # the report is the only output
     silence_third_party()
     sys.path.insert(0, str(EVAL_DIR))
+    from llw_eval_rag import report as rep
+
     settings = load_rag_settings()
     if args.chunk_max_tokens:
         settings = settings.model_copy(update={"chunk_max_tokens": args.chunk_max_tokens})
@@ -193,12 +314,32 @@ def main(argv: list[str]) -> int:
         timing = _ingest(worker, state, manifest)
         timing["peak_memory_mb"] = _peak_memory_mb()
         timing["embedding_chunks_per_s"] = None
-        files = {"dev": "gold_questions.json", "holdout": "holdout_questions.json"}
-        for split in args.splits.split(","):
-            gold = json.loads((EVAL_DIR / files[split]).read_text(encoding="utf-8"))
-            report = _measure(split, gold, manifest, state, index, embed)
+        files = {
+            "dev": ("gold_questions.json", "gold_questions_v2.json"),
+            "holdout": ("holdout_questions.json", "holdout_questions_v2.json"),
+        }
+        splits = args.splits.split(",")
+        model = os.environ.get("LOCAL_MODEL", "")
+        if args.generate and not model:
+            print("LOCAL_MODEL non impostato: generazione non possibile")
+            return 1
+        reader = ChunkReader.open(settings.index_dir, state, IndexSpec(
+            settings.embed_model, settings.embed_model_digest, 1024, _chunker.version
+        ))  # fmt: skip
+        retrieval, latency = asyncio.run(
+            _all_retrieval(settings, reader, splits, files, args.generate, model)
+        )
+        timing["latency_ms"] = latency
+        for split in splits:
+            gold = json.loads((EVAL_DIR / files[split][0]).read_text(encoding="utf-8"))
+            report = _measure(split, gold, manifest, state, index, embed, retrieval[(split, "v1")])
             write_text_under(OUT_DIR, f"report-{split}.json", json.dumps(report, indent=1))
             print(f"{split}: " + ", ".join(f"{k}={v}" for k, v in report["metrics"].items()))
+            gold_v2 = json.loads((EVAL_DIR / files[split][1]).read_text(encoding="utf-8"))
+            counts = {"questions": len(gold_v2["questions"])}
+            report_v2 = rep.build_report(split, counts, retrieval[(split, "v2")], gold="v2")
+            write_text_under(OUT_DIR, f"report-{split}-v2.json", json.dumps(report_v2, indent=1))
+            print(f"{split} v2: " + ", ".join(f"{k}={v}" for k, v in report_v2["metrics"].items()))
         rows = [row for doc_rows in _chunks_by_path(state, index).values() for row in doc_rows]
         probe = rows[:64]
         if probe:

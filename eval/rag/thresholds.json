@@ -4,8 +4,21 @@
   "low_text_flagged": 1.0,
   "page_accuracy": 1.0
  },
+ "gates_v2": {
+  "not_found_accuracy": 0.8
+ },
+ "ceilings_v2": {
+  "false_not_found_rate": 0.05
+ },
+ "gates_v2_generated": {
+  "citation_validity": 1.0
+ },
  "informative": [
+  "answer_has_citation",
+  "citation_accuracy",
   "doc_recall_at_10",
+  "hybrid_mrr",
+  "hybrid_recall_at_5",
   "fts_mrr",
   "fts_recall_at_5",
   "mrr",

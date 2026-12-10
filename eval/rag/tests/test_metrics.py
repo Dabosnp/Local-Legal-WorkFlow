@@ -92,3 +92,49 @@ def test_low_text_flagged() -> None:
     assert m.low_text_flagged({"a"}, {"a", "b"}) == 0.5
     assert m.low_text_flagged(set(), set()) == 1.0
     assert m.low_text_flagged({"x"}, set()) == 1.0  # nothing expected: no gate to fail
+
+
+# --- plan 009, step 14: "not found" and citations -------------------------------------------
+
+KINDS = ["answerable", "answerable", "unanswerable", "unanswerable", "unanswerable"]
+
+
+def test_not_found_accuracy_counts_only_unanswerable_questions() -> None:
+    outcomes = ["ok", "not_found", "not_found", "ok", "not_found"]
+    assert m.not_found_accuracy(KINDS, outcomes) == 2 / 3
+    assert m.not_found_accuracy(["answerable"], ["ok"]) == 0.0  # nothing to find: no credit
+    assert m.not_found_accuracy([], []) == 0.0
+
+
+def test_false_not_found_rate_counts_only_answerable_questions() -> None:
+    outcomes = ["ok", "not_found", "not_found", "ok", "not_found"]
+    assert m.false_not_found_rate(KINDS, outcomes) == 0.5
+    assert m.false_not_found_rate(["unanswerable"], ["not_found"]) == 0.0
+    assert m.false_not_found_rate([], []) == 0.0
+
+
+def test_citation_validity_is_shown_and_retrieved_over_shown() -> None:
+    shown = [["a", "b"], [], ["c"]]
+    retrieved = [{"a", "b", "x"}, {"y"}, {"d"}]
+    assert m.citation_validity(shown, retrieved) == 2 / 3
+    assert m.citation_validity([[], []], [set(), set()]) == 1.0  # nothing shown, nothing invalid
+    assert m.citation_validity([["a"]], [{"a"}]) == 1.0
+
+
+def test_answer_has_citation_is_the_share_of_answers_with_a_shown_citation() -> None:
+    assert m.answer_has_citation([["a"], [], ["b", "c"], []]) == 0.5
+    assert m.answer_has_citation([]) == 0.0
+
+
+def test_citation_accuracy_needs_the_expected_document_and_position() -> None:
+    exp = [expected(page=3)]
+    right = [chunk("t", page_start=2, page_end=3)]
+    other_page = [chunk("t", page_start=5, page_end=5)]
+    other_doc = [chunk("t", rel_path="x/y.pdf", page_start=3, page_end=3)]
+    docx = [chunk("t", page_start=None, page_end=None, section="Art. 3", paragraph=7,
+                  paragraph_end=8)]  # fmt: skip
+    docx_exp = [expected(page=None, section="Art. 3", paragraph=7)]
+    assert m.citation_accuracy([exp, exp, exp], [right, other_page, other_doc]) == 1 / 3
+    assert m.citation_accuracy([docx_exp], [docx]) == 1.0
+    assert m.citation_accuracy([exp], [[]]) == 0.0  # no citation shown
+    assert m.citation_accuracy([], []) == 0.0

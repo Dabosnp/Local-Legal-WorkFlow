@@ -10,7 +10,7 @@ from __future__ import annotations
 import difflib
 import re
 import unicodedata
-from collections.abc import Mapping, Sequence
+from collections.abc import Collection, Mapping, Sequence
 from typing import Any
 
 Chunk = Mapping[str, Any]
@@ -131,3 +131,48 @@ def low_text_flagged(flagged: set[str], expected: set[str]) -> float:
     if not expected:
         return 1.0
     return len(flagged & expected) / len(expected)
+
+
+def _share_with_outcome(
+    kinds: Sequence[str], outcomes: Sequence[str], kind: str, outcome: str
+) -> float:
+    picked = [o for k, o in zip(kinds, outcomes, strict=True) if k == kind]
+    return _fraction(sum(o == outcome for o in picked), len(picked))
+
+
+def not_found_accuracy(kinds: Sequence[str], outcomes: Sequence[str]) -> float:
+    """Share of the unanswerable questions answered "not found" (the model is not called)."""
+    return _share_with_outcome(kinds, outcomes, "unanswerable", "not_found")
+
+
+def false_not_found_rate(kinds: Sequence[str], outcomes: Sequence[str]) -> float:
+    """Share of the answerable questions wrongly answered "not found"."""
+    return _share_with_outcome(kinds, outcomes, "answerable", "not_found")
+
+
+def citation_validity(
+    shown: Sequence[Sequence[str]], retrieved: Sequence[Collection[str]]
+) -> float:
+    """Citations shown that correspond to a passage retrieved for that question (INV-9)."""
+    total = sum(len(s) for s in shown)
+    valid = sum(
+        sum(item in ok for item in s) for s, ok in zip(shown, retrieved, strict=True)
+    )
+    return valid / total if total else 1.0
+
+
+def answer_has_citation(shown: Sequence[Sequence[str]]) -> float:
+    """Share of the generated answers with at least one citation shown."""
+    return _fraction(sum(bool(s) for s in shown), len(shown))
+
+
+def citation_accuracy(
+    expected: Sequence[Sequence[Mapping[str, Any]]], shown_sources: Sequence[Sequence[Chunk]]
+) -> float:
+    """Answerable questions with a shown citation on the expected document and position."""
+    hits = 0
+    for exps, shown in zip(expected, shown_sources, strict=True):
+        hits += any(
+            s.get("rel_path") == e["path"] and _position_ok(s, e) for s in shown for e in exps
+        )
+    return _fraction(hits, len(expected))

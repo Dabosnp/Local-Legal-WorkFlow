@@ -1,0 +1,248 @@
+{
+ "questions": [
+  {
+   "category": "quasi_pertinente",
+   "expected": [],
+   "id": "dev-v2-001",
+   "kind": "unanswerable",
+   "question": "Quale somma è richiesta per la fattura n. 1021/2027 nel ricorso per decreto ingiuntivo riguardante Caruso?"
+  },
+  {
+   "category": "quasi_pertinente",
+   "expected": [],
+   "id": "dev-v2-002",
+   "kind": "unanswerable",
+   "question": "Quale somma è richiesta per la fattura n. 1028/2027 nel contratto di fornitura riguardante Tirò?"
+  },
+  {
+   "category": "parafrasi",
+   "expected": [
+    {
+     "page": null,
+     "paragraph": 13,
+     "path": "Galli Stefano 10/Fascicolo 2024-013/Sentenza 089.docx",
+     "section": "Motivi della decisione",
+     "snippet": "Il termine per l'adempimento è fissato al 21 novembre 2027, presso la sede in Via Manzoni n. 167, Palermo."
+    }
+   ],
+   "id": "dev-v2-003",
+   "kind": "answerable",
+   "question": "Qual è la scadenza fissata per l'adempimento nel procedimento 8700/2021 della parte Conti?"
+  },
+  {
+   "category": "numero",
+   "expected": [
+    {
+     "page": 3,
+     "paragraph": null,
+     "path": "Marini Roberto 16/Fascicolo 2023-003/Atto di citazione 015.pdf",
+     "section": null,
+     "snippet": "Con il presente atto si richiede il pagamento della somma di euro 47.587,39, oltre interessi, relativa alla fattura n. 330/2023."
+    }
+   ],
+   "id": "dev-v2-004",
+   "kind": "answerable",
+   "question": "Cosa risulta dovuto per la fattura n. 330/2023?"
+  },
+  {
+   "category": "filtro",
+   "expected": [
+    {
+     "page": 3,
+     "paragraph": null,
+     "path": "Barbieri Roberto 06/Fascicolo 2023-010/Atto di citazione 065.pdf",
+     "section": null,
+     "snippet": "Con il presente atto si richiede il pagamento della somma di euro 8.005,43, oltre interessi, relativa alla fattura n. 968/2024."
+    }
+   ],
+   "filters": {
+    "cliente": "Barbieri"
+   },
+   "id": "dev-v2-005",
+   "kind": "answerable",
+   "question": "Quale somma è richiesta per la fattura n. 968/2024?"
+  },
+  {
+   "category": "parafrasi",
+   "expected": [
+    {
+     "page": 2,
+     "paragraph": null,
+     "path": "Gentile Paola 03/Fascicolo 2023-018/Contratto di fornitura 122.pdf",
+     "section": null,
+     "snippet": "Il termine per l'adempimento è fissato al 12 luglio 2027, presso la sede in Via Verdi n. 122, Palermo."
+    }
+   ],
+   "id": "dev-v2-006",
+   "kind": "answerable",
+   "question": "Qual è la scadenza fissata per l'adempimento nel procedimento 8422/2019 della parte Fontana?"
+  },
+  {
+   "category": "parafrasi",
+   "expected": [
+    {
+     "page": 1,
+     "paragraph": null,
+     "path": "Conti Daniele 05/Fascicolo 2024-004/Sentenza 024.pdf",
+     "section": null,
+     "snippet": "Con il presente atto si richiede il pagamento della somma di euro 47.322,39, oltre interessi, relativa alla fattura n. 63/2025."
+    }
+   ],
+   "id": "dev-v2-007",
+   "kind": "answerable",
+   "question": "Qual è l'importo di cui si chiede il pagamento con riferimento alla fattura numero 63/2025, nell'atto intestato a Zappalà?"
+  },
+  {
+   "category": "numero",
+   "expected": [
+    {
+     "page": null,
+     "paragraph": 22,
+     "path": "Tirò Maria 17/Fascicolo 2025-026/Ricorso per decreto ingiuntivo 176.docx",
+     "section": "Documenti prodotti",
+     "snippet": "Con il presente atto si richiede il pagamento della somma di euro 6.276,48, oltre interessi, relativa alla fattura n. 807/2025."
+    }
+   ],
+   "id": "dev-v2-008",
+   "kind": "answerable",
+   "question": "Cosa risulta dovuto per la fattura n. 807/2025?"
+  },
+  {
+   "category": "filtro",
+   "expected": [
+    {
+     "page": null,
+     "paragraph": 22,
+     "path": "Serra Franco 20/Fascicolo 2023-029/Sentenza 199.docx",
+     "section": "P.Q.M.",
+     "snippet": "Con il presente atto si richiede il pagamento della somma di euro 53.685,71, oltre interessi, relativa alla fattura n. 295/2025."
+    }
+   ],
+   "filters": {
+    "fascicolo": "2023-029"
+   },
+   "id": "dev-v2-009",
+   "kind": "answerable",
+   "question": "Quale somma è richiesta per la fattura n. 295/2025?"
+  },
+  {
+   "category": "parafrasi",
+   "expected": [
+    {
+     "page": 2,
+     "paragraph": null,
+     "path": "Gentile Paola 03/Fascicolo 2024-012/Contratto di fornitura 082.pdf",
+     "section": null,
+     "snippet": "Con il presente atto si richiede il pagamento della somma di euro 20.537,85, oltre interessi, relativa alla fattura n. 80/2024."
+    }
+   ],
+   "id": "dev-v2-010",
+   "kind": "answerable",
+   "question": "Qual è l'importo di cui si chiede il pagamento con riferimento alla fattura numero 80/2024, nell'atto intestato a Monti?"
+  },
+  {
+   "category": "filtro",
+   "expected": [
+    {
+     "page": 1,
+     "paragraph": null,
+     "path": "De Angelis Fabio 12/Fascicolo 2023-019/Ricorso per decreto ingiuntivo 131.pdf",
+     "section": null,
+     "snippet": "Con il presente atto si richiede il pagamento della somma di euro 82.902,23, oltre interessi, relativa alla fattura n. 964/2026."
+    }
+   ],
+   "filters": {
+    "fascicolo": "2023-019"
+   },
+   "id": "dev-v2-011",
+   "kind": "answerable",
+   "question": "Quale somma è richiesta per la fattura n. 964/2026?"
+  },
+  {
+   "category": "parafrasi",
+   "expected": [
+    {
+     "page": 1,
+     "paragraph": null,
+     "path": "Verdi Sergio 14/Fascicolo 2025-017/Diffida 113.pdf",
+     "section": null,
+     "snippet": "Il termine per l'adempimento è fissato al 21 dicembre 2027, presso la sede in Piazza Dante n. 5, Firenze."
+    }
+   ],
+   "id": "dev-v2-012",
+   "kind": "answerable",
+   "question": "Qual è la scadenza fissata per l'adempimento nel procedimento 8881/2020 della parte Rinaldi?"
+  },
+  {
+   "category": "quasi_pertinente",
+   "expected": [],
+   "id": "dev-v2-013",
+   "kind": "unanswerable",
+   "question": "Quale somma è richiesta per la fattura n. 1014/2027 nel sentenza riguardante Gallù?"
+  },
+  {
+   "category": "filtro",
+   "expected": [
+    {
+     "page": null,
+     "paragraph": 30,
+     "path": "Giordano Simone 08/Fascicolo 2024-004/Contratto di fornitura 027.docx",
+     "section": "Art. 5 - Foro competente",
+     "snippet": "Con il presente atto si richiede il pagamento della somma di euro 95.807,89, oltre interessi, relativa alla fattura n. 757/2025."
+    }
+   ],
+   "filters": {
+    "cliente": "Giordano"
+   },
+   "id": "dev-v2-014",
+   "kind": "answerable",
+   "question": "Quale somma è richiesta per la fattura n. 757/2025?"
+  },
+  {
+   "category": "parafrasi",
+   "expected": [
+    {
+     "page": 3,
+     "paragraph": null,
+     "path": "Bianchi Davide 01/Fascicolo 2024-003/Atto di citazione 020.pdf",
+     "section": null,
+     "snippet": "Con il presente atto si richiede il pagamento della somma di euro 44.328,84, oltre interessi, relativa alla fattura n. 699/2024."
+    }
+   ],
+   "id": "dev-v2-015",
+   "kind": "answerable",
+   "question": "Qual è l'importo di cui si chiede il pagamento con riferimento alla fattura numero 699/2024, nell'atto intestato a Serra?"
+  },
+  {
+   "category": "quasi_pertinente",
+   "expected": [],
+   "id": "dev-v2-016",
+   "kind": "unanswerable",
+   "question": "Quale somma è richiesta per la fattura n. 1007/2027 nel ricorso per decreto ingiuntivo riguardante Neri?"
+  },
+  {
+   "category": "numero",
+   "expected": [
+    {
+     "page": null,
+     "paragraph": 16,
+     "path": "De Angelis Fabio 12/Fascicolo 2024-005/Ricorso per decreto ingiuntivo 031.docx",
+     "section": "Documenti prodotti",
+     "snippet": "Con il presente atto si richiede il pagamento della somma di euro 47.065,43, oltre interessi, relativa alla fattura n. 598/2024."
+    }
+   ],
+   "id": "dev-v2-017",
+   "kind": "answerable",
+   "question": "Cosa risulta dovuto per la fattura n. 598/2024?"
+  },
+  {
+   "category": "quasi_pertinente",
+   "expected": [],
+   "id": "dev-v2-018",
+   "kind": "unanswerable",
+   "question": "Quale somma è richiesta per la fattura n. 1000/2027 nel ricorso per decreto ingiuntivo riguardante Monti?"
+  }
+ ],
+ "schema_version": 2,
+ "synthetic": true
+}

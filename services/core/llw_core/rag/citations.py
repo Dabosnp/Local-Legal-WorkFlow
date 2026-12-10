@@ -99,6 +99,7 @@ class CitationFilter:
         self._segment = ""
         self.valid = 0
         self.removed = 0
+        self.shown_labels: list[str] = []  # valid labels in order of appearance (repeats kept)
         self.overlaps: list[float] = []
 
     @property
@@ -175,6 +176,7 @@ class CitationFilter:
                 continue
             number = self._numbers.setdefault(label, len(self._numbers) + 1)
             self.valid += 1
+            self.shown_labels.append(label)
             self.overlaps.append(lexical_overlap(self._segment, ref.text))
             self._segment = ""
             shown.append(f"[{number}]")

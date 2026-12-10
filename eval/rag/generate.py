@@ -24,6 +24,8 @@ COMMITTED = {
     "corpus.manifest.json": lambda c: c.manifest,
     "gold_questions.json": lambda c: c.gold["dev"],
     "holdout_questions.json": lambda c: c.gold["holdout"],
+    "gold_questions_v2.json": lambda c: c.gold_v2["dev"],
+    "holdout_questions_v2.json": lambda c: c.gold_v2["holdout"],
 }
 
 
