@@ -41,11 +41,18 @@ class RagSettings(BaseSettings):
     # Retrieval (plan 009, D1-D4). The relevance threshold is provisional: tuned on the dev
     # gold set at step 15 of the plan.
     top_k: int = Field(default=6, ge=1, le=20)
-    retrieval_candidates: int = Field(default=30, ge=1, le=200)
+    retrieval_candidates: int = Field(default=6, ge=1, le=200)
     rrf_k: int = Field(default=60, ge=1)
     relevance_min_similarity: float = Field(
-        default=0.45, ge=0.0, le=1.0,
+        default=0.54, ge=0.0, le=1.0,
         validation_alias=AliasChoices("RELEVANCE_THRESHOLD", "relevance_min_similarity"),
+    )  # fmt: skip
+    # Minimum BM25 score for a full-text hit to count as relevant (plan 009, step 15). 0 gives the
+    # D3 rule "any full-text hit". Dev-tuned (candidates, similarity, score), see ADR 007; the
+    # BM25 scale depends on the corpus, so it must be re-checked when the archive changes a lot.
+    text_min_score: float = Field(
+        default=7.0, ge=0.0, le=1000.0,
+        validation_alias=AliasChoices("RELEVANCE_TEXT_MIN_SCORE", "text_min_score"),
     )  # fmt: skip
     context_max_chars: int = Field(default=12_000, ge=1_000, le=100_000)
     query_max_chars: int = Field(default=2_000, ge=1, le=20_000)

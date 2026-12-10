@@ -99,7 +99,8 @@ services:
       RAG_NUM_THREADS: ${RAG_NUM_THREADS:-4}
       # Retrieval (plan 009, ADR 013): variables only. RERANK_ENABLED must stay false (D2).
       TOP_K: ${TOP_K:-6}
-      RELEVANCE_THRESHOLD: ${RELEVANCE_THRESHOLD:-0.45}
+      RELEVANCE_THRESHOLD: ${RELEVANCE_THRESHOLD:-0.54}
+      RELEVANCE_TEXT_MIN_SCORE: ${RELEVANCE_TEXT_MIN_SCORE:-7.0}
       RERANK_ENABLED: ${RERANK_ENABLED:-false}
     secrets: [litellm_master_key, core_internal_key, audit_db_key]
     volumes:

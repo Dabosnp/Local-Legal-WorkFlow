@@ -121,9 +121,25 @@ async def test_threshold_rule(
     distance: float, text_hits: list[dict[str, Any]], expected: str
 ) -> None:
     backend = FakeBackend([row("A", distance)], text_hits)
-    result = await make(backend, relevance_min_similarity=0.5).retrieve(USER, "q", {})
+    result = await make(backend, relevance_min_similarity=0.5, text_min_score=0.0).retrieve(
+        USER, "q", {}
+    )
     assert result.outcome == expected
     assert (result.passages == []) is (expected == "not_found")
+
+
+@pytest.mark.parametrize(
+    ("score", "floor", "expected"),
+    [(3.0, 0.0, "ok"), (3.0, 5.0, "not_found"), (5.0, 5.0, "ok"), (9.0, 5.0, "ok")],
+)
+async def test_text_min_score_decides_whether_a_text_hit_is_relevant(
+    score: float, floor: float, expected: str
+) -> None:
+    backend = FakeBackend([row("A", 0.70)], [row("T", _score=score)])
+    result = await make(backend, relevance_min_similarity=0.5, text_min_score=floor).retrieve(
+        USER, "q", {}
+    )
+    assert result.outcome == expected
 
 
 async def test_an_empty_index_result_is_not_found() -> None:

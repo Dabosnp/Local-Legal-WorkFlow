@@ -123,7 +123,9 @@ class Retriever:
         elapsed = int((time.monotonic() - started) * 1000)
         best = max((1.0 - float(r["_distance"]) for r in dense), default=None)
         relevant_dense = best is not None and best >= self._s.relevance_min_similarity
-        if not relevant_dense and not text:
+        floor = self._s.text_min_score
+        relevant_text = any(float(r.get("_score", 0.0)) >= floor for r in text)
+        if not relevant_dense and not relevant_text:
             return RetrievalResult("not_found", [], len(dense), len(text), elapsed)
         fused = self._fuse(dense, text)
         ranked = self._reranker.rerank(question, fused)

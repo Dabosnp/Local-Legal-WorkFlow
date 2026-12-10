@@ -327,7 +327,11 @@ function Invoke-EvalRagMeasure {
     if (Test-Path $out) { Remove-Item -Recurse -Force $out }
     New-Item -ItemType Directory -Path $out | Out-Null
     $vol = ('{0}_rag-eval' -f $Project)
-    [void](Invoke-Docker @('volume', 'rm', '-f', $vol))
+    # LLW_EVAL_REUSE_INDEX=1 keeps the eval volume (tuning runs): the worker only rescans the
+    # corpus, and a changed chunker or embedding model is refused by the index metadata check.
+    if (-not $env:LLW_EVAL_REUSE_INDEX) {
+        [void](Invoke-Docker @('volume', 'rm', '-f', $vol))
+    }
     [void](Invoke-Docker @('volume', 'create', $vol))
     $rc = Invoke-Docker @('run', '--rm', '--network', 'none', '-v', ('{0}:/v' -f $vol), $Busybox, 'chown', '-R', '10001:10001', '/v')
     if ($rc -ne 0) { return 1 }

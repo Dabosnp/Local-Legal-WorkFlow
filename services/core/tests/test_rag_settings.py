@@ -103,18 +103,21 @@ ROOT = Path(__file__).resolve().parents[3]
 
 def test_retrieval_defaults() -> None:
     s = RagSettings()
-    assert s.top_k == 6 and s.retrieval_candidates == 30 and s.rrf_k == 60
-    assert 0.0 < s.relevance_min_similarity < 1.0
+    assert s.top_k == 6 and s.retrieval_candidates == 6 and s.rrf_k == 60
+    assert s.relevance_min_similarity == pytest.approx(0.54) and s.text_min_score == 7.0
     assert s.context_max_chars == 12_000 and s.query_max_chars == 2_000
     assert s.rerank_enabled is False and s.query_embed_timeout_s > 0
 
 
 def test_retrieval_env_overrides(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("TOP_K", "8")
+    monkeypatch.setenv("RETRIEVAL_CANDIDATES", "20")
+    monkeypatch.setenv("RELEVANCE_TEXT_MIN_SCORE", "3.5")
     monkeypatch.setenv("RELEVANCE_THRESHOLD", "0.61")
     monkeypatch.setenv("RERANK_ENABLED", "false")
     s = RagSettings()
     assert s.top_k == 8 and s.relevance_min_similarity == pytest.approx(0.61)
+    assert s.retrieval_candidates == 20 and s.text_min_score == 3.5
 
 
 @pytest.mark.parametrize(
