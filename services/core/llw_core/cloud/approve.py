@@ -21,12 +21,14 @@ from llw_core.audit.chain import AuditLog, AuditRecord, AuditWriteError
 from llw_core.auth import UserContext
 from llw_core.cloud import payload as payload_mod
 from llw_core.cloud.anonymizer_client import check_no_leftover
+from llw_core.cloud.archive_context import sources_from_json
 from llw_core.cloud.drafts import DraftService
 from llw_core.cloud.litellm_client import CloudSendError, LiteLLMClient
 from llw_core.cloud.masking import repseudonymize
 from llw_core.cloud.reidentify import reidentify
 from llw_core.cloud.store import Draft, Store
 from llw_core.errors import CoreError, ErrorCode
+from llw_core.rag.citations import CitationFilter, strip_labels
 from llw_core.settings import Settings
 
 _log = logging.getLogger("llw_core.cloud")
@@ -126,6 +128,17 @@ class Approver:
             user_turn = repseudonymize(messages[-1]["content"], mapping, list(draft.unmasked))
             # Same for the assistant turn: the cloud may repeat a value unmasked in this draft.
             assistant_turn = repseudonymize(result.content, mapping, list(draft.unmasked))
+            # Archive drafts (plan 009, D11): citations are resolved here, locally, against the
+            # sources saved with the draft. The stored turn keeps no `[Sn]`: the next question
+            # has its own passages and the same labels would point elsewhere.
+            # An archive draft is recognised by its saved snapshot (sources_enc not NULL) and is
+            # always filtered, even when the snapshot is empty or unreadable: then nothing passes.
+            sources = sources_from_json(draft.sources_json)
+            shown = reid.text
+            if draft.sources_json != "":
+                verified = CitationFilter(sources)
+                shown = verified.feed(reid.text) + verified.finish()
+                assistant_turn = strip_labels(assistant_turn)
             turns = [("user", user_turn), ("assistant", assistant_turn)]
         except CoreError:
             raise
@@ -168,7 +181,7 @@ class Approver:
             completion_tokens=result.completion_tokens,
             cost_usd=result.cost_usd,
         )
-        return ApprovalResult(reid.text, warnings, result_seq)
+        return ApprovalResult(shown, warnings, result_seq)
 
     async def _finish(
         self,

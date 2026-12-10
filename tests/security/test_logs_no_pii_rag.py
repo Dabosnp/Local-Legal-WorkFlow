@@ -13,6 +13,7 @@ import os
 import subprocess
 from collections.abc import Iterator
 from pathlib import Path
+from typing import Any
 
 import pytest
 from llw_core.logging_json import ALLOWED_FIELDS, JsonFormatter
@@ -202,3 +203,90 @@ def test_ocr_content_never_reaches_the_logs_in_the_image(tmp_path: Path) -> None
     for marker in (*MARKERS, "MARKEROCRCONTENT"):
         if marker in out:
             pytest.fail("marker in the image output")
+
+
+# --- retrieval and citations (plan 009, step 11; INV-5, D24) -------------------------------------
+
+
+def _retrieval_client(tmp_path: Path) -> tuple[Any, dict[str, str]]:
+    """App with a real index; markers in folder, file name and passage text."""
+    import httpx
+    from _cloud_harness import auth_for, settings_in
+    from fakes import FakeOllama
+    from fastapi.testclient import TestClient
+    from llw_core.main import create_app
+    from llw_core.rag.access import AllowAllFilter
+    from llw_core.rag.chunking import Chunk
+    from llw_core.rag.index import ChunkReader
+    from llw_core.rag.retrieve import Retriever
+
+    index_dir = tmp_path / "rag-index"
+    spec = IndexSpec("bge-m3:567m", "sha256:" + "ab" * 32, 1024, "c1")
+    state = StateDB(index_dir / "state.db", index_dir=index_dir)
+    index = ChunkIndex.open(index_dir, state, spec)
+    text = f"Il canone e di mille euro. {M_TEXT}"
+    vector = [1.0] + [0.0] * 1023
+    chunk = Chunk(
+        chunk_id="c1", doc_id=1, ordinal=0, text=text, body=text, page_start=1, page_end=1,
+        section=None, paragraph=None, paragraph_end=None, section_title="", token_count=8,
+    )  # fmt: skip
+    index.replace_document(
+        doc_id=1, rel_path=f"{M_FOLDER}/Fascicolo/{M_FILE}.pdf", cliente=M_FOLDER,
+        fascicolo="Fascicolo", file_type="pdf", ocr=False, chunks=[chunk], vectors=[vector],
+    )  # fmt: skip
+    index.ensure_fts_index()
+    rag = RagSettings(index_dir=index_dir, embed_model_digest=spec.embed_digest)
+
+    class Embedder:
+        async def embed(self, question: str) -> list[float]:
+            return vector
+
+    reader = ChunkReader.open(index_dir, state, spec)
+    retriever = Retriever(rag, reader, Embedder(), AllowAllFilter())
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        content = "Il canone e di mille euro [S1] [S7]."
+        if not json.loads(request.content)["stream"]:
+            return httpx.Response(200, json={"message": {"content": content}, "done": True})
+        lines = [
+            {"message": {"content": content}, "done": False},
+            {"message": {"content": ""}, "done": True},
+        ]
+        return httpx.Response(200, content="\n".join(json.dumps(x) for x in lines).encode())
+
+    settings = settings_in(tmp_path / "secrets")
+    app = create_app(
+        settings, FakeOllama(answer).factory, retrieval=retriever, start_rag_worker=False
+    )
+    return TestClient(app), {**auth_for(settings), "X-OpenWebUI-User-Id": "u-1"}
+
+
+@pytest.mark.parametrize("stream", [False, True])
+def test_retrieval_and_citations_leave_no_marker_in_logs(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], stream: bool
+) -> None:
+    client, headers = _retrieval_client(tmp_path)
+    marker_q, marker_f = "MARKERQUESTION", "MARKERFILTERVALUE"
+
+    def ask(text: str) -> Any:
+        body = {"model": "archivio-locale", "stream": stream,
+                "messages": [{"role": "user", "content": text}]}  # fmt: skip
+        return client.post("/v1/chat/completions", headers=headers, json=body)
+
+    found = ask(f"[cliente={M_FOLDER}] {marker_q}")  # answered with sources
+    nothing = ask(f"[cliente={marker_f}] {marker_q}")  # filter matching nothing: "not found"
+    assert found.status_code == 200 and nothing.status_code == 200
+    logs = capsys.readouterr().out
+    for marker in (M_FOLDER, M_FILE, M_TEXT, marker_q, marker_f):
+        if marker in logs:
+            pytest.fail("marker in the retrieval logs")
+    events = [json.loads(x) for x in logs.splitlines() if x.startswith("{")]
+    chat = [e for e in events if e["event"] == "chat_completion"]
+    assert [e["outcome"] for e in chat] == ["ok", "not_found"]  # positive control: both ran
+    assert (chat[0]["citations_valid"], chat[0]["citations_removed"]) == (1, 1)
+    fixed = {"ts", "level", "service", "event"}
+    for event in events:
+        assert set(event) <= fixed | set(ALLOWED_FIELDS), event
+    for marker in (marker_q, marker_f):
+        if marker in nothing.text:
+            pytest.fail("question or filter echoed in the response")

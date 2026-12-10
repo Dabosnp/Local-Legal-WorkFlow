@@ -53,10 +53,30 @@ Altri comandi: `.\run.ps1 down` (non cancella mai i volumi), `.\run.ps1 logs`, `
 - `failed` con `encrypted`: il PDF e protetto da password; rimuovere la protezione e il file sara ripreso. `corrupted`: file illeggibile; sostituirlo. Dopo 3 tentativi falliti il documento resta `failed` finche il file non cambia o non si chiede un `reindex`.
 - `skipped`: formato non supportato (`.doc`, `.odt`, email, `.p7m`) o file temporaneo: nessuna azione; il formato va segnalato per le interview con i clienti (DEBT F-25).
 - `low_text`: la scansione ha prodotto poco testo (qualita bassa o pagine quasi vuote): il documento e indicizzato ma il suo contenuto e probabilmente incompleto; rifare la scansione a risoluzione maggiore.
-- `mass_deletion_paused`: nell'ultimo giro risultavano cancellati oltre il 50 % dei documenti (o l'archivio era vuoto o smontato, ad esempio un disco di rete scollegato). Il worker non cancella nulla dall'indice finche l'archivio non e di nuovo plausibile; ricollegare l'archivio e attendere un giro di scansione (60 s) e controllare lo stato. Limite noto: se i documenti sono stati cancellati davvero (oltre il 50 %), non esiste ancora una procedura per confermare la cancellazione e uscire dalla pausa (DEBT T-36). `archive_unavailable`: la cartella non e raggiungibile.
+- `mass_deletion_paused`: nell'ultimo giro risultavano cancellati oltre il 50 % dei documenti (o l'archivio era vuoto o smontato, ad esempio un disco di rete scollegato). Il worker non cancella nulla dall'indice finche l'archivio non e di nuovo plausibile; ricollegare l'archivio e attendere un giro di scansione (60 s) e controllare lo stato. Se i documenti sono stati cancellati davvero (oltre il 50 %), si esce dalla pausa con `.\run.ps1 confirm-deletions` (vedi "Domande sull'archivio"). `archive_unavailable`: la cartella non e raggiungibile.
 - `embed_model_missing` / `embed_model_mismatch`: il modello di embedding non e presente o non coincide con il digest fissato; eseguire `.\run.ps1 models-pull`. Un cambio di modello, digest o chunker impone la ricostruzione completa dell'indice (automatica). `ollama_unavailable`: i documenti restano in coda senza consumare tentativi.
 
-**Valutazione (`eval-rag`).** `.\run.ps1 eval-rag` genera il corpus sintetico in `.cache/llw-rag-eval/corpus` (circa un minuto), esegue i test, indicizza il corpus in un container usa-e-getta sulla rete interna (volume `llw_rag-eval`, ricreato a ogni esecuzione, nessun segreto) e confronta le metriche con `eval/rag/thresholds.json`; richiede lo stack attivo e `models-pull`. Dura circa 25 minuti sul PC di sviluppo. Stato attuale: **esce con codice 1** perche `page_accuracy` sul dev e 0,9615 contro il gate 1,0 (DEBT T-33, accettato dall'owner); le altre metriche con gate sono rispettate. La baseline (solo dev) e in `eval/rag/baseline.json`; le metriche di recupero sono informative. `benchmarks/rag_ingest.py` riassume i tempi misurati (`--report`).
+**Valutazione (`eval-rag`).** `.\run.ps1 eval-rag` genera il corpus sintetico in `.cache/llw-rag-eval/corpus` (circa un minuto), esegue i test, indicizza il corpus in un container usa-e-getta sulla rete interna (volume `llw_rag-eval`, ricreato a ogni esecuzione salvo `LLW_EVAL_REUSE_INDEX=1`, nessun segreto) e confronta le metriche con `eval/rag/thresholds.json`; richiede lo stack attivo e `models-pull`. Dura circa 25 minuti sul PC di sviluppo. Stato attuale: **esce con codice 1** perche `page_accuracy` sul dev e 0,9615 contro il gate 1,0 (DEBT T-33, accettato dall'owner); le altre metriche con gate sono rispettate. La baseline (dev e holdout, gold v1 e v2) e in `eval/rag/baseline.json`; i gate di non regressione (ADR 007) sono in `eval/rag/thresholds.json`. Con `LLW_EVAL_GENERATE=1` si misurano anche le citazioni, generando le risposte con `LOCAL_MODEL` (solo il nome del modello viene passato al container); con `LLW_EVAL_SPLITS=dev` si misura solo il dev (la taratura si fa sul dev; l'holdout si misura una volta per taratura). `benchmarks/rag_ingest.py` riassume i tempi misurati (`--report`).
+
+## Domande sull'archivio (piano 009, ADR 013, ADR 007)
+
+**Come si chiede.** Scegliere `archivio-locale` e scrivere la domanda in italiano. Per restringere la ricerca si possono anteporre filtri: `[cliente=Rossi] [fascicolo=2026-014] Qual e il termine di pagamento?` (corrispondenza per sottostringa, senza maiuscole). Conta solo l'ultimo messaggio dell'utente: la ricerca non usa lo storico della conversazione (DEBT).
+
+**Cosa significa "non trovato".** Se nessun brano supera la soglia di pertinenza la risposta e "Nell'archivio non ho trovato nulla di pertinente", senza chiamare il modello. Non vuol dire che il fatto non esista: una domanda con parole molto diverse da quelle del documento puo non superare la soglia; riformulare o usare i filtri. Al contrario, una domanda "quasi pertinente" (stessa parte e stesso tipo di atto, ma un numero che non esiste) puo superare la soglia: in quel caso il modello deve dire che non risulta, e le citazioni vanno controllate (DEBT).
+
+**Fonti e avvisi.** La risposta riporta `[1]`, `[2]`... e una sezione "Fonti verificate dal sistema" con percorso e pagina (`pag. 3`, `pagg. 3-4`) per i PDF, sezione e paragrafo (`sezione «Titolo», par. 12`) per i DOCX. Le citazioni che non corrispondono a un brano recuperato vengono tolte e segnalate con un avviso fisso; una risposta senza alcuna citazione valida riceve un avviso esplicito. Ogni citazione mostrata corrisponde a un brano effettivamente recuperato per quella domanda (INV-9).
+
+**Errori espliciti.** `rag_index_missing` (indice non ancora creato: attendere l'indicizzazione), `rag_index_busy` (ricostruzione in corso), `rag_embed_not_ready` (`.\run.ps1 models-pull`), `rag_search_failed` (riprovare). Non c'e mai un ripiego silenzioso sul solo testo.
+
+**Modalita cloud con archivio.** `archivio-cloud-anonimizzato` esegue la ricerca in locale, poi domanda e brani (con etichette `[Sn]` aggiunte dopo l'anonymizer) finiscono nella bozza. L'anteprima mostra anche la legenda delle fonti con i percorsi, solo in locale: nel testo inviato ci sono le etichette e non i percorsi. Dopo l'approvazione le etichette tornano percorsi e pagine nella risposta. Se non c'e nulla di pertinente o la ricerca fallisce non si crea alcuna bozza.
+
+**Uscire da `mass_deletion_paused`.** Se i documenti sono stati cancellati davvero, `.\run.ps1 confirm-deletions` mostra quanti brani verrebbero rimossi e chiede di digitare il numero; non agisce con `archive_unavailable` (archivio non raggiungibile: ricollegarlo). Un archivio svuotato davvero (zero file) resta `archive_unavailable` (DEBT).
+
+**Variabili (default tarati dall'ADR 007).** `TOP_K` 6, `RETRIEVAL_CANDIDATES` 6, `RELEVANCE_THRESHOLD` 0,54, `RELEVANCE_TEXT_MIN_SCORE` 7,0. `RERANK_ENABLED` deve restare 0 (nessun reranker): un valore vero fa fallire l'avvio del worker e va corretto in `.env`. La soglia BM25 dipende dalla dimensione dell'archivio: rimisurare su documenti reali prima dell'uso in studio (DEBT).
+
+**Prima di aggiornare il core.** La nuova versione migra `llw.db` da v1 a v2 al primo avvio (colonna cifrata `drafts.sources_enc`). Copiare prima i volumi `core-data` e `rag-index` (`tar` da un container usa-e-getta che li monta in sola lettura, in `exports\`) e non usare `down -v`.
+
+**Prova di runtime del retrieval.** `$env:LLW_RUNTIME_TESTS='1'; uv run --project services/core pytest tests/integration/test_rag_retrieval_smoke.py tests/integration/test_rag_ingest.py -m docker -v` indicizza cinque documenti sintetici in un container isolato e fa cinque domande (tre con risposta, una filtrata, una senza risposta); non tocca lo stack ne i volumi. La prova nel browser (domanda con citazioni, senza risposta, con `[cliente=...]`, e una su `archivio-cloud-anonimizzato` con anteprima e approvazione) e a cura dell'owner. Lo scenario `test_archive_cloud_flow_with_mock_provider` richiede lo stack di prova con `ARCHIVE_PATH` sul corpus sintetico (altrimenti risponde 503): non va eseguito sullo stack con l'archivio reale.
 
 ## GPU
 
@@ -77,8 +97,9 @@ Il core espone a Open WebUI tre modelli (`GET /v1/models`):
 | Modello | Cosa fa oggi |
 |---|---|
 | `studio-locale` | Inoltra la chat a Ollama (`LOCAL_MODEL`), in streaming; nessuna chiamata a litellm o anonymizer (F-03). |
-| `archivio-locale` | Segnaposto: risponde che la modalita non e ancora disponibile. |
-| `studio-cloud-anonimizzato` | Segnaposto: risponde che la modalita non e ancora disponibile e che nessun dato e stato inviato. |
+| `archivio-locale` | Risponde dall'archivio indicizzato con citazioni verificate (sezione "Domande sull'archivio"). |
+| `studio-cloud-anonimizzato` | Crea una bozza con anteprima (senza archivio); invia solo dopo l'approvazione. |
+| `archivio-cloud-anonimizzato` | Come sopra, con i brani dell'archivio nella bozza (sezione "Domande sull'archivio"). |
 
 ### Chiave interna
 
@@ -100,7 +121,7 @@ Il core espone a Open WebUI tre modelli (`GET /v1/models`):
 2. Aprire `http://127.0.0.1:3000` e creare il primo account (diventa admin).
 3. Pannello di amministrazione, Impostazioni, Connessioni: una sola connessione OpenAI verso `http://core:8000/v1`, con i tre modelli.
 4. Nuova chat con `studio-locale`: "Ciao, rispondi in una frase". La risposta arriva in streaming e il pulsante di stop interrompe la generazione.
-5. Scegliere `archivio-locale`: compare il messaggio "non ancora disponibile". Per `studio-cloud-anonimizzato` vedi la sezione "Modalita cloud anonimizzata".
+5. Scegliere `archivio-locale` e fare una domanda sull'archivio (vedi la sezione "Domande sull'archivio"). Per `studio-cloud-anonimizzato` vedi la sezione "Modalita cloud anonimizzata".
 6. `docker compose stop ollama`, inviare un messaggio con `studio-locale`: compare l'errore italiano "Il modello locale non e raggiungibile..."; poi `docker compose start ollama`. Provare anche a fermare ollama durante una risposta lunga (errore a meta stream).
 7. `.\run.ps1 logs`: nessun testo dei messaggi; `user_id` nei log del core uguale all'id dell'utente.
 8. Facoltativo (F-04): creare un secondo utente non admin e verificare che non veda la chat del primo.

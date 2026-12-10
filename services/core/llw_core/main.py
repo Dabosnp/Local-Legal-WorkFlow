@@ -20,6 +20,7 @@ from llw_core.audit.chain import AuditLog
 from llw_core.auth import key_digest
 from llw_core.cloud.anonymizer_client import AnonymizerClient
 from llw_core.cloud.approve import make_approver
+from llw_core.cloud.archive_context import ArchiveContextProvider
 from llw_core.cloud.context import ContextProvider, EmptyContextProvider
 from llw_core.cloud.drafts import DraftService
 from llw_core.cloud.preview import render as render_preview
@@ -28,6 +29,7 @@ from llw_core.errors import CoreError, ErrorCode, error_response
 from llw_core.health import ClientFactory, default_client, router
 from llw_core.llm.ollama import OllamaClient
 from llw_core.logging_json import configure_logging
+from llw_core.rag.service import LazyRetrieval, RetrievalProvider
 from llw_core.rag.settings import RagSettings
 from llw_core.rag.supervisor import WorkerSupervisor
 from llw_core.settings import Settings, load_settings
@@ -44,6 +46,7 @@ def create_app(
     start_rag_worker: bool = True,
     rag_supervisor: WorkerSupervisor | None = None,
     rag_settings: RagSettings | None = None,
+    retrieval: RetrievalProvider | None = None,
 ) -> FastAPI:
     configure_logging()
     resolved = settings if settings is not None else load_settings()
@@ -76,6 +79,11 @@ def create_app(
         render_preview,
     )
 
+    # Plan 009: the retriever for `archivio-locale` opens the index at the first question, so the
+    # API starts (and the local chat works) even when nothing is indexed yet.
+    lazy_retrieval = LazyRetrieval(rag_settings, client_factory)
+    archive_retrieval: RetrievalProvider = retrieval if retrieval is not None else lazy_retrieval
+
     audit = AuditLog(cipher)
     approver, close_gateway = make_approver(
         store,
@@ -96,6 +104,7 @@ def create_app(
         if supervisor is not None:
             supervisor.stop()
         await ollama.aclose()
+        await lazy_retrieval.aclose()
         await anonymizer.aclose()
         await close_gateway()
         db.close()
@@ -111,6 +120,8 @@ def create_app(
     app.state.approver = approver
     app.state.drafts = drafts
     app.state.rag_settings = rag_settings  # None: loaded lazily by the /rag routes
+    app.state.retrieval = archive_retrieval
+    app.state.archive_context = ArchiveContextProvider(archive_retrieval)
     # Only the digest is kept: the plaintext key is not stored in app.state.
     app.state.internal_key_digest = key_digest(
         app.state.settings.core_internal_key.get_secret_value()

@@ -13,7 +13,7 @@ import pytest
 
 from llw_core.rag.access import AccessFilter, AllowAllFilter
 from llw_core.rag.chunking import Chunk
-from llw_core.rag.index import ChunkIndex, IndexSpec
+from llw_core.rag.index import ChunkIndex, ChunkReader, IndexSpec
 from llw_core.rag.state import StateDB
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -145,6 +145,10 @@ def test_only_the_index_module_searches_lancedb() -> None:
 # --- endpoint part (plan 008, step 14): internal key AND admin role on both routes --------------
 
 ENDPOINTS = [("GET", "/rag/status", None), ("POST", "/rag/reindex", {"scope": "all"})]
+# plan 009: the deletion confirmation is admin only too. Without a paused mass deletion an
+# admin gets 409 (route reached, nothing to confirm), so it has its own "works" test below.
+CONFIRM = ("POST", "/rag/confirm-deletions", {"expected_count": 1})
+AUTH_ENDPOINTS = [*ENDPOINTS, CONFIRM]
 
 
 @pytest.fixture
@@ -174,7 +178,7 @@ def rag_client(tmp_path: Path) -> tuple[object, dict[str, str]]:
     return TestClient(app), {"Authorization": f"Bearer {key}", "X-OpenWebUI-User-Id": "u-1"}
 
 
-@pytest.mark.parametrize(("method", "path", "body"), ENDPOINTS)
+@pytest.mark.parametrize(("method", "path", "body"), AUTH_ENDPOINTS)
 def test_rag_endpoints_without_key_are_401(
     rag_client: tuple[TestClient, dict[str, str]], method: str, path: str, body: object
 ) -> None:
@@ -182,7 +186,7 @@ def test_rag_endpoints_without_key_are_401(
     assert client.request(method, path, json=body).status_code == 401
 
 
-@pytest.mark.parametrize(("method", "path", "body"), ENDPOINTS)
+@pytest.mark.parametrize(("method", "path", "body"), AUTH_ENDPOINTS)
 def test_rag_endpoints_with_wrong_key_and_admin_role_are_401(
     rag_client: tuple[TestClient, dict[str, str]], method: str, path: str, body: object
 ) -> None:
@@ -192,7 +196,7 @@ def test_rag_endpoints_with_wrong_key_and_admin_role_are_401(
 
 
 @pytest.mark.parametrize("role", ["user", "pending", None])
-@pytest.mark.parametrize(("method", "path", "body"), ENDPOINTS)
+@pytest.mark.parametrize(("method", "path", "body"), AUTH_ENDPOINTS)
 def test_rag_endpoints_without_admin_role_are_403(
     rag_client: tuple[TestClient, dict[str, str]],
     method: str,
@@ -213,3 +217,157 @@ def test_rag_endpoints_with_admin_role_work(
     client, headers = rag_client
     admin = {**headers, "X-OpenWebUI-User-Role": "admin"}
     assert client.request(method, path, json=body, headers=admin).status_code in (200, 202)
+
+
+def test_confirm_deletions_with_admin_role_reaches_the_route(
+    rag_client: tuple[TestClient, dict[str, str]],
+) -> None:
+    client, headers = rag_client
+    admin = {**headers, "X-OpenWebUI-User-Role": "admin"}
+    r = client.post("/rag/confirm-deletions", json={"expected_count": 1}, headers=admin)
+    assert r.status_code == 409 and r.json()["error"]["code"] == "rag_nothing_to_confirm"
+
+
+# --- reader part (plan 009, step 6; D14, D6): the API reads with a read-only reader -------------
+
+
+def _reader(tmp_path: Path) -> tuple[ChunkIndex, "ChunkReader"]:
+    state = StateDB(tmp_path / "state.db", index_dir=tmp_path)
+    idx = ChunkIndex.open(tmp_path, state, SPEC)
+    for doc_id, hot, cliente, text in (
+        (1, 0, "Rossi", "contratto contratto contratto"),
+        (2, 500, "Bianchi", "contratto"),
+    ):
+        idx.replace_document(
+            doc_id=doc_id, rel_path=f"{cliente}/F/{doc_id}.pdf", cliente=cliente, fascicolo="F",
+            file_type="pdf", ocr=False, chunks=[chunk(doc_id, 0, text)], vectors=[vec(hot)],
+        )  # fmt: skip
+    idx.ensure_fts_index()
+    return idx, ChunkReader.open(tmp_path, state, SPEC)
+
+
+def test_reader_requires_and_always_invokes_the_access_filter(tmp_path: Path) -> None:
+    from llw_core.auth import UserContext
+
+    _, reader = _reader(tmp_path)
+    user = UserContext(user_id="u-7", role="user")
+    with pytest.raises(TypeError):
+        reader.search_dense(vec(0), 3, None)  # type: ignore[arg-type]
+    with pytest.raises(TypeError):
+        reader.search_text("contratto", 3, None)  # type: ignore[arg-type]
+    seen: list[object] = []
+
+    class Recording:
+        def predicate(self, who: object) -> str:
+            seen.append(who)
+            return "true"
+
+    reader.search_dense(vec(0), 3, Recording(), user)
+    reader.search_text("contratto", 3, Recording(), user)
+    assert seen == [user, user]  # once per search, with the user of the request
+
+
+def test_reader_predicates_are_prefilters_for_access_and_user_filters(tmp_path: Path) -> None:
+    _, reader = _reader(tmp_path)
+    only_far = SpyFilter("doc_id = 2")
+    # k=1: with a post-filter the best chunk (document 1) would be removed and nothing returned.
+    assert [r["doc_id"] for r in reader.search_dense(vec(0), 1, only_far)] == [2]
+    assert [r["doc_id"] for r in reader.search_text("contratto", 1, only_far)] == [2]
+    allow = AllowAllFilter()
+    assert [r["doc_id"] for r in reader.search_dense(vec(0), 1, allow, None, {"cliente": "bianchi"})] == [2]
+    assert [r["doc_id"] for r in reader.search_text("contratto", 1, allow, None, {"cliente": "bianchi"})] == [2]  # fmt: skip
+
+
+def test_every_search_function_is_a_prefilter_without_post_filtering() -> None:
+    """The AST check covers every definition of the searches (writer and reader share one)."""
+    tree = ast.parse((RAG_DIR / "index.py").read_text(encoding="utf-8"))
+    functions = [
+        n
+        for n in ast.walk(tree)
+        if isinstance(n, ast.FunctionDef) and n.name in ("search_dense", "search_text")
+    ]
+    assert len(functions) >= 2
+    for function in functions:
+        for node in ast.walk(function):
+            if isinstance(node, ast.ListComp | ast.GeneratorExp | ast.SetComp | ast.DictComp):
+                assert not any(g.ifs for g in node.generators), "post-query filtering"
+        prefilters = [
+            kw
+            for node in ast.walk(function)
+            if isinstance(node, ast.Call)
+            for kw in node.keywords
+            if kw.arg == "prefilter"
+        ]
+        assert prefilters and all(
+            isinstance(k.value, ast.Constant) and k.value.value is True for k in prefilters
+        )
+    reader = next(
+        n for n in ast.walk(tree) if isinstance(n, ast.ClassDef) and n.name == "ChunkReader"
+    )
+    searchable = next(
+        n for n in ast.walk(tree) if isinstance(n, ast.ClassDef) and n.name == "_Searchable"
+    )
+    assert "_Searchable" in [ast.unparse(b) for b in reader.bases]
+    assert {f.name for f in functions} <= {
+        n.name for n in ast.walk(searchable) if isinstance(n, ast.FunctionDef)
+    }  # the searches live in the shared class only: no second, unchecked copy
+
+
+def test_reader_class_never_writes() -> None:
+    tree = ast.parse((RAG_DIR / "index.py").read_text(encoding="utf-8"))
+    reader = next(
+        n for n in ast.walk(tree) if isinstance(n, ast.ClassDef) and n.name == "ChunkReader"
+    )
+    forbidden = {
+        "mkdir", "create_table", "drop_table", "merge_insert", "add", "delete", "update",
+        "create_index", "optimize", "write_text", "write_bytes", "set_index_meta", "reset",
+    }  # fmt: skip
+    for node in ast.walk(reader):
+        if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute):
+            assert node.func.attr not in forbidden, node.func.attr
+
+
+# --- retriever part (plan 009, step 9; INV-8): both searches of every question use the filter ----
+
+
+class _FixedEmbedder:
+    async def embed(self, text: str) -> list[float]:
+        return vec(0)
+
+
+def test_retriever_invokes_the_access_filter_once_per_search_with_the_request_user(
+    tmp_path: Path,
+) -> None:
+    import anyio
+
+    from llw_core.auth import UserContext
+    from llw_core.rag.retrieve import Retriever
+    from llw_core.rag.settings import RagSettings
+
+    _, reader = _reader(tmp_path)
+    user = UserContext(user_id="u-9", role="user")
+    seen: list[object] = []
+
+    class Recording:
+        def predicate(self, who: object) -> str:
+            seen.append(who)
+            return "true"
+
+    retriever = Retriever(RagSettings(), reader, _FixedEmbedder(), Recording())
+    anyio.run(retriever.retrieve, user, "contratto", {})
+    assert seen == [user, user]  # dense and full-text, even if the filter allows everything
+
+
+def test_a_restrictive_filter_limits_both_dense_and_full_text_results(tmp_path: Path) -> None:
+    import anyio
+
+    from llw_core.rag.retrieve import Retriever
+    from llw_core.rag.settings import RagSettings
+
+    _, reader = _reader(tmp_path)
+    retriever = Retriever(
+        RagSettings(relevance_min_similarity=0.0), reader, _FixedEmbedder(), SpyFilter("doc_id = 2")
+    )
+    result = anyio.run(retriever.retrieve, None, "contratto", {})
+    assert {p.doc_id for p in result.passages} == {2}
+    assert result.dense_candidates == 1 and result.text_candidates == 1

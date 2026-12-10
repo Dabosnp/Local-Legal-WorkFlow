@@ -10,7 +10,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import TypeVar
 
-from storage.schema import DDL, SCHEMA_VERSION
+from storage.schema import DDL, MIGRATIONS, SCHEMA_VERSION
 
 T = TypeVar("T")
 
@@ -63,8 +63,17 @@ def _migrate(conn: sqlite3.Connection) -> None:
         return
     conn.execute("BEGIN IMMEDIATE")
     try:
-        for statement in DDL:
-            conn.execute(statement)
+        # Re-read inside the lock: two processes opening the file must not both migrate it.
+        version = int(conn.execute("PRAGMA user_version").fetchone()[0])
+        if version > SCHEMA_VERSION:
+            raise SchemaVersionError
+        if version == 0:
+            for statement in DDL:
+                conn.execute(statement)
+        else:
+            for target in range(version + 1, SCHEMA_VERSION + 1):
+                for statement in MIGRATIONS[target]:
+                    conn.execute(statement)
         conn.execute(f"PRAGMA user_version = {SCHEMA_VERSION}")
     except BaseException:
         conn.execute("ROLLBACK")

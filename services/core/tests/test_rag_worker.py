@@ -317,7 +317,7 @@ def test_file_vanishing_after_the_scan_does_not_livelock_the_cycle(rig: Rig) -> 
         (rig.root / "C/F/a.pdf").unlink()
         return result
 
-    rig.worker.scanner.scan = scan_then_lose_a_file  # type: ignore[method-assign]
+    rig.worker.scanner.scan = scan_then_lose_a_file  # type: ignore[method-assign,assignment]
     claims = 0
     real_claim = rig.state.claim_next
 
@@ -423,3 +423,73 @@ def test_crash_during_a_rebuild_never_leaves_indexed_documents_without_rows(
         if doc.state == "indexed":
             assert doc.doc_id in restarted.docs
     assert len(restarted.docs) == 3
+
+
+# conferma delle cancellazioni (plan 009, step 3; D15, T-36) --------------------------------------
+
+
+def _paused_rig(rig: Rig, removed: int = 6, total: int = 10) -> None:
+    for index in range(total):
+        rig.add(f"C/F/{index}.pdf", str(index).encode())
+    rig.worker.run_once()
+    for index in range(removed):
+        (rig.root / f"C/F/{index}.pdf").unlink()
+    rig.worker.run_once()
+
+
+def test_pause_is_visible_and_confirmation_applies_in_the_same_cycle(
+    rig: Rig, caplog: pytest.LogCaptureFixture
+) -> None:
+    _paused_rig(rig)
+    status = rig.state.get_worker_status()
+    assert status.message_code == "mass_deletion_paused" and status.paused_deletions == 6
+    assert len(rig.index.docs) == 10
+    cid = rig.state.add_deletion_confirmation(6, "u-admin")
+    with caplog.at_level(logging.INFO):
+        rig.worker.run_once()
+    assert len(rig.index.docs) == 4  # the chunks left the index in the same cycle
+    status = rig.state.get_worker_status()
+    assert status.message_code is None and status.paused_deletions is None
+    latest = rig.state.latest_deletion_confirmation()
+    assert latest is not None and latest.id == cid and latest.outcome == "applied"
+    events = [r for r in caplog.records if r.getMessage() == "rag_deletions_confirmed"]
+    assert len(events) == 1
+    extra = events[0].__dict__
+    assert extra["count"] == 6 and extra["outcome"] == "applied" and extra["user_id"] == "u-admin"
+    assert "C/F" not in str(extra) and ".pdf" not in str(extra)
+
+
+def test_stale_confirmation_deletes_nothing(rig: Rig) -> None:
+    _paused_rig(rig, removed=7)
+    cid = rig.state.add_deletion_confirmation(6, "u-admin")  # the admin read 6, now 7 are missing
+    rig.worker.run_once()
+    assert len(rig.index.docs) == 10
+    latest = rig.state.latest_deletion_confirmation()
+    assert latest is not None and latest.id == cid and latest.outcome == "stale"
+    assert rig.state.get_worker_status().message_code == "mass_deletion_paused"
+
+
+def test_confirmation_with_the_archive_unavailable_is_not_paused(rig: Rig) -> None:
+    for index in range(10):
+        rig.add(f"C/F/{index}.pdf", str(index).encode())
+    rig.worker.run_once()
+    for index in range(10):
+        (rig.root / f"C/F/{index}.pdf").unlink()
+    rig.state.add_deletion_confirmation(10, "u-admin")
+    rig.worker.run_once()
+    assert len(rig.index.docs) == 10
+    latest = rig.state.latest_deletion_confirmation()
+    assert latest is not None and latest.outcome == "not_paused"
+    assert rig.state.get_worker_status().message_code == "archive_unavailable"
+
+
+def test_confirmation_is_valid_for_one_cycle_only(rig: Rig) -> None:
+    _paused_rig(rig, removed=7, total=12)
+    rig.state.add_deletion_confirmation(7, "u-admin")
+    rig.worker.run_once()
+    assert len(rig.index.docs) == 5
+    for index in range(7, 10):  # 3 of the 5 remaining are gone: a new mass deletion
+        (rig.root / f"C/F/{index}.pdf").unlink()
+    rig.worker.run_once()
+    assert rig.state.get_worker_status().message_code == "mass_deletion_paused"
+    assert len(rig.index.docs) == 5  # nothing deleted without a new confirmation

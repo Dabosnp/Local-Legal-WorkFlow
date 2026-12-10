@@ -141,3 +141,50 @@ def test_reindex_is_implemented_and_never_prints_paths() -> None:
     assert "reindex" not in stub and "backup" in stub
     assert "non ancora implementato" not in RUN[RUN.index("function Show-Usage") :].split("reindex")[1][:80]
     RUN.encode("ascii")  # the file stays pure ASCII
+
+
+def test_confirm_deletions_asks_to_type_the_count_and_never_prints_paths() -> None:
+    body = _function_body(RUN, "Invoke-ConfirmDeletions").split("\nswitch ($Command)")[0]
+    assert "/rag/status" in body and "/rag/confirm-deletions" in body
+    assert "confirm-cli" in body and "admin" in body
+    assert "docker" in body and "webui" in body
+    # the operator must TYPE the number shown; there is no option to skip the question
+    assert "Read-Host" in body and "pending_deletions" in body
+    assert not re.search(r"-(Force|Yes|Confirm|Assume\w*)\b", body)
+    assert "rel_path" not in body
+    for line in body.splitlines():
+        if "Write-Host" in line:
+            assert "rel_path" not in line and "$b64" not in line
+    # the polling loop has a time limit
+    assert "Start-Sleep" in body and ("deadline" in body.lower() or "attempt" in body.lower())
+    param_line = next(line for line in RUN.splitlines() if line.startswith("param("))
+    assert "Force" not in param_line and "Yes" not in param_line
+    dispatch = RUN[RUN.index("switch ($Command)") :]
+    assert "'confirm-deletions' { Invoke-ConfirmDeletions" in dispatch
+    assert "confirm-deletions" in RUN[RUN.index("function Show-Usage") : RUN.index("function Show-Usage") + 1500]
+    RUN.encode("ascii")
+
+
+# --- DEBT T-37 (plan 009, step 17) ------------------------------------------------------------
+
+EGRESS = EGRESS_TEST.read_text(encoding="utf-8")
+
+
+def test_egress_get_id_ignores_oneoff_containers_and_never_picks_at_random() -> None:
+    body = _function_body(EGRESS, "Get-Id")
+    assert "com.docker.compose.oneoff=False" in body
+    assert "Select-Object -First 1" not in body  # no arbitrary pick among several containers
+    assert "piu di un container" in body
+    assert "$script:Errors.Add" in body
+    # a stopped container of the service is still looked up (`-a`): it stays a violation
+    assert "ps -a -q" in body
+
+
+def test_rag_smokes_label_their_containers_and_clean_leftovers() -> None:
+    compose = (ROOT / "tests" / "security" / "_compose.py").read_text(encoding="utf-8")
+    assert 'SMOKE_LABEL = "llw.test=rag-smoke"' in compose
+    assert "def remove_smoke_leftovers" in compose and "llw_rag-smoke-" in compose
+    for name in ("test_rag_ingest.py", "test_rag_retrieval_smoke.py"):
+        text = (ROOT / "tests" / "integration" / name).read_text(encoding="utf-8")
+        assert "SMOKE_LABEL" in text and "remove_smoke_leftovers()" in text, name
+        assert "com.docker.compose" not in text, name  # never the labels of the `core` service

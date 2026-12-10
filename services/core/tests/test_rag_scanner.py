@@ -358,3 +358,74 @@ def test_unreadable_changed_file_is_retried_at_the_next_scan(root: Path, state: 
     assert result.outcome == "ok" and result.pending == 1 and result.queued == 0
     scanner._hash = lambda p: hashlib.sha256(p.read_bytes()).hexdigest()
     assert scanner.scan().queued == 1 and path.exists()
+
+
+# conferma delle cancellazioni (plan 009, step 3; D15, T-36) --------------------------------------
+
+
+def _mass_deletion(root: Path, state: StateDB, removed: int = 6) -> Scanner:
+    for index in range(10):
+        write(root, f"C/F/{index}.pdf", str(index).encode())
+    scanner = make_scanner(root, state)
+    scanner.scan()
+    for index in range(removed):
+        (root / f"C/F/{index}.pdf").unlink()
+    return scanner
+
+
+def test_pause_reports_how_many_documents_are_missing(root: Path, state: StateDB) -> None:
+    scanner = _mass_deletion(root, state)
+    result = scanner.scan()
+    assert result.outcome == "mass_deletion_paused" and result.paused_deletions == 6
+    assert state.get_worker_status().paused_deletions == 6
+    for index in range(6):  # the disk comes back: the number is cleared
+        write(root, f"C/F/{index}.pdf", str(index).encode())
+    assert scanner.scan().paused_deletions is None
+    assert state.get_worker_status().paused_deletions is None
+
+
+def test_confirmed_deletion_with_the_same_count_is_applied(root: Path, state: StateDB) -> None:
+    scanner = _mass_deletion(root, state)
+    result = scanner.scan(confirmed_count=6)
+    assert result.outcome == "ok" and result.deleted == 6 and len(result.deleted_doc_ids) == 6
+    assert result.confirmation_outcome == "applied" and result.paused_deletions is None
+    assert sum(d.state == "deleted" for d in state.all_documents()) == 6
+    status = state.get_worker_status()
+    assert status.message_code is None and status.paused_deletions is None
+
+
+def test_confirmation_with_another_count_is_stale(root: Path, state: StateDB) -> None:
+    scanner = _mass_deletion(root, state, removed=7)
+    result = scanner.scan(confirmed_count=6)
+    assert result.confirmation_outcome == "stale" and result.deleted == 0
+    assert result.outcome == "mass_deletion_paused" and result.paused_deletions == 7
+    assert all(d.state != "deleted" for d in state.all_documents())
+
+
+def test_confirmation_without_a_pause_does_nothing(root: Path, state: StateDB) -> None:
+    for index in range(10):
+        write(root, f"C/F/{index}.pdf", str(index).encode())
+    scanner = make_scanner(root, state)
+    scanner.scan()
+    (root / "C/F/0.pdf").unlink()  # one file: a normal deletion, no pause
+    result = scanner.scan(confirmed_count=1)
+    assert result.confirmation_outcome == "not_paused"
+    assert result.deleted == 1  # the normal rule applies, the confirmation is not what deleted it
+
+
+def test_confirmation_never_applies_to_an_unavailable_archive(
+    root: Path, state: StateDB, tmp_path: Path
+) -> None:
+    scanner = _mass_deletion(root, state, removed=10)  # empty archive: archive_unavailable
+    result = scanner.scan(confirmed_count=10)
+    assert result.outcome == "archive_unavailable" and result.deleted == 0
+    assert result.confirmation_outcome == "not_paused"
+    assert all(d.state != "deleted" for d in state.all_documents())
+    root.rename(tmp_path / "gone")  # missing root: same
+    result = scanner.scan(confirmed_count=10)
+    assert result.outcome == "archive_unavailable" and result.confirmation_outcome == "not_paused"
+
+
+def test_no_confirmation_leaves_the_outcome_empty(root: Path, state: StateDB) -> None:
+    scanner = _mass_deletion(root, state)
+    assert scanner.scan().confirmation_outcome is None

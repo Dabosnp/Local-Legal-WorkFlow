@@ -79,3 +79,26 @@ def test_error_bodies_of_dependencies_are_not_logged_or_returned(
             pytest.fail("contenuto nei log")
     events = {e["event"] for e in _events(out.out)}
     assert "cloud_send" in events
+
+
+def test_archive_cloud_flow_logs_no_marker(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], caplog: pytest.LogCaptureFixture
+) -> None:
+    from _cloud_harness import ARCHIVE_FILE, ARCHIVE_FOLDER, archive_retrieval
+
+    m1, m2 = marker(), marker()
+    name = new_value("Mar")
+    retrieval = archive_retrieval(tmp_path, f"Il canone mensile e di mille euro per {name} {m2}.")
+    env = Env(
+        tmp_path, {name: "PERSONA"}, retrieval=retrieval, lite=FakeLiteLLM(f"{m1} [S1] [S9]")
+    )
+    with caplog.at_level(logging.DEBUG):
+        assert env.chat(f"canone mensile {m1}", model="archivio-cloud-anonimizzato").status_code == 200
+        assert env.approve(env.current()).status_code == 200
+        env.chat(f"[cliente={m1}] canone {m1}", model="archivio-cloud-anonimizzato")
+    captured = capsys.readouterr()
+    logged = "\n".join(r.getMessage() for r in caplog.records)
+    everything = captured.out + captured.err + logged
+    for secret in (m1, m2, name, ARCHIVE_FILE, ARCHIVE_FOLDER):
+        if secret in everything:
+            pytest.fail("contenuto nei log")

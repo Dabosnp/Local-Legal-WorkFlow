@@ -288,6 +288,7 @@ Stato: `aperta`, `in corso`, `decisa` (con data e scelta). Le voci decise restan
 **T-33. Gate `page_accuracy` non rispettato (layout di Docling instabile)** — aperta, accettata dall'owner (2026-12-05)
 - Oggi: nel container `page_accuracy` sul dev è 0,9615 (25 snippet su 26) contro il gate 1,0 di D15: in `dev-013` Docling spezza un paragrafo in due blocchi; sull'host lo stesso file si converte intero (dipende dalla piattaforma). `eval-rag` resta rosso (exit 1). Gate, definizione e test non sono stati modificati.
 - Da fare: stabilizzare il layout (per esempio `create_orphan_clusters=False`, da misurare in container, o un'altra versione del modello) e ripetere la baseline; solo dopo valutare se la definizione della metrica va rivista.
+- Holdout v1 (piano 009, misura del 2026-12-10): `chunk_coverage` e `page_accuracy` valgono entrambe 0,9167 (11 snippet su 12) contro i gate 0,95 e 1,0: stesso difetto di ingestione (brani che spezzano la frase attesa), accettato dall'owner insieme al dev. `eval-rag` resta rosso per questi gate.
 - Origine: piano 008 (D15, passo 16).
 
 **T-34. Ottimizzazioni dell'ingestione rinviate** — aperta
@@ -300,13 +301,92 @@ Stato: `aperta`, `in corso`, `decisa` (con data e scelta). Le voci decise restan
 - Da fare: se serve, un watchdog sul battito (`heartbeat_at` in `/rag/status` esiste già) che avvisi l'admin.
 - Origine: piano 008 (passo 16).
 
-**T-36. Nessuna uscita da `mass_deletion_paused` dopo una cancellazione reale** — decisa (2026-12-06): comando admin di conferma, nel piano successivo (009)
+**T-36. Nessuna uscita da `mass_deletion_paused` dopo una cancellazione reale** — chiusa (piano 009): `POST /rag/confirm-deletions` e `.\run.ps1 confirm-deletions`
 - Oggi: la guardia contro le cancellazioni di massa (più del 50 % dei documenti, con almeno 5 tracciati) sospende ogni cancellazione dall'indice a ogni giro finché la condizione dura. Se l'archivio è stato davvero svuotato o riorganizzato, i brani dei documenti spariti restano nell'indice e non c'è un comando per confermare.
 - Domanda per l'owner: serve un comando admin per confermare («cancella i documenti spariti»), o basta ricostruire l'indice con `.\run.ps1 reindex`? Finché non si decide, l'unica via è un intervento manuale sul volume `rag-index`.
 - Decisione dell'owner (2026-12-06): un comando admin di conferma che sblocca la pausa e rimuove i brani dei documenti spariti, da realizzare nel piano 009.
 - Origine: piano 008, review round 1 (finding 12).
 
-**T-37. `test_egress.ps1` sceglie un container a caso tra quelli con la stessa etichetta di servizio** — aperta
+**T-37. `test_egress.ps1` sceglie un container a caso tra quelli con la stessa etichetta di servizio** — chiusa (piano 009, passo 17): `Get-Id` filtra `oneoff=False` e segnala più container per servizio; gli smoke usano l'etichetta `llw.test=rag-smoke` e puliscono i residui
 - Oggi: lo smoke `tests/integration/test_rag_ingest.py` crea container usa-e-getta con le etichette Compose del servizio `core`; se il test viene interrotto (Docker chiuso, uscita 137) il container resta. `test_egress.ps1` prende allora il container fermo e segnala `core: container non in esecuzione` e una violazione sulle reti (falso positivo, 2026-12-09; risolto rimuovendo a mano il container e il volume `llw_rag-smoke-*`).
 - Da fare: in `test_egress.ps1` filtrare per `com.docker.compose.oneoff=False` o per il container in esecuzione, e far pulire allo smoke i container rimasti da esecuzioni precedenti.
 - Origine: piano 008, gate dopo il round 3.
+
+### B5. Retrieval e citazioni (piano 009)
+
+**T-38. Retrieval da rimisurare su documenti reali prima dell'uso in studio** — aperta (collegata a T-31, F-24)
+- Oggi: la baseline di ADR 007 è sul corpus sintetico, fatto di atti quasi identici: il recupero ibrido (`hybrid_recall_at_5` 0,28 sul dev v1, 0,50 sull'holdout v1) sta sotto il solo full-text (0,54 e 0,58) perché la ricerca densa non separa i numeri di fattura e la fusione RRF premia il rumore denso. L'obiettivo NF-11 (recall@5 >= 0,85) non è raggiunto sul v1. Il punteggio BM25 minimo (`RELEVANCE_TEXT_MIN_SCORE` 7,0) dipende dalla dimensione e dal vocabolario del corpus.
+- Da fare: misurare su un campione di documenti reali dello studio (senza esportare dati, INV-7), ritarare soglie e candidati, ripetere l'ADR 007; valutare allora reranker (T-40) o contesto nell'embedding (T-41).
+- Origine: piano 009 (passo 15, decisione dell'owner 2026-12-10).
+
+**T-39. Le domande "quasi pertinenti" senza risposta non producono "non trovato"** — aperta
+- Oggi: se la domanda condivide parte e tipo di atto con un documento ma chiede un numero inesistente, il full-text (BM25 12-20) supera la soglia: `not_found_accuracy` sul gold v2 = 0,0 (dev e holdout). La risposta dipende dal modello, che dal prompt fisso dovrebbe dire che non risulta.
+- Mitigazione: la verifica delle citazioni (INV-9) impedisce fonti inventate; `answer_has_citation` e `citation_accuracy` misurano il resto. Da fare: valutare un controllo sul numero chiave della domanda o un reranker.
+- Origine: piano 009 (passo 15).
+
+**T-40. Reranker non attivo** — aperta
+- Oggi: nessun reranker (ADR 013 D2, confermata il 2026-12-10); `RERANK_ENABLED` è rifiutato. Memoria del core già vicina ai 4 GB.
+- Da fare: riconsiderare con le misure su documenti reali (T-38).
+- Origine: piano 009 (D2).
+
+**T-41. Contesto del documento nell'embedding** — aperta
+- Oggi: ogni brano è incorporato da solo (senza titolo del documento o delle sezioni nel testo).
+- Da fare: provare il prefisso con titolo e parte sul gold set e su documenti reali (cambia il chunker: ricostruzione dell'indice).
+- Origine: piano 009 (D22).
+
+**T-42. Lo storico della conversazione non entra nel retrieval** — aperta (anche domanda per i clienti)
+- Oggi: la ricerca usa solo l'ultimo messaggio dell'utente; "e quanto ai ritardi?" senza contesto non trova nulla.
+- Domanda per i clienti: serve la riscrittura della domanda con lo storico?
+- Origine: piano 009 (D5).
+
+**T-43. Citazioni non cliccabili e `/rag/source` rinviato** — aperta (domanda per i clienti, F-26)
+- Oggi: la sezione "Fonti" mostra percorso e pagina (o sezione e paragrafo per i DOCX) ma non apre il file né l'estratto.
+- Da fare: decidere con i clienti se servono link o un endpoint che mostri l'estratto (ADR 009 per l'accesso).
+- Origine: piano 009 (D9).
+
+**T-44. Filtri cliente/fascicolo per sottostringa** — aperta
+- Oggi: `[cliente=Rossi]` corrisponde per sottostringa, senza maiuscole: "Rossi" trova anche "Rossini". Nessun elenco dei valori possibili.
+- Da fare: corrispondenza esatta o suggerimenti, secondo i clienti.
+- Origine: piano 009 (D6).
+
+**T-45. Latenza del retrieval misurata su dati sintetici** — aperta
+- Oggi: p50 62-71 ms e p95 77-94 ms per l'intero recupero (embedding, due ricerche, fusione) su 1.484 brani, PC dell'owner (CPU); la risposta del modello locale domina. Nessun benchmark autonomo (`benchmarks/rag_retrieval.py` non scritto: la misura sta in `eval_cli`).
+- Da fare: misurare con un indice reale e con il worker in indicizzazione (NF-12).
+- Origine: piano 009 (D23).
+
+**T-46. Archivio svuotato davvero non confermabile** — aperta
+- Oggi: un archivio con zero file resta `archive_unavailable` e `confirm-deletions` non agisce (D15): per vuotare l'indice serve `.\run.ps1 reindex` o un intervento sul volume.
+- Da fare: decidere se serve un secondo comando.
+- Origine: piano 009 (D15).
+
+**T-47. Scenario e2e `archivio-cloud-anonimizzato` non eseguito su uno stack reale** — aperta
+- Oggi: `test_archive_cloud_flow_with_mock_provider` esiste ma richiede lo stack di prova con `ARCHIVE_PATH` sul corpus sintetico; sullo stack dell'owner (archivio reale) risponde 503. Il flusso senza archivio passa con l'override di test (2026-12-10) e la parte con archivio è coperta dai test di sicurezza del core con indice vero (INV-1, 4, 5, 11).
+- Da fare: un progetto Compose isolato con il corpus sintetico (porte e volumi propri).
+- Origine: piano 009 (passo 13).
+
+**T-48. Un brano può far scrivere al modello una falsa sezione di fonti** — aperta (rischio residuo, review round 1 del piano 009)
+- Oggi: un brano dell'archivio può contenere testo che induce il modello a scrivere una sezione che sembra l'elenco delle fonti, con un file inventato. Il core intesta la sua sezione "Fonti verificate dal sistema:" (più difficile da imitare, ma è una stringa pubblica) e neutralizza i marcatori `[Sn]` e simili dentro i brani; il testo libero del modello resta però non verificabile oltre le citazioni.
+- Dalla review round 3 (basso rischio): (1) una definizione di riferimento Markdown `[S1]: http://x` a inizio riga diventa `[1]: http://x` e rende `[1]` un link all'URL scelto dal modello; (2) la forma annidata `[7[S9]]` diventa `[7]` (citazione falsa visibile, senza fonte, con avviso) e `strip_labels` può generare un marcatore (`[[3]3]` diventa `[3]`); (3) l'hold in streaming ha costo quadratico entro 4096 caratteri (circa 0,2 s ogni 4 kB con chunk da 4 caratteri, 0,85 s un carattere alla volta), limitato. Soluzione proposta: `:` trattato come `(`; separatore dopo un gruppo rimosso dentro un'apertura con cifre; `strip_labels` ripetuto fino a punto fisso; per il punto 3 memorizzare la posizione già scansionata dell'hold.
+- Forme residue che restano testo normale e non sono marcatori (review round 2, punto 2): Markdown (`[**3**]`), entità HTML (`&#91;3&#93;`), parole italiane dentro le parentesi (`[1 e 2]`, `[3, p. 4]`, `[S1, pag. 3]`) e gruppi con spazi oltre 4096 caratteri. Il rischio è basso (servono un output insolito del modello o un brano ostile) e le fonti mostrate restano solo quelle verificate dal core.
+- Da fare: valutare un controllo sul testo emesso dal modello prima della sezione delle fonti (per esempio rimuovere un'intestazione simile) o un contrassegno grafico delle fonti verificate.
+- Origine: piano 009, review round 1 (punto 6).
+
+**T-49. Risposta locale con `citations_valid` 0 e `citations_removed` 2** — aperta (prova nel browser del piano 009)
+- Oggi: con documenti reali una risposta di `archivio-locale` ha mostrato nessuna citazione valida e due rimosse: il modello locale non ha seguito il formato `[Sn]` (o ne ha usato uno diverso).
+- Da fare: indagare con soli conteggi e punteggi quale formato produce il modello locale (collegata a T-48 e al prompt del piano 009, domanda D23); decidere se adattare il prompt o il modello.
+- Origine: piano 009, prova nel browser dell'owner (2026-12-10).
+
+**T-50. `run.ps1 up` non ricrea litellm quando cambia il file della chiave** — aperta
+- Oggi: dopo la correzione della chiave Anthropic non valida (401) il container `litellm` ha continuato a usare la chiave vecchia finché non è stato ricreato a mano.
+- Da fare: far ricreare `litellm` a `up` quando il secret file cambia (per esempio un hash del file come etichetta o variabile, senza leggerne né stamparne il contenuto).
+- Origine: piano 009, prova nel browser dell'owner (2026-12-10).
+
+**T-51. La risposta cloud non è visibile in Open WebUI con l'archivio** — aperta, confermata dall'owner come passo del piano 010
+- Oggi: la risposta è salvata nel messaggio (in coda all'anteprima, dopo "---"), ma con l'archivio l'anteprima è lunga (circa 7.000 caratteri, 3 blocchi `<details>`) e l'owner non la vede.
+- Da fare: mostrare la risposta cloud come messaggio separato oppure comprimere l'anteprima.
+- Origine: piano 009, prova nel browser dell'owner (2026-12-10).
+
+**T-52. Pratica riconosciuta dal nome delle cartelle e ricerca ristretta al sotto-albero** — aperta (richiesta dell'owner per il piano 010; anche domanda per i clienti)
+- Oggi: la domanda "pratica <cliente>" dà "non trovato" su un archivio reale (vedi T-38) e il filtro cliente/fascicolo è per sottostringa (T-44).
+- Da fare: riconoscere la pratica dal nome delle cartelle a ogni livello dell'albero, restringere la ricerca alla sottocartella con il suo sotto-albero e mantenerla nella conversazione; soglie indipendenti dalla dimensione dell'archivio; eventuale supporto a eml e txt (T-32).
+- Origine: piano 009, prova nel browser dell'owner (2026-12-10).

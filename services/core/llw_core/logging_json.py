@@ -42,6 +42,11 @@ ALLOWED_FIELDS = (
     "renamed",
     "skipped",
     "unchanged",
+    # plan 009 (retrieval and citations): counts and durations only, never the question.
+    "retrieval_ms",
+    "citations_valid",
+    "citations_removed",
+    "filters",
 )
 
 

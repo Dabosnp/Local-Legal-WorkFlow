@@ -10,6 +10,7 @@ from __future__ import annotations
 import hashlib
 import json
 import random
+import re
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -26,6 +27,12 @@ SCHEMA_VERSION = 1
 DEV_PICKS = {"pdf-text": 16, "pdf-scan": 10, "docx": 10}
 HOLDOUT_PICKS = {"pdf-text": 7, "pdf-scan": 4, "docx": 5}
 N_UNANSWERABLE = {"dev": 8, "holdout": 4}
+# Gold set v2 (plan 009, D18): added next to v1, which stays byte for byte as it was.
+V2_PICKS = {
+    "dev": {"parafrasi": 6, "numero": 3, "filtro": 4, "quasi_pertinente": 5},
+    "holdout": {"parafrasi": 3, "numero": 2, "filtro": 2, "quasi_pertinente": 3},
+}
+CATEGORIES = ("parafrasi", "filtro", "numero", "quasi_pertinente")
 
 
 @dataclass
@@ -33,6 +40,7 @@ class Corpus:
     files: dict[str, bytes] = field(default_factory=dict)
     manifest: dict[str, Any] = field(default_factory=dict)
     gold: dict[str, dict[str, Any]] = field(default_factory=dict)
+    gold_v2: dict[str, dict[str, Any]] = field(default_factory=dict)
     # Source text per document (never versioned): PDF -> list of page texts; DOCX -> list of
     # (section, paragraph, text). Used by the gold-set tests, not by the pipeline.
     sources: dict[str, Any] = field(default_factory=dict)
@@ -82,6 +90,7 @@ def build_corpus(seed: int = SEED, limit: int | None = None) -> Corpus:
     corpus = Corpus()
     entries: dict[str, dict[str, Any]] = {}
     gold_pool: dict[str, dict[str, list[dict[str, Any]]]] = {"dev": {}, "holdout": {}}
+    v2_pool: dict[str, list[dict[str, Any]]] = {"dev": [], "holdout": []}
     scan_seen = 0
     for i in range(N_DOCS if limit is None else limit):
         kind = templates.KINDS[i % len(templates.KINDS)]
@@ -130,6 +139,14 @@ def build_corpus(seed: int = SEED, limit: int | None = None) -> Corpus:
             gold_pool[split_of(rel)].setdefault(fmt, []).append(
                 {"question": fact.question, "expected": expected, "fact": fact.fact_id}
             )
+            if fmt != "pdf-scan":
+                v2_pool[split_of(rel)].append(
+                    {
+                        "path": rel, "expected": expected, "fact": fact.fact_id,
+                        "sentence": fact.sentence, "surname": content.party, "rg": content.rg,
+                        "kind": templates.KIND_NAMES[kind],
+                    }
+                )  # fmt: skip
     _add_specials(corpus, entries, clients, seed)
     corpus.manifest = {
         "schema_version": SCHEMA_VERSION,
@@ -138,6 +155,7 @@ def build_corpus(seed: int = SEED, limit: int | None = None) -> Corpus:
         "files": [entries[key] for key in sorted(entries)],
     }
     corpus.gold = _build_gold(gold_pool, seed)
+    corpus.gold_v2 = _build_gold_v2(v2_pool, seed)
     return corpus
 
 
@@ -206,6 +224,108 @@ def _build_gold(
             "synthetic": True,
             "questions": entries,
         }
+    return out
+
+
+_INVOICE = re.compile(r"fattura n\. (\S+)\.")
+
+
+def _build_gold_v2(pool: dict[str, list[dict[str, Any]]], seed: int) -> dict[str, dict[str, Any]]:
+    """Gold set v2: paraphrases, filters, bare numbers and near-miss unanswerable questions."""
+    rng = random.Random(f"{seed}:gold-v2")
+    out: dict[str, dict[str, Any]] = {}
+    for split, picks in V2_PICKS.items():
+        by_doc: dict[str, dict[str, dict[str, Any]]] = {}
+        for item in pool[split]:
+            by_doc.setdefault(item["path"], {})[item["fact"].rsplit("-", 1)[1]] = item
+        docs = sorted(by_doc)
+        rng.shuffle(docs)
+        filterable = [d for d in docs if d.count("/") >= 2]
+        questions: list[dict[str, Any]] = []
+        used: set[str] = set()
+
+        def take(candidates: list[str]) -> str | None:
+            path = next((d for d in candidates if d not in used), None)
+            if path is not None:
+                used.add(path)
+            return path
+
+        for n in range(picks["parafrasi"]):
+            doc = take(docs)
+            if doc is None:
+                break  # a small corpus (tests): fewer questions
+            facts = by_doc[doc]
+            if n % 2 == 0:
+                item = facts["importo"]
+                invoice = _INVOICE.search(item["sentence"])
+                assert invoice
+                text = (
+                    "Qual è l'importo di cui si chiede il pagamento con riferimento alla fattura "
+                    f"numero {invoice.group(1)}, nell'atto intestato a {item['surname']}?"
+                )
+            else:
+                item = facts["termine"]
+                text = (
+                    f"Qual è la scadenza fissata per l'adempimento nel procedimento "
+                    f"{item['rg']} della parte {item['surname']}?"
+                )
+            questions.append({"category": "parafrasi", "question": text,
+                              "expected": [item["expected"]]})  # fmt: skip
+        for _ in range(picks["numero"]):
+            doc = take(docs)
+            if doc is None:
+                break
+            item = by_doc[doc]["importo"]
+            invoice = _INVOICE.search(item["sentence"])
+            assert invoice
+            questions.append({"category": "numero",
+                              "question": f"Cosa risulta dovuto per la fattura n. {invoice.group(1)}?",
+                              "expected": [item["expected"]]})  # fmt: skip
+        for n in range(picks["filtro"]):
+            path = take(filterable)
+            if path is None:
+                break
+            item = by_doc[path]["importo"]
+            invoice = _INVOICE.search(item["sentence"])
+            assert invoice
+            client, fascicolo = path.split("/")[0], path.split("/")[1]
+            if n % 2 == 0:
+                filters = {"cliente": client.split(" ")[0]}
+            else:
+                filters = {"fascicolo": fascicolo.removeprefix("Fascicolo ")}
+            questions.append(
+                {
+                    "category": "filtro", "filters": filters,
+                    "question": f"Quale somma è richiesta per la fattura n. {invoice.group(1)}?",
+                    "expected": [item["expected"]],
+                }
+            )  # fmt: skip
+        for n in range(picks["quasi_pertinente"]):
+            doc = take(docs)
+            if doc is None:
+                break
+            item = by_doc[doc]["importo"]
+            questions.append(
+                {
+                    "category": "quasi_pertinente", "expected": [],
+                    "question": f"Quale somma è richiesta per la fattura n. {1000 + n * 7}/2027 "
+                    f"nel {item['kind']} riguardante {item['surname']}?",
+                }
+            )  # fmt: skip
+        rng.shuffle(questions)
+        entries = []
+        for number, q in enumerate(questions, start=1):
+            entry: dict[str, Any] = {
+                "id": f"{split}-v2-{number:03d}",
+                "question": q["question"],
+                "kind": "answerable" if q["expected"] else "unanswerable",
+                "expected": q["expected"],
+                "category": q["category"],
+            }
+            if "filters" in q:
+                entry["filters"] = q["filters"]
+            entries.append(entry)
+        out[split] = {"schema_version": 2, "synthetic": True, "questions": entries}
     return out
 
 

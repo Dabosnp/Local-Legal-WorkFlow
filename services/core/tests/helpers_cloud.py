@@ -9,6 +9,7 @@ from fastapi.testclient import TestClient
 
 from llw_core.cloud.context import ContextProvider
 from llw_core.main import create_app
+from llw_core.rag.service import RetrievalProvider
 from llw_core.settings import Settings
 
 NAME = "Ottorino Bergamaschi"
@@ -22,6 +23,7 @@ def make_app(
     anon: FakeAnonymizer,
     litellm: Handler | None = None,
     context: ContextProvider | None = None,
+    retrieval: RetrievalProvider | None = None,
 ) -> tuple[TestClient, HostRouter]:
     def blocked(request: httpx.Request) -> httpx.Response:
         pytest.fail("chiamata a litellm non prevista")
@@ -33,7 +35,7 @@ def make_app(
             "ollama": FakeOllama(),
         }
     )
-    app = create_app(settings, router.factory, context)
+    app = create_app(settings, router.factory, context, start_rag_worker=False, retrieval=retrieval)
     return TestClient(app, raise_server_exceptions=False), router
 
 

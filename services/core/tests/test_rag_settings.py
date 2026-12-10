@@ -94,3 +94,71 @@ def test_digest_comes_from_lock_file(tmp_path: Path) -> None:
 def test_digest_format_checked() -> None:
     with pytest.raises(ValidationError):
         RagSettings(embed_model_digest="sha256:short")
+
+
+# retrieval settings (plan 009, step 5; D1-D4, D2) ------------------------------------------------
+
+ROOT = Path(__file__).resolve().parents[3]
+
+
+def test_retrieval_defaults() -> None:
+    s = RagSettings()
+    assert s.top_k == 6 and s.retrieval_candidates == 6 and s.rrf_k == 60
+    assert s.relevance_min_similarity == pytest.approx(0.54) and s.text_min_score == 7.0
+    assert s.context_max_chars == 12_000 and s.query_max_chars == 2_000
+    assert s.rerank_enabled is False and s.query_embed_timeout_s > 0
+
+
+def test_retrieval_env_overrides(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("TOP_K", "8")
+    monkeypatch.setenv("RETRIEVAL_CANDIDATES", "20")
+    monkeypatch.setenv("RELEVANCE_TEXT_MIN_SCORE", "3.5")
+    monkeypatch.setenv("RELEVANCE_THRESHOLD", "0.61")
+    monkeypatch.setenv("RERANK_ENABLED", "false")
+    s = RagSettings()
+    assert s.top_k == 8 and s.relevance_min_similarity == pytest.approx(0.61)
+    assert s.retrieval_candidates == 20 and s.text_min_score == 3.5
+
+
+@pytest.mark.parametrize(
+    ("name", "value"),
+    [
+        ("TOP_K", "0"), ("TOP_K", "21"), ("TOP_K", "x"),
+        ("RETRIEVAL_CANDIDATES", "5"),  # below TOP_K (6)
+        ("RRF_K", "0"), ("RELEVANCE_THRESHOLD", "1.5"), ("RELEVANCE_THRESHOLD", "-0.1"),
+        ("CONTEXT_MAX_CHARS", "100"), ("QUERY_MAX_CHARS", "0"),
+        ("QUERY_EMBED_TIMEOUT_S", "0"),
+    ],
+)  # fmt: skip
+def test_retrieval_invalid_values_rejected(
+    monkeypatch: pytest.MonkeyPatch, name: str, value: str
+) -> None:
+    monkeypatch.setenv(name, value)
+    with pytest.raises(ValidationError):
+        RagSettings()
+
+
+@pytest.mark.parametrize("value", ["1", "true", "True", "yes"])
+def test_rerank_enabled_is_refused_until_a_reranker_exists(
+    monkeypatch: pytest.MonkeyPatch, value: str
+) -> None:
+    monkeypatch.setenv("RERANK_ENABLED", value)
+    with pytest.raises(ValidationError):
+        RagSettings()
+
+
+def test_compose_passes_only_variables_for_the_retrieval() -> None:
+    compose = (ROOT / "compose.yml").read_text(encoding="utf-8")
+    assert "TOP_K: ${TOP_K:-6}" in compose
+    assert "RELEVANCE_THRESHOLD: ${RELEVANCE_THRESHOLD:-" in compose
+    assert "RERANK_ENABLED: ${RERANK_ENABLED:-false}" in compose
+
+
+def test_env_example_documents_the_retrieval_variables() -> None:
+    lines = (ROOT / ".env.example").read_text(encoding="utf-8").splitlines()
+    for name in ("TOP_K", "RELEVANCE_THRESHOLD", "RERANK_ENABLED"):
+        index = next(i for i, line in enumerate(lines) if line.startswith(f"{name}="))
+        assert lines[index - 1].startswith("#"), name  # commented
+        assert "DA DEFINIRE" not in lines[index - 1], name
+        assert lines[index].split("=", 1)[1].strip() != "", name  # has a value
+    assert "RERANK_ENABLED=0" in lines

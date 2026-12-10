@@ -3,6 +3,8 @@
 import json
 from pathlib import Path
 
+from fakes import make_passage
+
 from llw_core.rag.chunking import Chunk
 from llw_core.rag.eval_cli import _measure
 from llw_core.rag.index import ChunkIndex, IndexSpec
@@ -74,3 +76,38 @@ def test_measure_reports_metrics_and_no_content(tmp_path: Path) -> None:
     dumped = json.dumps(report)
     for text in (SNIP_A, SNIP_B, "A/a.pdf", "canone"):
         assert text not in dumped
+
+
+class StubRetriever:
+    """Answers "ok" with one passage for questions about the rent, "not_found" otherwise."""
+
+    async def retrieve(self, user: object, question: str, filters: dict[str, str]) -> object:
+        from llw_core.rag.retrieve import RetrievalResult
+
+        if "canone" not in question:
+            return RetrievalResult("not_found", [], 0, 0, 3)
+        passage = make_passage("S1", SNIP_A, rel_path="A/a.pdf", page_start=2, page_end=2)
+        return RetrievalResult("ok", [passage], 1, 1, 5)
+
+
+def test_retrieval_pass_reports_not_found_and_latency_without_generation() -> None:
+    import asyncio
+
+    from llw_core.rag.eval_cli import _retrieval_pass
+
+    gold = {
+        "questions": [
+            {"id": "q1", "kind": "answerable", "question": "Qual e il canone?",
+             "expected": [{"path": "A/a.pdf", "page": 2, "snippet": SNIP_A, "section": None,
+                           "paragraph": None}]},
+            {"id": "q2", "kind": "unanswerable", "question": "Altro?", "expected": []},
+        ]
+    }  # fmt: skip
+    metrics, latency = asyncio.run(
+        _retrieval_pass(gold, StubRetriever(), None, None, "", "dev_v2", False)  # type: ignore[arg-type]
+    )
+    assert metrics["not_found_accuracy"] == 1.0
+    assert metrics["false_not_found_rate"] == 0.0
+    assert metrics["hybrid_recall_at_5"] == 1.0
+    assert "citation_validity" not in metrics  # only with --generate
+    assert set(latency) == {"retrieval_ms_p50_dev_v2", "retrieval_ms_p95_dev_v2"}

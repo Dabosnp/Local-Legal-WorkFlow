@@ -8,7 +8,7 @@ or hash. `tests/test_schema_columns.py` fails on any column that is not classifi
 
 from typing import Final
 
-SCHEMA_VERSION: Final = 1
+SCHEMA_VERSION: Final = 2
 
 DDL: Final = (
     """
@@ -47,7 +47,8 @@ DDL: Final = (
         unmasked_enc BLOB,
         created_at REAL NOT NULL,
         expires_at REAL NOT NULL,
-        approved_at REAL
+        approved_at REAL,
+        sources_enc BLOB
     )
     """,
     """
@@ -97,11 +98,18 @@ DDL: Final = (
     "CREATE INDEX drafts_by_conversation ON drafts (conversation_id, state, created_at)",
 )
 
+# Incremental migrations of an existing database, by target version (plan 009, D11). A new file
+# is created directly at SCHEMA_VERSION from DDL; an old one applies the missing steps in one
+# transaction, without losing rows. v2: the encrypted snapshot of the archive sources of a draft.
+MIGRATIONS: Final[dict[int, tuple[str, ...]]] = {
+    2: ("ALTER TABLE drafts ADD COLUMN sources_enc BLOB",),
+}
+
 # table -> columns holding encrypted BLOBs.
 SENSITIVE_COLUMNS: Final[dict[str, frozenset[str]]] = {
     "conversations": frozenset(),
     "mappings": frozenset({"value_enc"}),
-    "drafts": frozenset({"payload_enc", "unmasked_enc"}),
+    "drafts": frozenset({"payload_enc", "unmasked_enc", "sources_enc"}),
     "turns": frozenset({"content_enc"}),
     "audit_log": frozenset({"user_name_enc", "sent_text_enc"}),
 }

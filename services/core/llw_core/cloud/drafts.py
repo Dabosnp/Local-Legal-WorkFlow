@@ -8,22 +8,34 @@ import logging
 import time
 import uuid
 from collections.abc import Callable
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 from llw_core.auth import UserContext
 from llw_core.cloud import payload as payload_mod
 from llw_core.cloud.anonymizer_client import AnonymizerClient
+from llw_core.cloud.archive_context import (
+    ArchiveContext,
+    legend_lines,
+    sources_from_json,
+    sources_to_json,
+)
 from llw_core.cloud.context import ContextProvider
 from llw_core.cloud.masking import AddItem, MaskingError, apply_masking
 from llw_core.cloud.preview import PreviewInput
-from llw_core.cloud.prompt import CLOUD_SYSTEM_PROMPT
+from llw_core.cloud.prompt import CLOUD_ARCHIVE_SYSTEM_PROMPT, CLOUD_SYSTEM_PROMPT
 from llw_core.cloud.store import Draft, NewDraft, Store
 from llw_core.errors import CoreError, ErrorCode
+from llw_core.rag.citations import contains_marker, neutralize_markers
 from llw_core.settings import Settings
 
 _log = logging.getLogger("llw_core.cloud")
+# Longest question accepted in archive mode: scanned and anonymized as it is, so it stays well
+# under the 60,000 characters of the anonymizer (which also holds the passages).
+ARCHIVE_QUESTION_MAX_CHARS = 20_000
 SEPARATOR = "\n\n<<<LLW-SEP>>>\n\n"
 CONTEXT_HEADER = "Brani pertinenti dell'archivio dello studio (anonimizzati):\n\n"
+# A passage or a question that already contains a citation marker (any form of the one grammar of
+# `rag/citations.py`) could pass for one of ours: blocked.
 
 Renderer = Callable[[PreviewInput], str]
 
@@ -65,7 +77,10 @@ class DraftService:
         self._render = render
         self._clock = clock
 
-    async def create(self, user: UserContext, user_text: str) -> CreatedDraft:
+    async def create(
+        self, user: UserContext, user_text: str, archive: ArchiveContext | None = None
+    ) -> CreatedDraft:
+        """Build a draft; ``archive`` is set only by `archivio-cloud-anonimizzato` (D10)."""
         if not user.chat_id:
             raise CoreError(ErrorCode.CHAT_ID_MISSING)
         if not user_text.strip():
@@ -73,19 +88,42 @@ class DraftService:
         conversation = await self._store.conversation(user.chat_id, user.user_id)
         known = await self._store.mappings(conversation.id)
         history = await self._store.turns(conversation.id)
-        passages = await self._context.passages(user, user_text)
+        if archive is not None:
+            passages = archive.passages
+        else:
+            passages = await self._context.passages(user, user_text)
+        if archive is not None:
+            if len(user_text) > ARCHIVE_QUESTION_MAX_CHARS:
+                raise CoreError(ErrorCode.ANON_TEXT_TOO_LARGE)
+            # Citation-like markers in the question or in a passage could pass for ours: their
+            # brackets become parentheses BEFORE the anonymizer, like in the local chat. The
+            # anonymizer still sees everything (INV-1, INV-11); the labels `[Sn]` are added
+            # after it.
+            user_text = neutralize_markers(user_text)
+            passages = [replace(p, text=neutralize_markers(p.text)) for p in passages]
         texts = [user_text, *(p.text for p in passages)]
         if any(SEPARATOR in t for t in texts):
             raise CoreError(ErrorCode.ANON_BLOCKED)
+        if archive is not None and any(contains_marker(t) for t in texts):
+            raise CoreError(ErrorCode.ANON_BLOCKED)  # fail closed if the neutralization missed
         analysis = await self._anonymizer.analyze(SEPARATOR.join(texts), conversation.id, known)
         parts = analysis.text.split(SEPARATOR)
         if len(parts) != len(texts):
             _log.warning("anonymizer_blocked", extra={"outcome": "parts_mismatch"})
             raise CoreError(ErrorCode.ANON_BLOCKED)
 
-        messages: list[dict[str, str]] = [{"role": "system", "content": CLOUD_SYSTEM_PROMPT}]
+        system_prompt = CLOUD_ARCHIVE_SYSTEM_PROMPT if archive is not None else CLOUD_SYSTEM_PROMPT
+        messages: list[dict[str, str]] = [{"role": "system", "content": system_prompt}]
         if len(parts) > 1:
-            messages.append({"role": "system", "content": CONTEXT_HEADER + "\n\n".join(parts[1:])})
+            if archive is not None:
+                # Labels are added after the anonymizer: it never sees them (R10), and only the
+                # label and the pseudonymized text reach the payload, never the source (INV-4).
+                body = "\n\n".join(
+                    f"[{p.source_id}]\n{part}" for p, part in zip(passages, parts[1:], strict=True)
+                )
+            else:
+                body = "\n\n".join(parts[1:])
+            messages.append({"role": "system", "content": CONTEXT_HEADER + body})
         messages.extend({"role": role, "content": text} for role, text in history)
         messages.append({"role": "user", "content": parts[0]})
 
@@ -95,6 +133,12 @@ class DraftService:
         now = self._clock()
         draft_id = str(uuid.uuid4())
         expires_at = now + settings.draft_ttl_s
+        sources_json = (
+            sources_to_json([p.source for p in passages if p.source is not None])
+            if archive is not None
+            else ""
+        )
+        legend = tuple(legend_lines(sources_from_json(sources_json)))
         rows = [*known, *(m for m in analysis.mapping)]
         unique = {r.pseudonym: r for r in rows}
         markdown = self._render(
@@ -105,6 +149,7 @@ class DraftService:
                 counts=analysis.counts,
                 expires_at=expires_at,
                 payload_sha256=sha,
+                sources_legend=legend,
             )
         )
         await self._store.create_draft(
@@ -120,6 +165,7 @@ class DraftService:
                 now=now,
                 ttl_s=settings.draft_ttl_s,
                 new_mappings=tuple(analysis.mapping),
+                sources_json=sources_json,
             )
         )
         await self._store.purge_unapproved(now, settings.draft_payload_retention_s)
@@ -188,6 +234,7 @@ class DraftService:
                 manual_added=draft.manual_added,
                 manual_removed=draft.manual_removed,
                 include_legend=self._settings.preview_legend,
+                sources_legend=tuple(legend_lines(sources_from_json(draft.sources_json))),
             )
         )
         return DraftView(
@@ -236,6 +283,7 @@ class DraftService:
                 manual_added=draft.manual_added + result.added,
                 manual_removed=draft.manual_removed + result.removed,
                 include_legend=self._settings.preview_legend,
+                sources_legend=tuple(legend_lines(sources_from_json(draft.sources_json))),
             )
         )
         ok = await self._store.update_draft(

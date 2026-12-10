@@ -50,9 +50,17 @@ $script:ControlInvalid = $false
 
 function Get-Id {
     param([string]$Service)
-    $out = & docker ps -a -q --filter ("label=com.docker.compose.project={0}" -f $Project) --filter ("label=com.docker.compose.service={0}" -f $Service) 2>$null
+    # Only the containers of the stack (never one-off containers); several containers for one
+    # service are an error, never a random pick (DEBT T-37). A stopped container is still found.
+    $out = & docker ps -a -q --filter ("label=com.docker.compose.project={0}" -f $Project) --filter ("label=com.docker.compose.service={0}" -f $Service) --filter "label=com.docker.compose.oneoff=False" 2>$null
     if ($LASTEXITCODE -ne 0) { return $null }
-    return (@($out) | Select-Object -First 1)
+    $ids = @($out | Where-Object { $_ })
+    if ($ids.Count -gt 1) {
+        [void]$script:Errors.Add(("{0}: piu di un container per il servizio ({1})" -f $Service, $ids.Count))
+        return $null
+    }
+    if ($ids.Count -eq 1) { return $ids[0] }
+    return $null
 }
 
 function Test-Running {

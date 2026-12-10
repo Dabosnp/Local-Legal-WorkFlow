@@ -1,0 +1,138 @@
+{
+ "questions": [
+  {
+   "category": "quasi_pertinente",
+   "expected": [],
+   "id": "holdout-v2-001",
+   "kind": "unanswerable",
+   "question": "Quale somma è richiesta per la fattura n. 1000/2027 nel contratto di fornitura riguardante Fontana?"
+  },
+  {
+   "category": "filtro",
+   "expected": [
+    {
+     "page": 1,
+     "paragraph": null,
+     "path": "Giordano Simone 08/Fascicolo 2024-022/Contratto di fornitura 147.pdf",
+     "section": null,
+     "snippet": "Con il presente atto si richiede il pagamento della somma di euro 47.162,73, oltre interessi, relativa alla fattura n. 862/2026."
+    }
+   ],
+   "filters": {
+    "fascicolo": "2024-022"
+   },
+   "id": "holdout-v2-002",
+   "kind": "answerable",
+   "question": "Quale somma è richiesta per la fattura n. 862/2026?"
+  },
+  {
+   "category": "parafrasi",
+   "expected": [
+    {
+     "page": 2,
+     "paragraph": null,
+     "path": "Monti Alberto 04/Fascicolo 2025-015/Diffida 103.pdf",
+     "section": null,
+     "snippet": "Il termine per l'adempimento è fissato al 8 aprile 2026, presso la sede in Via Manzoni n. 122, Perugia."
+    }
+   ],
+   "id": "holdout-v2-003",
+   "kind": "answerable",
+   "question": "Qual è la scadenza fissata per l'adempimento nel procedimento 4238/2022 della parte Caruso?"
+  },
+  {
+   "category": "parafrasi",
+   "expected": [
+    {
+     "page": null,
+     "paragraph": 27,
+     "path": "Vitale Franco 19/Fascicolo 2024-015/Diffida 098.docx",
+     "section": "Riserva di azione",
+     "snippet": "Con il presente atto si richiede il pagamento della somma di euro 67.197,46, oltre interessi, relativa alla fattura n. 548/2026."
+    }
+   ],
+   "id": "holdout-v2-004",
+   "kind": "answerable",
+   "question": "Qual è l'importo di cui si chiede il pagamento con riferimento alla fattura numero 548/2026, nell'atto intestato a Gallù?"
+  },
+  {
+   "category": "quasi_pertinente",
+   "expected": [],
+   "id": "holdout-v2-005",
+   "kind": "unanswerable",
+   "question": "Quale somma è richiesta per la fattura n. 1007/2027 nel diffida riguardante Tirò?"
+  },
+  {
+   "category": "numero",
+   "expected": [
+    {
+     "page": 3,
+     "paragraph": null,
+     "path": "De Angelis Fabio 12/Fascicolo 2024-022/Ricorso per decreto ingiuntivo 151.pdf",
+     "section": null,
+     "snippet": "Con il presente atto si richiede il pagamento della somma di euro 79.546,13, oltre interessi, relativa alla fattura n. 127/2026."
+    }
+   ],
+   "id": "holdout-v2-006",
+   "kind": "answerable",
+   "question": "Cosa risulta dovuto per la fattura n. 127/2026?"
+  },
+  {
+   "category": "filtro",
+   "expected": [
+    {
+     "page": 2,
+     "paragraph": null,
+     "path": "Barbieri Roberto 06/Fascicolo 2023-027/Atto di citazione 185.pdf",
+     "section": null,
+     "snippet": "Con il presente atto si richiede il pagamento della somma di euro 4.925,75, oltre interessi, relativa alla fattura n. 726/2022."
+    }
+   ],
+   "filters": {
+    "cliente": "Barbieri"
+   },
+   "id": "holdout-v2-007",
+   "kind": "answerable",
+   "question": "Quale somma è richiesta per la fattura n. 726/2022?"
+  },
+  {
+   "category": "quasi_pertinente",
+   "expected": [],
+   "id": "holdout-v2-008",
+   "kind": "unanswerable",
+   "question": "Quale somma è richiesta per la fattura n. 1014/2027 nel ricorso per decreto ingiuntivo riguardante Lombardi?"
+  },
+  {
+   "category": "numero",
+   "expected": [
+    {
+     "page": null,
+     "paragraph": 13,
+     "path": "Barbieri Roberto 06/Fascicolo 2023-018/Atto di citazione 125.docx",
+     "section": "Motivi in diritto",
+     "snippet": "Con il presente atto si richiede il pagamento della somma di euro 36.354,21, oltre interessi, relativa alla fattura n. 828/2023."
+    }
+   ],
+   "id": "holdout-v2-009",
+   "kind": "answerable",
+   "question": "Cosa risulta dovuto per la fattura n. 828/2023?"
+  },
+  {
+   "category": "parafrasi",
+   "expected": [
+    {
+     "page": 1,
+     "paragraph": null,
+     "path": "Bianchi Davide 01/Fascicolo 2023-009/Atto di citazione 060.pdf",
+     "section": null,
+     "snippet": "Con il presente atto si richiede il pagamento della somma di euro 19.189,72, oltre interessi, relativa alla fattura n. 356/2026."
+    }
+   ],
+   "id": "holdout-v2-010",
+   "kind": "answerable",
+   "question": "Qual è l'importo di cui si chiede il pagamento con riferimento alla fattura numero 356/2026, nell'atto intestato a Pirrò?"
+  }
+ ],
+ "schema_version": 2,
+ "synthetic": true
+}

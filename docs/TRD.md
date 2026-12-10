@@ -69,23 +69,25 @@ La logica sensibile (pseudonimizzazione, bozze, approvazione, ri-identificazione
 
 - Python 3.12, FastAPI, SQLite; colonne sensibili cifrate a livello applicativo con `cryptography` (ADR 003).
 - **Endpoint verso la UI (OpenAI-compatibili)**
-  - `GET /v1/models` → espone i modelli virtuali `studio-locale`, `archivio-locale` e `studio-cloud-anonimizzato`.
+  - `GET /v1/models` → espone i modelli virtuali `studio-locale`, `archivio-locale`, `studio-cloud-anonimizzato` e `archivio-cloud-anonimizzato`.
   - `POST /v1/chat/completions` (con streaming).
     - `studio-locale` → inoltra a Ollama, senza archivio.
-    - `archivio-locale` → retrieval sull'archivio (vedi 2.6) + Ollama, risposta con citazioni verificate.
-    - `studio-cloud-anonimizzato` → se la richiesta usa l'archivio, prima il retrieval; poi domanda **e brani recuperati** vanno all'anonymizer, si crea una **bozza** e si restituisce in chat l'anteprima con le entità evidenziate e un `draft_id`. **Non invia nulla.**
+    - `archivio-locale` → retrieval sull'archivio (vedi 2.6) + Ollama, risposta con citazioni verificate (ADR 013). Sotto la soglia di pertinenza risponde "non trovato" senza chiamare il modello; errori espliciti `rag_index_missing`, `rag_index_busy`, `rag_embed_not_ready`, `rag_search_failed` (mai un ripiego silenzioso sul solo testo).
+    - `studio-cloud-anonimizzato` → senza archivio: la domanda va all'anonymizer, si crea una **bozza** e si restituisce in chat l'anteprima con le entità evidenziate e un `draft_id`. **Non invia nulla.**
+    - `archivio-cloud-anonimizzato` → prima il retrieval locale; poi domanda **e brani recuperati** (etichettati `[Sn]` dopo l'anonymizer) vanno nella bozza, con l'anteprima e la legenda locale delle fonti (fuori dal payload e dall'impronta). Nessuna bozza se non c'è nulla di pertinente o la ricerca fallisce. Le fonti sono salvate cifrate (`drafts.sources_enc`) e risolte dopo la ri-identificazione all'approvazione.
     - Filtri cliente/fascicolo passati come parametri del messaggio, interpretati dal core (sintassi proposta `[cliente=Rossi] [fascicolo=2026-014]`, perché `#` apre i suggerimenti di Open WebUI: ADR 005); una Filter Function è opzionale.
 - **Endpoint archivio**
   - `GET /rag/status?limit=&offset=` → `{worker: {state, heartbeat_at, last_scan_at, archive_available, message_code}, counts: {indexed, queued, processing, failed, skipped, deleted, low_text}, embed_model: {name, digest_ok}, failed: [{doc_id, rel_path, error_code, attempts, updated_at}], low_text: [{doc_id, rel_path}]}`; elenchi paginati (`limit` 1-500, default 100). Il percorso relativo compare solo qui, per gli admin, mai nei log; nessun testo estratto né brano. Solo admin Open WebUI (ADR 009). 503 `rag_unavailable` se lo stato non è leggibile.
   - `POST /rag/reindex` con `{"scope": "all"}` o `{"scope": "folder", "path": "Cliente/Fascicolo"}` → 202 `{request_id}` (il worker lavora documento per documento e l'indice resta utilizzabile). `path` assoluto, con `..`, `\`, caratteri di controllo o unità → 422 senza eco; stessa richiesta già in attesa → 409 `rag_reindex_pending`. Solo admin Open WebUI (ADR 009). Comando `.\run.ps1 reindex [-Path <sottocartella>]`.
-  - `GET /rag/source/{chunk_id}` → file, pagina ed estratto del brano citato, previa verifica della chiave interna (ADR 009).
+  - `POST /rag/confirm-deletions` → sblocca `mass_deletion_paused`: rimuove dall'indice i brani dei documenti spariti dall'archivio (solo admin; non agisce con `archive_unavailable`). `/rag/status` espone `pending_deletions`. Comando `.\run.ps1 confirm-deletions`.
+  - `GET /rag/source/{chunk_id}` (file, pagina ed estratto del brano citato) è **rinviato** (citazioni non cliccabili, DEBT).
 - **Endpoint bozze**
   - `GET /drafts/current` → la bozza `pending` più recente dell'utente nella chat degli header (usata dall'Action, ADR 011). Senza bozze in attesa risponde secondo l'ultima bozza della chat: 409 `draft_already_used` se già approvata, 410 `draft_expired` se scaduta, altrimenti 404 `draft_not_found`.
   - `GET /drafts/{id}` → `{draft_id, state, expires_at, payload_sha256, preview_markdown, pseudonymized_messages, entity_counts}`; solo l'autore.
   - `PATCH /drafts/{id}` con `{expected_sha256, add:[{text,type}], remove:[pseudonimo]}` → aggiunta/rimozione mascherature (F-12); ricalcola impronta e anteprima; 409 `draft_changed` se l'impronta attesa non coincide, 422 se il valore non compare nel testo o il pseudonimo è sconosciuto.
   - `POST /drafts/{id}/approve` con `{draft_sha256}` → `{content, warnings, audit_seq}`; vedi flusso 4.2. Codici: 404 `draft_not_found`, 403 `draft_forbidden` (solo autore, stessa chat), 409 `draft_already_used` o `draft_changed`, 410 `draft_expired`, 503 `audit_unavailable`, `cloud_unavailable`, 504 `cloud_timeout`, 502 `cloud_error`, 502 `cloud_uncertain` (esito incerto dopo la scrittura nel registro).
   - Una nuova bozza nella stessa conversazione fa scadere le precedenti `pending`; scadenza `DRAFT_TTL_S` (24 ore), payload delle bozze non approvate cancellati dopo 7 giorni.
-- **Database (ADR 003, 011)**: SQLite `llw.db` nel volume `core-data` (`/data/core`), WAL, un solo worker; tabelle `conversations`, `mappings`, `drafts`, `turns`, `audit_log`; ogni colonna sensibile è un BLOB cifrato AES-GCM con AAD `tabella.colonna:<id>` e il registro delle colonne è verificato da test.
+- **Database (ADR 003, 011)**: SQLite `llw.db` nel volume `core-data` (`/data/core`), WAL, un solo worker; tabelle `conversations`, `mappings`, `drafts` (con `sources_enc`, schema v2, migrazione incrementale in una transazione), `turns`, `audit_log`; ogni colonna sensibile è un BLOB cifrato AES-GCM con AAD `tabella.colonna:<id>` e il registro delle colonne è verificato da test.
 - **Accesso e identità (ADR 009)**: il core accetta richieste solo con una chiave interna posseduta da `webui` (solo `webui` e `core`); l'identità dell'utente viene dagli header inoltrati da Open WebUI (`X-OpenWebUI-User-Id`, `-Name`, `-Email`, `-Role`, `X-OpenWebUI-Chat-Id`) e serve al registro (F-20). Gli endpoint admin (`/rag/status`, `/rag/reindex`, `/audit/export`) richiedono il ruolo `admin`.
 - **Registro**: `GET /audit/export?format=csv` (solo admin; CSV UTF-8 con BOM, separatore `;`, colonna `integrita`). Due record per invio (`send` scritto nella stessa transazione dell'approvazione e prima della chiamata, `result` dopo). Catena HMAC-SHA256 con chiave derivata da `audit_db_key` (HKDF, `llw/audit-chain/v1`) e trigger che bloccano UPDATE e DELETE; il testo inviato è pseudonimizzato e cifrato. Comando `.\run.ps1 audit-export`.
 - **Salute**: `GET /health` (liveness), `GET /ready` (dipendenze raggiungibili). Nessun contenuto.
@@ -127,7 +129,7 @@ La logica sensibile (pseudonimizzazione, bozze, approvazione, ri-identificazione
 
 ### 2.6 RAG (dentro `core`)
 
-Il RAG è un modulo del core (`services/core/llw_core/rag/`) con due parti: un **worker di ingestione** in background (processo `python -m llw_core.rag.worker` avviato e sorvegliato dal `lifespan` del core, riavvio con backoff esponenziale; un guasto non cambia `/health` né `/ready`) e il **retriever** usato dalle richieste di chat (piano successivo; in questa fase l'indice esiste, `archivio-locale` resta un segnaposto).
+Il RAG è un modulo del core (`services/core/llw_core/rag/`) con due parti: un **worker di ingestione** in background (processo `python -m llw_core.rag.worker` avviato e sorvegliato dal `lifespan` del core, riavvio con backoff esponenziale; un guasto non cambia `/health` né `/ready`) e il **retriever** usato dalle richieste di chat (`ChunkReader` in sola lettura, riapre la tabella a ogni ricerca; piano 009, ADR 013).
 
 #### Ingestione
 
@@ -151,21 +153,21 @@ Cancellazione di un file → rimozione dei relativi brani; rinomina o spostament
 
 1. **Pre-filtro di accesso** configurato, sempre invocato e applicato nella query sull'indice, mai a posteriori sui risultati mostrati. Nell'MVP consente tutto (ADR 009); è il punto di estensione per F-48.
 2. Filtri opzionali cliente/fascicolo richiesti dall'utente.
-3. Ricerca **ibrida**: densa (bge-m3) + full-text BM25, fuse con Reciprocal Rank Fusion. Il full-text aiuta su "art. 1453 c.c.", numeri di RG, nomi.
-4. Reranking con `bge-reranker-v2-m3` su CPU sui primi 30 candidati, attivabile da `RERANK_ENABLED` (default acceso sulla fascia consigliata, da misurare sulla base).
-5. Primi `TOP_K` (default 6) brani nel prompt, ciascuno con un identificativo `[S1]…[Sn]`.
-6. Soglia di pertinenza: se nessun brano la supera, il core risponde che nell'archivio non c'è nulla di pertinente (F-46), senza chiamare il modello per inventare.
+3. Ricerca **ibrida**: densa (bge-m3, coseno) + full-text BM25 italiano, fuse con Reciprocal Rank Fusion (k = 60) scritta nel core, con `retrieval_candidates` (6) risultati per lista. Il full-text aiuta su "art. 1453 c.c.", numeri di RG, nomi.
+4. **Nessun reranker** (ADR 013 D2, ADR 007): `RERANK_ENABLED` è rifiutato dalla configurazione.
+5. Primi `TOP_K` (6) brani, entro 12.000 caratteri di contesto, nel prompt fisso, ciascuno con un identificativo `[S1]…[Sn]`.
+6. Soglia di pertinenza: un brano è pertinente se la similarità densa è almeno `RELEVANCE_THRESHOLD` (0,54) **oppure** un risultato testuale ha punteggio BM25 almeno `RELEVANCE_TEXT_MIN_SCORE` (7,0; 0 = qualsiasi risultato). Se nulla lo è, il core risponde che nell'archivio non c'è nulla di pertinente (F-46), senza chiamare il modello. Valori tarati sul gold set di sviluppo (ADR 007); il punteggio BM25 dipende dalla dimensione del corpus.
 
 #### Citazioni verificate
 
 - Il prompt chiede al modello di citare con i soli identificativi `[S1]…[Sn]`.
-- Dopo la generazione il core sostituisce ogni identificativo con **file + pagina** e scarta quelli che non corrispondono a un brano fornito, segnalandolo all'utente (F-45).
+- Dopo la generazione il core sostituisce ogni identificativo con un numero progressivo `[k]` e aggiunge la sezione "Fonti verificate dal sistema" (`percorso, pag. 3` per i PDF; `sezione «titolo», par. 12` per i DOCX); scarta e conta quelli che non corrispondono a un brano fornito per quella domanda, con un avviso fisso (F-45, INV-9). Una sola grammatica decide cosa è un marcatore: ogni gruppo tra parentesi quadre (anche a larghezza piena) fatto solo di cifre, `S`, `^`, spazi e `, ; - –` con almeno una cifra; solo i gruppi di etichette valide si rinumerano, gli altri (`[3]`, `[1, 1]`, `[2-3]`, `[^3]`) sono rimossi e contati. Lo stesso vale in streaming, in blocco e all'approvazione cloud; i marcatori dentro i brani e la domanda sono neutralizzati (parentesi tonde) sia in locale sia in cloud prima dell'anonymizer, con un controllo fail-closed a valle; in cloud la domanda è limitata a 20.000 caratteri (`anon_text_too_large`). Lo scanner è lineare e limitato a 4096 caratteri per gruppo; caratteri di formato (Cf, U+00AD), trattini Unicode e `\` davanti alla parentesi fanno parte del marcatore; una citazione verificata seguita da `(` riceve uno spazio (nessun link Markdown).
 - Una risposta senza alcuna citazione valida, a fronte di brani forniti, riceve un avviso esplicito.
 - In streaming la sostituzione avviene sul testo emesso, con buffer minimo sugli identificativi.
 
 #### Modalità cloud
 
-I brani recuperati sono parte del testo inviato: passano dall'anonymizer **insieme** alla domanda con lo stesso mapping di conversazione, compaiono nell'anteprima e sono coperti dall'hash di approvazione. Gli identificativi `[Sn]` non contengono dati e restano invariati; la sostituzione con file e pagina avviene in locale dopo la ri-identificazione.
+I brani recuperati sono parte del testo inviato: passano dall'anonymizer **insieme** alla domanda con lo stesso mapping di conversazione, compaiono nell'anteprima e sono coperti dall'hash di approvazione (l'anonymizer non vede mai le etichette `[Sn]`, aggiunte dopo). Gli identificativi `[Sn]` non contengono dati e restano invariati; la sostituzione con file e pagina avviene in locale dopo la ri-identificazione.
 
 ## 3. Rete e sicurezza
 
@@ -235,7 +237,7 @@ sequenceDiagram
   U->>W: domanda (archivio-locale, filtro fascicolo opz.)
   W->>C: /v1/chat/completions
   C->>O: embedding della domanda
-  C->>C: ricerca ibrida con pre-filtro di accesso + reranking
+  C->>C: ricerca ibrida (densa + full-text, RRF) con pre-filtro di accesso
   alt nessun brano pertinente
     C-->>W: "Nell'archivio non ho trovato nulla di pertinente"
   else brani trovati
@@ -281,7 +283,7 @@ sequenceDiagram
 
 - Un solo `.env` (da `.env.example` commentato), validato all'avvio con pydantic-settings: configurazione non valida → il servizio non parte.
 - Variabili principali: `LOCAL_MODEL`, `USE_GPU`, `BIND_ADDRESS`, `CLOUD_PROVIDER`, `CLOUD_MODEL` (modello reale, registrato nel registro; LiteLLM espone l'alias `studio-cloud`), `ANON_TIMEOUT_S` (25 s), `CLOUD_TIMEOUT_S` (120 s), `DRAFT_TTL_S` (86400 s), `PREVIEW_LEGEND`, `AUDIT_DB_KEY_FILE`.
-- Variabili RAG: `ARCHIVE_PATH` (percorso Windows della cartella; default `./archive-default`), `ARCHIVE_PATH_PATTERN` (default `{cliente}/{fascicolo}/**`), `ARCHIVE_SCAN_INTERVAL_S` (60), `RAG_NUM_THREADS` (4). `EMBED_MODEL` (`bge-m3:567m`) è fissato da `config/ollama/models.lock.json`, non dal `.env`. Previste dal retrieval (piano successivo): `RERANK_ENABLED`, `TOP_K`, `RELEVANCE_THRESHOLD`; rinviata: `INGEST_SCHEDULE` (DEBT T-29).
+- Variabili RAG: `ARCHIVE_PATH` (percorso Windows della cartella; default `./archive-default`), `ARCHIVE_PATH_PATTERN` (default `{cliente}/{fascicolo}/**`), `ARCHIVE_SCAN_INTERVAL_S` (60), `RAG_NUM_THREADS` (4). `EMBED_MODEL` (`bge-m3:567m`) è fissato da `config/ollama/models.lock.json`, non dal `.env`. Retrieval (piano 009, default tarati dall'ADR 007): `TOP_K` (6), `RETRIEVAL_CANDIDATES` (6), `RELEVANCE_THRESHOLD` (0,54), `RELEVANCE_TEXT_MIN_SCORE` (7,0), `RERANK_ENABLED` (deve restare 0: un valore vero fa fallire l'avvio); rinviata: `INGEST_SCHEDULE` (DEBT T-29).
 - Il volume `rag-index` è incluso nel backup (F-34); la cartella dell'archivio no, è dello studio.
 - Segreti come file in `secrets/` (esclusa da git), montati come Docker secrets (ADR 002). `run.ps1 up` legge da `.env` solo `ANTHROPIC_API_KEY` e `LITELLM_MASTER_KEY` e li scrive in `secrets/` senza BOM né newline finale; la chiave Anthropic è montata solo in `litellm`, che la esporta con un entrypoint wrapper e la legge con `os.environ/`. Mai `env_file: .env`.
 
@@ -326,7 +328,8 @@ sequenceDiagram
 | Sicurezza | Invarianti 3.3 | A ogni PR, **mai disattivabili** |
 | Valutazione anonimizzazione | Recall/precisione per tipo di entità + % documenti con almeno una fuga, su `gold_entities.json` | A ogni modifica dell'anonymizer; la recall non può scendere |
 | Valutazione RAG | Su un corpus sintetico di ~200 atti (citazioni, decreti ingiuntivi, contratti, diffide, sentenze) e 50–100 domande con brano atteso: recall@5, MRR, % citazioni valide, % risposte "non trovato" corrette sulle domande senza risposta | A ogni modifica di `core/rag`; nessuna metrica può scendere oltre la tolleranza in ADR |
-| Ingestione | `.\run.ps1 eval-rag`: corpus sintetico di 204 file (PDF testuali, scansioni, DOCX, cifrato, corrotto), 64 domande (dev/holdout); copertura dei brani, pagina corretta, OCR, `low_text`, recall@5 e MRR (informative); gate e baseline in `eval/rag/thresholds.json` e `baseline.json`; test unitari di scanner, conversione, chunking, worker | A ogni PR che tocca l'ingestione |
+| Ingestione | `.\run.ps1 eval-rag`: corpus sintetico di 204 file (PDF testuali, scansioni, DOCX, cifrato, corrotto), 64 domande (dev/holdout); copertura dei brani, pagina corretta, OCR, `low_text`, recall@5 e MRR; gate e baseline in `eval/rag/thresholds.json` e `baseline.json`; test unitari di scanner, conversione, chunking, worker | A ogni PR che tocca l'ingestione |
+| Retrieval | `.\run.ps1 eval-rag` (con `LLW_EVAL_GENERATE=1` per le citazioni, `LLW_EVAL_REUSE_INDEX=1` per riusare l'indice): gold set v1 e v2 (parafrasi, numeri, filtri, domande quasi pertinenti), `hybrid_recall_at_5`, `hybrid_mrr`, `not_found_accuracy`, `false_not_found_rate`, `citation_validity` (1,0), `citation_accuracy`, latenza; non regressione con tolleranza di una domanda (ADR 007); smoke di runtime in un container isolato (`test_rag_retrieval_smoke.py`) | A ogni PR che tocca `core/rag` |
 | Prestazioni | `benchmarks/` per anonymizer, ingestione, latenza retrieval e avvio servizi | Su richiesta e prima di un rilascio |
 
 ## 8. Convenzioni
@@ -346,9 +349,10 @@ sequenceDiagram
 | 004 | Esposizione `webui` e isolamento egress su Docker Desktop | Accettata (egress di `webui` accettato dall'owner, 5 servizi) |
 | 005 | Anteprima e filtri archivio: Action/Function Open WebUI vs pagina servita dal core | Accettata — prototipo E2E rinviato alla fase cloud |
 | 006 | RAG dentro il core con LanceDB embedded ed embedding via Ollama (vs servizi separati Qdrant + ingest) | Accettata |
-| 007 | Soglie di qualità RAG e tolleranza di regressione | Aperta — prima baseline misurata dal piano 008 (`eval/rag/baseline.json`), soglie ancora provvisorie |
+| 007 | Soglie di qualità RAG e tolleranza di regressione | Accettata (piano 009, baseline in `eval/rag/baseline.json`) |
 | 008 | Accesso a un archivio su NAS/cartella di rete da Docker Desktop | Aperta |
 | 009 | Nessun permesso per fascicolo nell'MVP; identità dagli header di Open WebUI; INV-8 rivista | Accettata |
 | 010 | Modello NER `rizzo-pii`, rischio di licenza accettato | Accettata |
 | 011 | Flusso cloud: bozze, approvazione vincolata all'hash, contesto, registro tamper-evident | Accettata |
 | 012 | Ingestione RAG: Docling con OCR Tesseract, worker supervisionato, stato SQLite, bge-m3 fissato, eval-rag | Accettata |
+| 013 | Retrieval, citazioni verificate e archivio in modalità cloud | Accettata |

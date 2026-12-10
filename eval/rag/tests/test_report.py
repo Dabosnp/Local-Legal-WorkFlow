@@ -85,3 +85,55 @@ def test_run_eval_missing_baseline_is_exit_3(tmp_path: Path) -> None:
         capture_output=True, text=True, check=False,
     )  # fmt: skip
     assert out.returncode == 3
+
+
+# --- gold set v2 gates (plan 009, step 14) -------------------------------------------------------
+
+V2 = {
+    **THRESHOLDS,
+    "gates_v2": {"not_found_accuracy": 0.8},
+    "ceilings_v2": {"false_not_found_rate": 0.05},
+    "gates_v2_generated": {"citation_validity": 1.0},
+}
+GOOD_V2 = {"not_found_accuracy": 0.9, "false_not_found_rate": 0.02, "hybrid_mrr": 0.5}
+
+
+def make_v2(metrics: dict[str, float]) -> dict[str, object]:
+    return r.build_report("dev", {"questions": 5}, metrics, gold="v2")
+
+
+def test_v2_report_has_its_own_baseline_key_and_v1_keeps_its_shape() -> None:
+    assert r.baseline_key(make_v2(GOOD_V2)) == "dev_v2"
+    assert r.baseline_key(make(GOOD)) == "dev"
+    assert "gold" not in make(GOOD)
+
+
+def test_v2_floor_and_ceiling_gates() -> None:
+    assert r.compare(make_v2(GOOD_V2), make_v2(GOOD_V2), V2) == 0
+    assert r.compare(make_v2(dict(GOOD_V2, not_found_accuracy=0.5)), make_v2(GOOD_V2), V2) == 1
+    assert r.compare(make_v2(dict(GOOD_V2, false_not_found_rate=0.2)), make_v2(GOOD_V2), V2) == 1
+
+
+def test_v2_generated_gate_applies_only_when_the_metric_exists() -> None:
+    assert r.compare(make_v2(GOOD_V2), make_v2(GOOD_V2), V2) == 0
+    bad = dict(GOOD_V2, citation_validity=0.9)
+    assert r.compare(make_v2(bad), make_v2(GOOD_V2), V2) == 1
+    ok = dict(GOOD_V2, citation_validity=1.0)
+    assert r.compare(make_v2(ok), make_v2(GOOD_V2), V2) == 0
+
+
+def test_gate_lines_name_every_gate_and_its_outcome() -> None:
+    lines = r.gate_lines(make_v2(dict(GOOD_V2, false_not_found_rate=0.2)), make_v2(GOOD_V2), V2)
+    assert len(lines) == 2
+    assert any("false_not_found_rate" in line and "ROSSO" in line for line in lines)
+    assert any("not_found_accuracy" in line and "OK" in line for line in lines)
+    assert r.compare(make_v2(GOOD_V2), None, V2) == 3
+
+
+def test_tolerance_is_one_question_when_configured() -> None:
+    thresholds = {**V2, "tolerance_questions": 1, "gates_v2": {"hybrid_recall_at_5": 0.0}}
+    base = make_v2({**GOOD_V2, "hybrid_recall_at_5": 0.6})
+    one_less = make_v2({**GOOD_V2, "hybrid_recall_at_5": 0.6 - 1 / 5})  # 5 questions
+    two_less = make_v2({**GOOD_V2, "hybrid_recall_at_5": 0.6 - 2 / 5})
+    assert r.compare(one_less, base, thresholds) == 0
+    assert r.compare(two_less, base, thresholds) == 1

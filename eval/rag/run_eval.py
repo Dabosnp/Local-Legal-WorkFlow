@@ -39,10 +39,14 @@ def main(argv: list[str]) -> int:
         rep.assert_no_content(report)
         base = None
         if baselines is not None:
-            base = baselines.get(report["split"]) if "split" not in baselines else baselines
+            key = rep.baseline_key(report)
+            base = baselines.get(key) if "split" not in baselines else baselines
         code = rep.compare(report, base, thresholds)
-        print(f"{report['split']}: " + ", ".join(f"{k}={v}" for k, v in report["metrics"].items()))
-        print(f"{report['split']}: esito {code}")
+        label = rep.baseline_key(report)
+        print(f"{label}: " + ", ".join(f"{k}={v}" for k, v in report["metrics"].items()))
+        for line in rep.gate_lines(report, base, thresholds):
+            print(f"{label}: {line}")
+        print(f"{label}: esito {code}")
         status = max(status, code) if code != 3 else (3 if status == 0 else status)
     return status
 
