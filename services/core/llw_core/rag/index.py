@@ -103,6 +103,8 @@ def _like_literal(value: str) -> str:
     control characters are dropped from the value first.
     """
     cleaned = _DROP_IN_FILTER_VALUE.sub("", value).lower()
+    if not cleaned.strip():
+        raise ValueError("filter value is empty")  # `%%` would filter nothing (review)
     return cleaned.replace("%", "\\%").replace("_", "\\_").replace("'", "''")
 
 

@@ -254,7 +254,6 @@ def test_access_filter_is_mandatory_for_the_reader(
         ({"cliente": "rossi", "fascicolo": "2025"}, set()),
         ({"cliente": "' OR 1=1 --"}, set()),
         ({"cliente": "x') OR ('1'='1"}, set()),
-        ({"cliente": "\\"}, {1, 2, 3}),  # backslashes are dropped: matches every row with a client
         ({"file_type": "pdf"}, {1, 2, 3, 4}),
     ],
 )  # fmt: skip
@@ -357,3 +356,17 @@ def test_internal_errors_become_search_failed_without_text(
         if MARKER in str(info.value) or MARKER in repr(info.value):
             pytest.fail("query text in the exception")
         assert info.value.__cause__ is None and info.value.__suppress_context__
+
+
+@pytest.mark.parametrize("kind", ["dense", "text"])
+def test_a_filter_value_empty_once_cleaned_is_refused_not_matched_to_everything(
+    tmp_path: Path, state: StateDB, writer: ChunkIndex, kind: str
+) -> None:
+    # review round 1: `[cliente=\\]` became LIKE '%%' and filtered nothing; the index refuses it.
+    seeded(writer)
+    reader = ChunkReader.open(tmp_path, state, SPEC)
+    with pytest.raises(ValueError):
+        if kind == "dense":
+            reader.search_dense(vec(0), 10, AllowAllFilter(), USER, {"cliente": "\\"})
+        else:
+            reader.search_text("contratto locazione", 10, AllowAllFilter(), USER, {"cliente": "\\"})

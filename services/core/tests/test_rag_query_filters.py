@@ -99,3 +99,12 @@ def test_values_never_reach_the_logs(caplog: pytest.LogCaptureFixture) -> None:
         parse_question(f"[cliente={MARKER}] [fascicolo={MARKER}] [data={MARKER}] {MARKER}")
     if MARKER in " ".join(f"{r.getMessage()} {r.__dict__}" for r in caplog.records):
         pytest.fail("value in the logs")
+
+
+@pytest.mark.parametrize("bad", ["\\", "\\\\", " \\ ", "\\\x00"])
+def test_a_value_that_is_empty_once_cleaned_is_refused(bad: str) -> None:
+    # `[cliente=\\]` would become LIKE '%%' and filter nothing: refused with the warning.
+    parsed = parse_question(f"[cliente={bad}] domanda")
+    assert parsed.filters == {}
+    assert parsed.warnings == [WARNING_BAD_VALUE]
+    assert parsed.question == "domanda"

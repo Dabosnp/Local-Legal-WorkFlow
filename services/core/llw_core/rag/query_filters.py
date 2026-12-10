@@ -19,6 +19,7 @@ KNOWN = ("cliente", "fascicolo")
 
 _FILTER = re.compile(r"\[\s*([A-Za-z]+)\s*=([^\]]*)\]")
 _CONTROL = re.compile(r"[\x00-\x1f\x7f]")
+_DROPPED = re.compile(r"[\x00-\x1f\x7f\\]")  # what the index removes from a value
 
 
 @dataclass(frozen=True)
@@ -40,7 +41,9 @@ def parse_question(text: str) -> ParsedQuestion:
             return match.group(0)  # not ours: it stays in the question
         raw = match.group(2)
         value = raw.strip()
-        if not value or len(value) > MAX_VALUE_CHARS or _CONTROL.search(raw):
+        cleaned = _DROPPED.sub("", value).strip()
+        # A value that is empty once cleaned (`[cliente=\]`) would match everything: refused.
+        if not cleaned or len(value) > MAX_VALUE_CHARS or _CONTROL.search(raw):
             if WARNING_BAD_VALUE not in warnings:
                 warnings.append(WARNING_BAD_VALUE)
             return " "
