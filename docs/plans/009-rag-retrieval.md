@@ -734,3 +734,23 @@ Test scritti prima (25 rossi, poi verdi). Commit e6876f1 (a, b, c) e f5a1e5e (d)
 - **d. Fatto.** In archivio-cloud i marcatori di domanda e brani sono neutralizzati prima di `SEPARATOR.join`; `contains_marker` resta come asserzione a valle (fail-closed, test con la neutralizzazione disattivata). Una bozza con `[3]` e `[2020]` nella domanda e in un brano ora si crea: l'anteprima mostra `(3)` e `(2020)`, il payload non ha `[3]`, le etichette `[S1]`/`[S2]` sono intatte, `[PERSONA_1]` non e alterato, l'approvazione con l'hash passa (200).
 - **e. Fatto** (T-48).
 - **Gate round 3** (core ricreato senza override, `.env` corretto: `RELEVANCE_TEXT_MIN_SCORE` 7.0, `RELEVANCE_THRESHOLD` 0.54, `RERANK_ENABLED` 0; worker senza cicli): `.\run.ps1 test` core 808 passati e 2 saltati, anonymizer 325 passati, ruff e mypy --strict puliti; `.\run.ps1 test-security` 336 passati e 29 saltati (statici), 24 passati (runtime), `test_egress.ps1` OK. Aperto per la DoD: solo la prova nel browser dell'owner.
+
+### Round 3 (reviewer, limitato, 2026-12-10): APPROVED
+
+Perimetro: solo il diff 7e78617..HEAD (e6876f1, f5a1e5e, 0e09260, 49fada2), punti a–e della decisione dell'owner. Core: 808 passati, 2 saltati (pytest rieseguito dal reviewer).
+
+Verifiche con input propri:
+- a) Scanner lineare ovunque, regex quadratica rimossa. Circa 210.000 caratteri patologici (aperture ripetute, normali e a larghezza piena, `\[`, `[1 `, gruppi da 4094 cifre o da 4094 caratteri Cf, `[S1](` ripetuto, input misti): al massimo 0,12 s per funzione e 0,22 s per il filtro in blocco. Test temporali presenti.
+- b) Cf, U+00AD, trattini Pd, U+2212, `\` davanti alla parentesi e isdigit sono gestiti in un solo punto. Le forme residue sono in DEBT T-48.
+- Equivalenza blocco/streaming: fuzz di 60.000 stringhe (blocco, un carattere alla volta, pezzi casuali), 0 differenze. Dopo neutralize_markers non resta alcun marcatore.
+- c) "(" dopo una citazione verificata separato, anche tra chunk e dopo gruppi rimossi.
+- d) Neutralizzazione prima di SEPARATOR.join e dell'anonymizer. Pseudonimi `[TIPO_n]`, etichette `[Sn]` (aggiunte dopo) e SEPARATOR non vengono alterati. Anteprima, payload e hash calcolati sullo stesso testo, approvazione a 200. INV-1, INV-4 e INV-11 rispettate. contains_marker resta come asserzione fail-closed ed è testato (neutralizzazione disattivata: 503 anon_blocked, nessuna richiesta all'anonymizer né a litellm). Il 413 arriva prima di ogni scansione e ricerca (retrieval.calls == []).
+- e) T-48 corretta.
+- Nessun test indebolito: i vecchi test di blocco sono diventati test di neutralizzazione con asserzioni più forti; il blocco sul separatore resta.
+
+Note non bloccanti:
+1. BASSA, citations.py:219-222: la correzione (c) si aggira con una definizione di riferimento Markdown. `[S1]: http://x` a inizio riga diventa `[1]: http://x` e rende `[1]` un link all'URL del modello. Trattare ":" come "(" oppure aggiungere una voce in DEBT T-48.
+2. BASSA, già presente prima del round 3, citations.py:252-254 e 107-115: un gruppo rimosso dentro un altro lascia una citazione falsa visibile (`[7[S9]]` diventa `[7]`, senza fonte ma con avvisi). Anche strip_labels può generare marcatori (`[[3]3]` diventa `[3]`). Aggiungere la forma annidata in DEBT T-48.
+3. INFORMATIVO (punto 5 del round 2): l'hold in streaming ha costo quadratico entro 4096 caratteri. Caso peggiore circa 0,2 s ogni 4 kB con chunk da 4 caratteri, 0,85 s un carattere alla volta. Limitato, nessuna azione.
+
+Aperto per la DoD: prova nel browser dell'owner.
