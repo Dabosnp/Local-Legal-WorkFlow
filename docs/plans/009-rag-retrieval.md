@@ -702,3 +702,24 @@ Test scritti prima delle correzioni (51 rossi, poi verdi). Commit 11dceb7 (punto
 4. **Fatto.** Cloud: `contains_marker` blocca ogni forma (`ANON_BLOCKED`); locale: `build_context_message` neutralizza i marcatori dentro i brani (parentesi tonde).
 5. **Fatto.** `[cliente=\]` e rifiutato con `WARNING_BAD_VALUE`; l'indice solleva `ValueError` invece di costruire `LIKE '%%'` (il caso del test del lettore che documentava il match-all e stato sostituito dal test del rifiuto).
 6. **Fatto.** L'intestazione diventa `Fonti verificate dal sistema:`; test, TRD, operations e ADR 013 aggiornati; nuova voce DEBT T-48 sul rischio residuo.
+
+### Round 2 (reviewer, 2026-12-10): CHANGES REQUESTED
+
+Core: 776 passati, 2 saltati; ruff e mypy --strict puliti. Input ostili propri (circa 35, blocco unico e streaming carattere per carattere) su CitationFilter, contains_marker, neutralize_markers e parse_question.
+
+Punti del round 1: tutti corretti, senza regressioni. 1) grammatica unica: [1, 1], [2-3], [1,2], [ 3 ], [^3], ［3］, [S１], [3]], [[3] rimossi e contati, equivalenza blocco/streaming verificata; 2) hold limitato a 4096 (massimo misurato 4001), oltre è testo in entrambe le modalità; 3) bozze d'archivio sempre filtrate (anche "[]" e non JSON); 4) cloud bloccato, locale neutralizzato; 5) [cliente=\] e varianti con spazi o caratteri di controllo rifiutati; 6) intestazione "Fonti verificate dal sistema:" e T-48 (nota: l'intestazione è una stringa pubblica, "più difficile da imitare" più che "non imitabile"). Nessun test indebolito: il caso match-all di test_rag_reader è sostituito correttamente dal test del rifiuto.
+
+1. MEDIA, bloccante, rag/citations.py:35-37: MARKER_GROUP ha costo quadratico (lookahead [^\]］]*\d per ogni "["). "["*40000 circa 8,5 s per chiamata; "[1 "*30000 (90 kB) 5,9 s in contains_marker. In archivio-cloud drafts.py:95 la esegue in modo sincrono sulla domanda prima del limite 413 dell'anonymizer: una richiesta autenticata blocca il loop del core per tutti. Implementare contains_marker/neutralize_markers/strip_labels con lo stesso scanner (_next_open/_scan_group, lineare e limitato da MAX_GROUP) e aggiungere un test di regressione con limite di tempo (200k caratteri sotto 1 s).
+2. BASSA, citations.py:30 e 42-43: restano visibili come citazioni [​3], [3­], [⁠3], [1﻿], [2‐3], [2—3], [2−3], \[3\], [**3**], &#91;3&#93;, [1 e 2], [3, p. 4], [S1, pag. 3], "[1"+4100 spazi+"]". Servono un output insolito o un brano ostile. Trattare i caratteri Cf e U+00AD come caratteri del gruppo, tutti i trattini Pd e U+2212 come separatori, e "\" prima della parentesi come parte del marcatore; il resto in DEBT.
+3. BASSA, citations.py:36 contro 43: \d contro isdigit() e MAX_GROUP solo nello scanner; [³], [¹], [①] sono rimossi in uscita ma non neutralizzati né bloccati. Direzione sicura; si risolve con il punto 1.
+4. BASSA/INFORMATIVO, citations.py:184-200: [S1](http://x) diventa [1](http://x), cioè un numero di citazione verificata che punta a un URL scelto dal modello. Separare il "(" che segue oppure voce DEBT.
+5. INFORMATIVO, citations.py:135-136: ogni feed riscansiona l'hold (fino a 4096 caratteri); 20k caratteri patologici un carattere alla volta in 3,1 s. Limitato, nessuna azione.
+
+Effetto collaterale (non bloccante): in archivio-cloud un [3] o [2020] nella domanda o in un brano blocca tutta la bozza (ANON_BLOCKED, messaggio generico), mentre in locale viene neutralizzato. La neutralizzazione di domanda e brani prima di SEPARATOR.join (drafts.py:93-96) è sicura: l'anonymizer gira comunque su tutto (INV-1, INV-11); anteprima, payload e payload_sha256 sono calcolati dopo sullo stesso testo, quindi l'hash approvato resta coerente; la tabella non è coinvolta (INV-4); [] diventa () solo su gruppi senza lettere, quindi non nascono pseudonimi né si toccano le etichette [Sn] aggiunte dopo. Raccomandata, con contains_marker come asserzione successiva; altrimenti voce DEBT.
+
+Secondo CHANGES REQUESTED consecutivo: escalation all'owner (WORKFLOW §7). Unico punto bloccante: il punto 1.
+Aperti per la DoD: prova nel browser dell'owner.
+
+#### Decisione dell'owner (2026-12-10): round 3 limitato
+
+L'owner ha autorizzato un round 3 limitato a: (a) punti 1 e 3 (scanner lineare ovunque, test di regressione temporale, limite alla lunghezza della domanda in archivio-cloud); (b) parte economica del punto 2 (caratteri Cf e U+00AD nel gruppo, trattini Pd e U+2212 come separatori, `\` prima della parentesi; il resto in DEBT); (c) punto 4 (separatore prima di `(` dopo una citazione); (d) neutralizzazione di domanda e brani prima di `SEPARATOR.join` in archivio-cloud, con `contains_marker` come asserzione successiva; (e) correzione di T-48 ("più difficile da imitare"). Nient'altro.
