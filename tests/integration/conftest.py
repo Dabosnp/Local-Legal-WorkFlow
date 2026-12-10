@@ -10,6 +10,7 @@ ROOT = Path(__file__).resolve().parents[2]
 for _path in (
     ROOT / "tests" / "security",
     ROOT / "services" / "core",
+    ROOT / "services" / "core" / "tests",
     ROOT / "eval" / "anonymization",
 ):
     if str(_path) not in sys.path:

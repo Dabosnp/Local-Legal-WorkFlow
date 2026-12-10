@@ -43,6 +43,10 @@ class ErrorCode(StrEnum):
     RAG_NOTHING_TO_CONFIRM = "rag_nothing_to_confirm"
     RAG_DELETIONS_CHANGED = "rag_deletions_changed"
     RAG_CONFIRM_PENDING = "rag_confirm_pending"
+    RAG_INDEX_MISSING = "rag_index_missing"
+    RAG_INDEX_BUSY = "rag_index_busy"
+    RAG_EMBED_NOT_READY = "rag_embed_not_ready"
+    RAG_SEARCH_FAILED = "rag_search_failed"
 
 
 @dataclass(frozen=True)
@@ -187,6 +191,26 @@ CATALOG: Final[Mapping[ErrorCode, ErrorSpec]] = {
         409,
         "invalid_request_error",
         "Una conferma delle cancellazioni è già in attesa: attendere che il lavoro parta.",
+    ),
+    ErrorCode.RAG_INDEX_MISSING: ErrorSpec(
+        503,
+        "api_error",
+        "L'archivio non è ancora stato indicizzato. Attendere l'indicizzazione o chiedere "
+        "all'amministratore di controllare lo stato.",
+    ),
+    ErrorCode.RAG_INDEX_BUSY: ErrorSpec(
+        503,
+        "api_error",
+        "L'archivio è in corso di aggiornamento: riprovare tra qualche minuto.",
+    ),
+    ErrorCode.RAG_EMBED_NOT_READY: ErrorSpec(
+        503,
+        "api_error",
+        "Il modello di ricerca non è pronto. "
+        "L'amministratore deve eseguire .\\run.ps1 models-pull.",
+    ),
+    ErrorCode.RAG_SEARCH_FAILED: ErrorSpec(
+        503, "api_error", "La ricerca nell'archivio non è riuscita. Riprovare."
     ),
 }
 

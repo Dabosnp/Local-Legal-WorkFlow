@@ -58,18 +58,21 @@ def test_content_parts_are_concatenated(
 
 @pytest.mark.parametrize("model", ["archivio-locale"])
 @pytest.mark.parametrize("stream", [False, True])
-def test_placeholders_make_no_calls(
+def test_archive_without_an_index_makes_no_calls(
     model: str,
     stream: bool,
     fake_ollama: FakeOllama,
     make_client: Make,
     auth_headers: dict[str, str],
 ) -> None:
+    # Plan 009: `archivio-locale` is real. With nothing indexed the answer is an explicit error
+    # and the model is never called (no answer from memory).
     r = make_client(fake_ollama).post(
         "/v1/chat/completions", json=_body(model, stream=stream), headers=auth_headers
     )
-    assert r.status_code == 200
-    assert "ancora disponibile" in r.text
+    assert r.status_code == 503
+    assert r.json()["error"]["code"] == "rag_index_missing"
+    assert "non è ancora stato indicizzato" in r.text
     assert fake_ollama.requests == []
 
 
@@ -177,11 +180,11 @@ def test_system_prompt_is_first_and_client_system_messages_follow(
             pytest.fail("il prompt di sistema cita un modello")
 
 
-def test_placeholders_do_not_carry_the_system_prompt(
+def test_archive_does_not_carry_the_local_system_prompt_without_an_index(
     fake_ollama: FakeOllama, make_client: Make, auth_headers: dict[str, str]
 ) -> None:
     r = make_client(fake_ollama).post(
         "/v1/chat/completions", json=_body("archivio-locale"), headers=auth_headers
     )
-    assert r.status_code == 200
+    assert r.status_code == 503
     assert fake_ollama.requests == []

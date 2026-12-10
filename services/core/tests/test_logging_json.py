@@ -80,6 +80,19 @@ def test_chat_fields_are_whitelisted() -> None:
         assert data[name] == value
 
 
+def test_retrieval_fields_are_whitelisted() -> None:
+    stream = io.StringIO()
+    fields = {"retrieval_ms": 12, "citations_valid": 3, "citations_removed": 1, "filters": 2}
+    _logger(stream).info("chat_completion", extra=fields)
+    data = json.loads(stream.getvalue())
+    for name, value in fields.items():
+        assert data[name] == value
+    stream = io.StringIO()
+    _logger(stream).info("chat_completion", extra={"question": "testo", "filter_value": "Rossi"})
+    if "testo" in stream.getvalue() or "Rossi" in stream.getvalue():
+        pytest.fail("question or filter value logged")
+
+
 def test_rag_fields_are_whitelisted() -> None:
     stream = io.StringIO()
     fields = {

@@ -338,6 +338,11 @@ class ChunkReader(_Searchable):
         self._meta_source = meta_source
         self._spec = spec
 
+    @staticmethod
+    def exists(index_dir: Path) -> bool:
+        """True when an index folder is there (read-only check: nothing is created)."""
+        return (index_dir / "lancedb").is_dir()
+
     @classmethod
     def open(cls, index_dir: Path, meta_source: MetaSource, spec: IndexSpec) -> "ChunkReader":
         reader = cls(index_dir, meta_source, spec)
