@@ -100,7 +100,10 @@ services:
       # Retrieval (plan 009, ADR 013): variables only. RERANK_ENABLED must stay false (D2).
       TOP_K: ${TOP_K:-6}
       RELEVANCE_THRESHOLD: ${RELEVANCE_THRESHOLD:-0.54}
-      RELEVANCE_TEXT_MIN_SCORE: ${RELEVANCE_TEXT_MIN_SCORE:-7.0}
+      # Plan 010 (ADR 014): relevance by term coverage, practice from the folder names.
+      RELEVANCE_MIN_COVERAGE: ${RELEVANCE_MIN_COVERAGE:-0.6}
+      PRACTICE_CATALOG_TTL_S: ${PRACTICE_CATALOG_TTL_S:-60}
+      PRACTICE_MAX_NODES: ${PRACTICE_MAX_NODES:-20000}
       RERANK_ENABLED: ${RERANK_ENABLED:-false}
     secrets: [litellm_master_key, core_internal_key, audit_db_key]
     volumes:

@@ -8,6 +8,7 @@ import pytest
 
 from llw_core.auth import UserContext
 from llw_core.rag.access import AccessFilter, AllowAllFilter
+from llw_core.rag.catalog import FolderCatalog
 from llw_core.rag.chunking import Chunk
 from llw_core.rag.errors import (
     EmbedModelNotReadyError,
@@ -16,8 +17,14 @@ from llw_core.rag.errors import (
     RetrievalUnavailableError,
     SearchFailedError,
 )
-from llw_core.rag.index import ChunkIndex, ChunkReader, IndexSpec
-from llw_core.rag.retrieve import NoopReranker, RetrievedPassage, Retriever
+from llw_core.rag.index import ChunkIndex, ChunkReader, IndexSpec, SearchFilters
+from llw_core.rag.relevance import FileNameMatcher
+from llw_core.rag.retrieve import (
+    NoopReranker,
+    RetrievalScope,
+    RetrievedPassage,
+    Retriever,
+)
 from llw_core.rag.settings import RagSettings
 from llw_core.rag.state import StateDB
 
@@ -41,20 +48,26 @@ def row(
 
 
 class FakeBackend:
-    def __init__(self, dense: list[dict[str, Any]], text: list[dict[str, Any]]) -> None:
+    def __init__(
+        self, dense: list[dict[str, Any]], text: list[dict[str, Any]],
+        by_ids: dict[tuple[int, ...], list[dict[str, Any]]] | None = None,
+    ) -> None:  # fmt: skip
         self.dense, self.text = dense, text
+        self.by_ids = by_ids or {}
         self.calls: list[tuple[str, int, AccessFilter, UserContext | None, Any]] = []
 
     def search_dense(
         self, vector: list[float], k: int, access: AccessFilter, user: UserContext | None = None,
-        filters: Mapping[str, str] | None = None,
+        filters: SearchFilters | Mapping[str, str] | None = None,
     ) -> list[dict[str, Any]]:  # fmt: skip
         self.calls.append(("dense", k, access, user, filters))
+        if isinstance(filters, SearchFilters) and filters.doc_ids is not None:
+            return self.by_ids.get(filters.doc_ids, [])
         return self.dense
 
     def search_text(
         self, query: str, k: int, access: AccessFilter, user: UserContext | None = None,
-        filters: Mapping[str, str] | None = None,
+        filters: SearchFilters | Mapping[str, str] | None = None,
     ) -> list[dict[str, Any]]:  # fmt: skip
         self.calls.append(("text", k, access, user, filters))
         return self.text
@@ -110,36 +123,108 @@ async def test_both_searches_get_the_same_access_filter_user_filters_and_candida
 @pytest.mark.parametrize(
     ("distance", "text_hits", "expected"),
     [
-        (0.70, [], "not_found"),  # similarity 0.30 < 0.50 and nothing in the full-text search
-        (0.70, [row("T")], "ok"),  # numbers and articles: full-text only still counts
+        (0.70, [], "not_found"),  # similarity 0.30 < 0.50, no terms in the question
+        (0.70, [row("T")], "not_found"),  # a text hit alone is not a relevance signal any more
         (0.25, [], "ok"),  # similarity 0.75 >= 0.50
         (0.50, [], "ok"),  # exactly on the limit (similarity 0.50)
         (0.51, [], "not_found"),
     ],
 )
-async def test_threshold_rule(
+async def test_dense_threshold_rule(
     distance: float, text_hits: list[dict[str, Any]], expected: str
 ) -> None:
     backend = FakeBackend([row("A", distance)], text_hits)
-    result = await make(backend, relevance_min_similarity=0.5, text_min_score=0.0).retrieve(
-        USER, "q", {}
-    )
+    result = await make(backend, relevance_min_similarity=0.5).retrieve(USER, "q", {})
     assert result.outcome == expected
     assert (result.passages == []) is (expected == "not_found")
+    assert result.relevance_path == ("dense" if expected == "ok" else "none")
 
 
 @pytest.mark.parametrize(
-    ("score", "floor", "expected"),
-    [(3.0, 0.0, "ok"), (3.0, 5.0, "not_found"), (5.0, 5.0, "ok"), (9.0, 5.0, "ok")],
+    ("text", "min_coverage", "expected"),
+    [
+        ("il canone di locazione", 0.6, "ok"),  # both terms: coverage 1.0
+        ("il canone annuale", 0.6, "not_found"),  # one of two terms: 0.5
+        ("il canone annuale", 0.5, "ok"),
+        ("altro argomento", 0.1, "not_found"),
+    ],
 )
-async def test_text_min_score_decides_whether_a_text_hit_is_relevant(
-    score: float, floor: float, expected: str
+async def test_coverage_decides_whether_a_text_hit_is_relevant(
+    text: str, min_coverage: float, expected: str
 ) -> None:
-    backend = FakeBackend([row("A", 0.70)], [row("T", _score=score)])
-    result = await make(backend, relevance_min_similarity=0.5, text_min_score=floor).retrieve(
-        USER, "q", {}
-    )
+    # The BM25 score of the hit (0.01) plays no role: only the covered terms do.
+    backend = FakeBackend([row("A", 0.70)], [row("T", text=text, _score=0.01)])
+    result = await make(
+        backend, relevance_min_similarity=0.5, relevance_min_coverage=min_coverage
+    ).retrieve(USER, "canone locazione", {})
     assert result.outcome == expected
+    assert result.relevance_path == ("coverage" if expected == "ok" else "none")
+
+
+async def test_the_retrieval_does_not_read_the_bm25_score_or_the_size_of_the_index() -> None:
+    few = FakeBackend([row("A", 0.70)], [row("T", text="canone locazione", _score=0.2)])
+    many = FakeBackend([row("A", 0.70)], [row("T", text="canone locazione", _score=900.0)])
+    outcomes = [(await make(b).retrieve(USER, "canone locazione", {})).outcome for b in (few, many)]
+    assert outcomes == ["ok", "ok"]
+
+
+async def test_a_file_name_match_is_a_relevance_signal_and_adds_a_third_list() -> None:
+    catalog = FolderCatalog.from_paths([(7, "C/F/Verbale assemblea.pdf"), (8, "C/F/Altro.pdf")])
+    matcher = FileNameMatcher(catalog)
+    named = row("N", 0.9, text="testo qualunque", doc_id=7)
+    backend = FakeBackend([row("A", 0.9)], [], by_ids={(7,): [named]})
+    scope = RetrievalScope(file_matcher=matcher)
+    result = await make(backend, relevance_min_similarity=0.5).retrieve(
+        USER, "verbale assemblea", {}, scope
+    )
+    assert result.outcome == "ok" and result.relevance_path == "filename"
+    assert result.file_candidates == 1 and "N" in [p.chunk_id for p in result.passages]
+    third = [c for c in backend.calls if c[0] == "dense" and isinstance(c[4], SearchFilters)]
+    assert len(third) == 1 and third[0][4].doc_ids == (7,)  # restricted in the query
+
+
+async def test_without_a_file_name_match_there_is_no_third_search() -> None:
+    catalog = FolderCatalog.from_paths([(8, "C/F/Altro.pdf")])
+    backend = FakeBackend([row("A", 0.1)], [])
+    scope = RetrievalScope(file_matcher=FileNameMatcher(catalog))
+    await make(backend).retrieve(USER, "canone locazione", {}, scope)
+    assert [c[0] for c in backend.calls] == ["dense", "text"]
+
+
+async def test_the_scope_goes_into_both_searches_with_the_user_filters() -> None:
+    backend = FakeBackend([row("A", 0.1)], [row("B")])
+    scope = RetrievalScope(rel_prefix="C/F", practice_terms=frozenset({"rossi"}))
+    await make(backend).retrieve(USER, "canone", {"cliente": "rossi"}, scope)
+    for _, _, _, _, passed in backend.calls:
+        assert isinstance(passed, SearchFilters)
+        assert passed.rel_prefix == "C/F" and dict(passed.user) == {"cliente": "rossi"}
+
+
+async def test_the_overview_of_an_established_practice_needs_no_threshold() -> None:
+    backend = FakeBackend([row("A", 0.95), row("B", 0.96)], [])
+    scope = RetrievalScope(rel_prefix="C/F", practice_terms=frozenset({"rossi"}), established=True)
+    result = await make(backend, relevance_min_similarity=0.5).retrieve(
+        USER, "pratica Rossi", {}, scope
+    )
+    assert result.outcome == "ok" and result.relevance_path == "practice_overview"
+    assert [p.chunk_id for p in result.passages] == ["A", "B"]
+    assert [c[0] for c in backend.calls] == ["dense"]  # nothing to search by words
+
+
+async def test_without_an_established_practice_a_question_without_terms_keeps_the_threshold() -> (
+    None
+):
+    backend = FakeBackend([row("A", 0.95)], [])
+    result = await make(backend, relevance_min_similarity=0.5).retrieve(USER, "pratica Rossi", {})
+    assert result.outcome == "not_found" and result.reason == ""
+
+
+async def test_an_established_practice_without_indexed_content_has_its_own_reason() -> None:
+    scope = RetrievalScope(rel_prefix="C/F", established=True)
+    overview = await make(FakeBackend([], [])).retrieve(USER, "pratica", {}, scope)
+    assert (overview.outcome, overview.reason) == ("not_found", "empty_practice")
+    asked = await make(FakeBackend([], [])).retrieve(USER, "canone", {}, scope)
+    assert (asked.outcome, asked.reason) == ("not_found", "empty_practice")
 
 
 async def test_an_empty_index_result_is_not_found() -> None:

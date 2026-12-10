@@ -12,6 +12,7 @@ Folder names are client names: nothing here logs and no name is in a ``repr`` (I
 
 import re
 import unicodedata
+from collections.abc import Iterable
 from dataclasses import dataclass, field
 from typing import Final, Literal
 
@@ -46,7 +47,8 @@ GENERIC_WORDS: Final = frozenset(
     "sul sullo sulla sui sugli sulle sull e ed o ma che chi cui non ha ho hanno "
     "qual quale quali come cosa cose quando dove quanto quanta quanti quante perche "
     "sono era ci c mi si se mio mia suo sua loro questo questa quello quella "
-    "archivio documento documenti".split()
+    "archivio documento documenti anche dopo prima tutti tutte ogni altro altra altri altre "
+    "essere stato stata stati fare fatto puo possono deve devono dice dicono parla riguarda".split()
 )
 
 _NOT_WORD = re.compile(r"[^0-9a-z]+")
@@ -87,13 +89,42 @@ def edit_distance(a: str, b: str, limit: int) -> int:
     return previous[-1]
 
 
-def _allowed_distance(a: str, b: str) -> int:
+def allowed_distance(a: str, b: str) -> int:
     if a.isdigit() or b.isdigit():
         return 0
     shortest = min(len(a), len(b))
     if shortest >= _FUZZY_LONG_CHARS:
         return 2
     return 1 if shortest >= _FUZZY_MIN_CHARS else 0
+
+
+class FuzzyVocabulary:
+    """Keywords with exact and typo-tolerant lookup (same rules for folders and file names)."""
+
+    def __init__(self, keywords: Iterable[str]) -> None:
+        self._exact = frozenset(keywords)
+        self._by_length: dict[int, list[str]] = {}
+        for keyword in self._exact:
+            if not keyword.isdigit() and len(keyword) >= _FUZZY_MIN_CHARS:
+                self._by_length.setdefault(len(keyword), []).append(keyword)
+
+    def __contains__(self, word: str) -> bool:
+        return word in self._exact
+
+    def lookup(self, word: str) -> list[str]:
+        found = [word] if word in self._exact else []
+        if word.isdigit() or len(word) < _FUZZY_MIN_CHARS:
+            return found
+        for length in range(len(word) - 2, len(word) + 3):
+            for keyword in self._by_length.get(length, ()):
+                if keyword == word:
+                    continue
+                limit = allowed_distance(word, keyword)
+                if limit == 1 and word[:2] != keyword[:2] and word[-2:] != keyword[-2:]:
+                    continue  # one edit leaves one end of a 5+ letter word intact
+                if limit and edit_distance(word, keyword, limit) <= limit:
+                    found.append(keyword)
+        return found
 
 
 def is_reset(text: str) -> bool:
@@ -152,25 +183,7 @@ class PracticeMatcher:
             )
             for k, owned in self._owners.items()
         }
-        self._fuzzy_vocab: dict[int, list[str]] = {}
-        for keyword in self._owners:
-            if not keyword.isdigit() and len(keyword) >= _FUZZY_MIN_CHARS:
-                self._fuzzy_vocab.setdefault(len(keyword), []).append(keyword)
-
-    def _keywords_for(self, word: str) -> list[str]:
-        found = [word] if word in self._owners else []
-        if word.isdigit() or len(word) < _FUZZY_MIN_CHARS:
-            return found
-        for length in range(len(word) - 2, len(word) + 3):
-            for keyword in self._fuzzy_vocab.get(length, ()):
-                if keyword == word:
-                    continue
-                limit = _allowed_distance(word, keyword)
-                if limit == 1 and word[:2] != keyword[:2] and word[-2:] != keyword[-2:]:
-                    continue  # one edit leaves one end of a 5+ letter word intact
-                if limit and edit_distance(word, keyword, limit) <= limit:
-                    found.append(keyword)
-        return found
+        self._vocab = FuzzyVocabulary(self._owners)
 
     def match(self, text: str) -> PracticeMatch:
         if self._too_big:
@@ -178,7 +191,7 @@ class PracticeMatcher:
         distinct = list(dict.fromkeys(words(text[:_MAX_TEXT_CHARS])))[:MAX_QUESTION_WORDS]
         matched_by: dict[str, set[str]] = {}
         for word in distinct:
-            for keyword in self._keywords_for(word):
+            for keyword in self._vocab.lookup(word):
                 matched_by.setdefault(keyword, set()).add(word)
         if not matched_by:
             return _NONE

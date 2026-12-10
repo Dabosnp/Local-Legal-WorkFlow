@@ -47,13 +47,19 @@ class RagSettings(BaseSettings):
         default=0.54, ge=0.0, le=1.0,
         validation_alias=AliasChoices("RELEVANCE_THRESHOLD", "relevance_min_similarity"),
     )  # fmt: skip
-    # Minimum BM25 score for a full-text hit to count as relevant (plan 009, step 15). 0 gives the
-    # D3 rule "any full-text hit". Dev-tuned (candidates, similarity, score), see ADR 007; the
-    # BM25 scale depends on the corpus, so it must be re-checked when the archive changes a lot.
+    # Plan 010 (ADR 014, D10): relevance no longer depends on the size of the archive. A result is
+    # relevant when the terms of the question covered by a candidate passage reach this fraction,
+    # or the dense similarity reaches RELEVANCE_THRESHOLD, or a file name matches. Provisional:
+    # tuned on the synthetic gold set (step 11) and on the private one (step 15).
+    relevance_min_coverage: float = Field(default=0.6, ge=0.0, le=1.0)
+    # The absolute BM25 floor of plan 009 is gone (it scaled with the archive, T-38): the value is
+    # still accepted so existing .env files keep working, and ignored (``warn_deprecated``).
     text_min_score: float = Field(
         default=7.0, ge=0.0, le=1000.0,
         validation_alias=AliasChoices("RELEVANCE_TEXT_MIN_SCORE", "text_min_score"),
     )  # fmt: skip
+    practice_catalog_ttl_s: float = Field(default=60.0, ge=0.0, le=86_400.0)
+    practice_max_nodes: int = Field(default=20_000, ge=1, le=1_000_000)
     context_max_chars: int = Field(default=12_000, ge=1_000, le=100_000)
     query_max_chars: int = Field(default=2_000, ge=1, le=20_000)
     rerank_enabled: bool = False
@@ -104,10 +110,18 @@ def _digest_from_lock(path: Path, model: str) -> str:
     return digest if _DIGEST.match(digest) else ""
 
 
+def warn_deprecated(settings: RagSettings) -> None:
+    """One event per ignored setting that was set explicitly: the name only, never the value."""
+    if "text_min_score" in settings.model_fields_set:
+        _log.warning("rag_setting_deprecated", extra={"check": "RELEVANCE_TEXT_MIN_SCORE"})
+
+
 def load_rag_settings() -> RagSettings:
     """Build the settings or exit(1) logging only field names and error types."""
     try:
-        return RagSettings()
+        settings = RagSettings()
+        warn_deprecated(settings)
+        return settings
     except ValidationError as exc:
         for err in exc.errors(include_input=False, include_url=False, include_context=False):
             _log.error(

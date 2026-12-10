@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 from pydantic import ValidationError
 
-from llw_core.rag.settings import RagSettings, load_rag_settings
+from llw_core.rag.settings import RagSettings, load_rag_settings, warn_deprecated
 
 SECRET_FIELDS = ("secret", "password", "api_key", "_key", "auth_token")
 
@@ -162,3 +162,64 @@ def test_env_example_documents_the_retrieval_variables() -> None:
         assert "DA DEFINIRE" not in lines[index - 1], name
         assert lines[index].split("=", 1)[1].strip() != "", name  # has a value
     assert "RERANK_ENABLED=0" in lines
+
+
+# plan 010, step 6 (D10): size-independent relevance ---------------------------------------------
+
+
+def test_practice_and_relevance_defaults() -> None:
+    s = RagSettings()
+    assert s.relevance_min_coverage == pytest.approx(0.6)
+    assert s.practice_catalog_ttl_s == 60 and s.practice_max_nodes == 20_000
+
+
+def test_practice_and_relevance_env_overrides(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("RELEVANCE_MIN_COVERAGE", "0.75")
+    monkeypatch.setenv("PRACTICE_CATALOG_TTL_S", "5")
+    monkeypatch.setenv("PRACTICE_MAX_NODES", "100")
+    s = RagSettings()
+    assert s.relevance_min_coverage == pytest.approx(0.75)
+    assert s.practice_catalog_ttl_s == 5 and s.practice_max_nodes == 100
+
+
+@pytest.mark.parametrize(
+    ("name", "value"),
+    [
+        ("RELEVANCE_MIN_COVERAGE", "1.1"), ("RELEVANCE_MIN_COVERAGE", "-0.1"),
+        ("PRACTICE_CATALOG_TTL_S", "-1"), ("PRACTICE_MAX_NODES", "0"),
+    ],
+)  # fmt: skip
+def test_practice_and_relevance_invalid_values_rejected(
+    monkeypatch: pytest.MonkeyPatch, name: str, value: str
+) -> None:
+    monkeypatch.setenv(name, value)
+    with pytest.raises(ValidationError):
+        RagSettings()
+
+
+def test_the_absolute_bm25_floor_is_accepted_but_ignored_with_a_warning(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    monkeypatch.setenv("RELEVANCE_TEXT_MIN_SCORE", "3.5")
+    s = RagSettings()
+    with caplog.at_level("WARNING", logger="llw_core.rag.settings"):
+        warn_deprecated(s)
+    events = [r for r in caplog.records if r.msg == "rag_setting_deprecated"]
+    assert len(events) == 1 and events[0].__dict__["check"] == "RELEVANCE_TEXT_MIN_SCORE"
+    caplog.clear()
+    monkeypatch.delenv("RELEVANCE_TEXT_MIN_SCORE")
+    with caplog.at_level("WARNING", logger="llw_core.rag.settings"):
+        warn_deprecated(RagSettings())
+    assert not caplog.records  # not set: nothing to warn about
+
+
+def test_compose_and_env_example_carry_the_new_variables_and_not_the_old_floor() -> None:
+    compose = (ROOT / "compose.yml").read_text(encoding="utf-8")
+    assert "RELEVANCE_MIN_COVERAGE: ${RELEVANCE_MIN_COVERAGE:-0.6}" in compose
+    assert "PRACTICE_CATALOG_TTL_S: ${PRACTICE_CATALOG_TTL_S:-60}" in compose
+    assert "PRACTICE_MAX_NODES: ${PRACTICE_MAX_NODES:-20000}" in compose
+    assert "RELEVANCE_TEXT_MIN_SCORE" not in compose
+    example = (ROOT / ".env.example").read_text(encoding="utf-8").splitlines()
+    for name in ("RELEVANCE_MIN_COVERAGE", "PRACTICE_CATALOG_TTL_S", "PRACTICE_MAX_NODES"):
+        index = next(i for i, line in enumerate(example) if line.startswith(f"{name}="))
+        assert example[index - 1].startswith("#"), name

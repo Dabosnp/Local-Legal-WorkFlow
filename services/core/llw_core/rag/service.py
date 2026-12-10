@@ -18,7 +18,7 @@ from llw_core.rag.errors import IndexUnavailableError, RetrievalUnavailableError
 from llw_core.rag.index import ChunkReader, IndexSpec
 from llw_core.rag.query_embed import EMBED_DIM, QueryEmbedder
 from llw_core.rag.retrieve import RetrievalResult, Retriever
-from llw_core.rag.settings import RagSettings
+from llw_core.rag.settings import RagSettings, warn_deprecated
 from llw_core.rag.state import StateDB
 
 
@@ -60,6 +60,7 @@ class LazyRetrieval:
     async def _open(self) -> Retriever:
         try:
             settings = self._settings or RagSettings()
+            warn_deprecated(settings)
         except ValueError:
             raise RetrievalUnavailableError from None
         reader = await asyncio.to_thread(self._open_reader, settings)
