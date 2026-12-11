@@ -390,3 +390,9 @@ Stato: `aperta`, `in corso`, `decisa` (con data e scelta). Le voci decise restan
 - Oggi: la domanda "pratica <cliente>" dà "non trovato" su un archivio reale (vedi T-38) e il filtro cliente/fascicolo è per sottostringa (T-44).
 - Da fare: riconoscere la pratica dal nome delle cartelle a ogni livello dell'albero, restringere la ricerca alla sottocartella con il suo sotto-albero e mantenerla nella conversazione; soglie indipendenti dalla dimensione dell'archivio; eventuale supporto a eml e txt (T-32).
 - Origine: piano 009, prova nel browser dell'owner (2026-12-10).
+
+**T-53. Interpretazione della domanda con il modello prima della ricerca** — aperta (domanda dell'owner, prova nel browser del piano 010)
+- Oggi: in `archivio-locale` la ricerca è a regole (pratica dai nomi delle cartelle, ricerca ibrida, criterio di pertinenza); il modello locale vede la domanda solo dopo, insieme ai brani. Una richiesta formulata in modo che le regole non capiscono (per esempio "fammi un resoconto dei contenuti della pratica") dà "non trovato" prima che il modello la veda. Il piano 010 copre i casi tipici con un elenco fisso di parole di richiesta per la panoramica (D11, `REQUEST_WORDS`).
+- Da valutare: un passaggio del modello locale prima della ricerca che riconosca l'intento (panoramica, domanda puntuale, elenco di documenti) o riscriva la domanda in parole chiave. Il pre-filtro di accesso e la restrizione alla pratica restano nella query sull'indice (INV-8), mai decisi dal modello. Da misurare con `eval-private` (domande recuperate in più) contro la latenza aggiunta su CPU e il modello necessario.
+- Decisione: dopo le misure su documenti reali del piano 010 (passo 15), come possibile piano successivo.
+- Origine: piano 010, passo 14, domanda dell'owner (2026-12-11).
