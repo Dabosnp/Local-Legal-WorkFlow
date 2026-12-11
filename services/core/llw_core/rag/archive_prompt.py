@@ -26,9 +26,18 @@ ARCHIVE_SYSTEM_PROMPT: Final = (
     "parentesi quadre, per esempio [S1] oppure [S1][S3]. Non inventare riferimenti e non citare "
     "brani che non ti sono stati forniti. Se i brani non bastano per rispondere, dillo "
     "esplicitamente e non completare con conoscenze tue. "
+    "Esempio di risposta corretta: «Il canone è di mille euro al mese [S1]. Il contratto dura "
+    "sei anni [S2].» Ogni riferimento è una sigla tra parentesi quadre, mai un numero da solo "
+    "e mai una sigla senza parentesi. "
     "Rispondi in italiano, salvo diversa richiesta. "
     "Non presentare come certe informazioni giuridiche che non puoi verificare: indica "
     "quando una risposta va controllata sui documenti."
+)
+
+# Fixed reminder after the question (plan 010, D13): never interpolated with data.
+QUESTION_REMINDER: Final = (
+    "\n\n(Rispondi solo con i brani forniti e cita ogni affermazione con [S1], [S2]… come "
+    "nell'esempio.)"
 )
 
 CONTEXT_PART_HEADER: Final = "Brani dell'archivio dello studio:\n\n"

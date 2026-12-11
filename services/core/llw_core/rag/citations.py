@@ -34,6 +34,8 @@ _VALID_GROUP = re.compile(r"\[S[0-9]{1,3}(?:\s*,\s*S[0-9]{1,3})*\]")
 _LABEL = re.compile(r"S[0-9]{1,3}")
 _OPENER = re.compile(r"\\?[\[\uff3b]")  # a bracket, with a backslash before it as part of it
 _WORD = re.compile(r"\w{4,}")
+# A label written as plain text (`S1`, `(S1)`): diagnostic only, never turned into a citation.
+_BARE_LABEL = re.compile(r"(?<!\w)S[0-9]{1,3}(?!\w)")
 
 
 def _is_body_char(c: str) -> bool:
@@ -183,8 +185,16 @@ class CitationFilter:
         self._after_citation = False  # the last thing emitted was a verified citation
         self.valid = 0
         self.removed = 0
+        self.removed_numeric = 0  # `[3]`, `[1, 1]`, `[2-3]`, malformed groups (plan 010, D13)
+        self.removed_unknown_label = 0  # `[S9]`: a label of no passage supplied
+        self._plain: list[str] = []  # text outside the markers, only to count bare labels
         self.shown_labels: list[str] = []  # valid labels in order of appearance (repeats kept)
         self.overlaps: list[float] = []
+
+    @property
+    def bare_labels(self) -> int:
+        """Labels left as plain text (`S1`, `(S1)`): informative, never shown as citations."""
+        return len(_BARE_LABEL.findall("".join(self._plain)))
 
     @property
     def held_chars(self) -> int:
@@ -221,6 +231,7 @@ class CitationFilter:
                 if piece[0] == "(":  # `[1](url)` would be a Markdown link on a verified number
                     piece = " " + piece
             out.append(piece)
+            self._plain.append(piece)
             self._segment = (self._segment + piece)[-2000:]
 
         while True:
@@ -244,6 +255,7 @@ class CitationFilter:
                 self._held = text[m.start() :]
                 break
             if state == "group":
+                self._plain.append("\0")  # a marker never joins the text around it
                 replaced = self._replace(text[m.start() : end + 1])
                 if replaced:
                     out.append(replaced)
@@ -257,12 +269,14 @@ class CitationFilter:
     def _replace(self, token: str) -> str:
         if not _VALID_GROUP.fullmatch(token):
             self.removed += 1  # numeric, malformed, full width or mixed: never shown
+            self.removed_numeric += 1
             return ""
         shown: list[str] = []
         for label in _LABEL.findall(token):
             ref = self._sources.get(label)
             if ref is None:
                 self.removed += 1
+                self.removed_unknown_label += 1
                 continue
             number = self._numbers.setdefault(label, len(self._numbers) + 1)
             self.valid += 1

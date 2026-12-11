@@ -426,3 +426,42 @@ def test_scanning_is_linear_on_pathological_input(text: str) -> None:
     started = time.perf_counter()
     run(make_filter(), [text])
     assert time.perf_counter() - started < 1.0
+
+
+# --- diagnostics and prompt of plan 010, step 10 (D13, T-49) -------------------------------------
+
+
+def test_the_filter_counts_the_forms_without_changing_the_output() -> None:
+    f = make_filter(2)
+    text = "A [S1]. B [3]. C [S9]. D S2 e (S1) ancora [1, 1]."
+    out = run(f, [text])
+    assert (f.valid, f.removed) == (1, 3)
+    assert (f.removed_numeric, f.removed_unknown_label) == (2, 1)
+    assert f.bare_labels == 2
+    reference = make_filter(2)
+    assert out == run(reference, [text[i : i + 1] for i in range(len(text))])
+    assert "S2 e (S1)" in out  # bare labels stay plain text, never a citation
+
+
+def test_the_counts_do_not_depend_on_chunking() -> None:
+    text = "x S1 y [S1] z (S2) [7] [S8] fine"
+    whole, pieces = make_filter(2), make_filter(2)
+    run(whole, [text])
+    run(pieces, list(text))
+    got = [(f.removed_numeric, f.removed_unknown_label, f.bare_labels) for f in (whole, pieces)]
+    assert got[0] == got[1] == (1, 1, 2)
+
+
+def test_words_that_only_contain_s_and_digits_are_not_bare_labels() -> None:
+    f = make_filter(1)
+    run(f, ["La sentenza S1000 e il codice AS1 e MS2 non sono etichette; neppure S12345."])
+    assert f.bare_labels == 0
+
+
+def test_the_prompt_has_a_fixed_example_and_a_fixed_reminder() -> None:
+    from llw_core.rag.archive_prompt import QUESTION_REMINDER
+
+    assert "[S1]" in ARCHIVE_SYSTEM_PROMPT and "[S2]" in ARCHIVE_SYSTEM_PROMPT
+    assert "Esempio" in ARCHIVE_SYSTEM_PROMPT
+    assert "{" not in QUESTION_REMINDER and "[S1]" in QUESTION_REMINDER
+    assert isinstance(QUESTION_REMINDER, str)

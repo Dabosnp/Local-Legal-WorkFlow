@@ -46,6 +46,9 @@ ALLOWED_FIELDS = (
     "retrieval_ms",
     "citations_valid",
     "citations_removed",
+    "citations_removed_numeric",
+    "citations_removed_unknown",
+    "citations_bare",
     "filters",
     # plan 010 (practice and relevance): enumerated outcomes and counts, never a name or a path.
     "practice",

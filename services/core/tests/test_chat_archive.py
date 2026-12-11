@@ -25,7 +25,11 @@ from llw_core.cloud.preview import encode_cell
 from llw_core.llm.ollama import OllamaChunk
 from llw_core.logging_json import JsonFormatter
 from llw_core.main import create_app
-from llw_core.rag.archive_prompt import ARCHIVE_SYSTEM_PROMPT, build_context_message
+from llw_core.rag.archive_prompt import (
+    ARCHIVE_SYSTEM_PROMPT,
+    QUESTION_REMINDER,
+    build_context_message,
+)
 from llw_core.rag.catalog import FolderCatalog
 from llw_core.rag.errors import (
     EmbedModelNotReadyError,
@@ -146,7 +150,7 @@ def test_the_model_gets_fixed_prompt_passages_and_only_the_last_user_message(
     assert sent["messages"] == [
         {"role": "system", "content": ARCHIVE_SYSTEM_PROMPT},
         {"role": "system", "content": build_context_message(PASSAGES)},
-        {"role": "user", "content": "quanto e il canone?"},
+        {"role": "user", "content": "quanto e il canone?" + QUESTION_REMINDER},
     ]
     assert sent["options"] == {"temperature": 0.0, "seed": 7}
     assert [(c[0].user_id if c[0] else None, c[1]) for c in retrieval.calls] == [
@@ -218,7 +222,7 @@ def test_filters_are_read_and_their_warnings_come_first(
     assert filters == {"cliente": "Rossi"} and question == "[data=2026] quanto e il canone?"
     assert content_of(r, False).startswith(ALL + WARNING_UNKNOWN_FILTER)
     sent = json.loads(fake.requests[0].content)
-    assert sent["messages"][-1] == {"role": "user", "content": question}
+    assert sent["messages"][-1] == {"role": "user", "content": question + QUESTION_REMINDER}
 
 
 def test_only_filters_means_no_retrieval_and_no_model(
@@ -306,6 +310,9 @@ def test_chat_completion_log_has_counts_only(
     assert event["model"] == "archivio-locale" and event["outcome"] == "ok"
     assert (event["count"], event["retrieval_ms"], event["filters"]) == (2, 12, 1)
     assert (event["citations_valid"], event["citations_removed"]) == (1, 1)
+    assert {"citations_removed_numeric", "citations_removed_unknown", "citations_bare"} <= set(
+        event
+    )
     assert event["user_id"] == "u-test" and "duration_ms" in event
 
 
@@ -411,7 +418,7 @@ def test_a_practice_in_the_question_restricts_the_search_and_heads_the_answer(
     assert scope is not None and scope.rel_prefix == "Verdi Anna" and scope.established
     sent = json.loads(fake.requests[0].content)
     assert "pratica in uso" not in json.dumps(sent).lower()  # the header never reaches the model
-    assert sent["messages"][-1]["content"] == "canone della pratica Verdi"
+    assert sent["messages"][-1]["content"] == "canone della pratica Verdi" + QUESTION_REMINDER
 
 
 @pytest.mark.parametrize("stream", [False, True])

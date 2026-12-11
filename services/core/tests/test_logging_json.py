@@ -82,7 +82,10 @@ def test_chat_fields_are_whitelisted() -> None:
 
 def test_retrieval_fields_are_whitelisted() -> None:
     stream = io.StringIO()
-    fields = {"retrieval_ms": 12, "citations_valid": 3, "citations_removed": 1, "filters": 2}
+    fields = {
+        "retrieval_ms": 12, "citations_valid": 3, "citations_removed": 1, "filters": 2,
+        "citations_removed_numeric": 1, "citations_removed_unknown": 0, "citations_bare": 2,
+    }  # fmt: skip
     _logger(stream).info("chat_completion", extra=fields)
     data = json.loads(stream.getvalue())
     for name, value in fields.items():

@@ -26,7 +26,11 @@ from llw_core.chat.schemas import ChatCompletionRequest
 from llw_core.errors import CATALOG, CoreError, ErrorCode
 from llw_core.llm.ollama import OllamaChunk, OllamaClient, build_options
 from llw_core.models_catalog import VirtualModel
-from llw_core.rag.archive_prompt import ARCHIVE_SYSTEM_PROMPT, build_context_message
+from llw_core.rag.archive_prompt import (
+    ARCHIVE_SYSTEM_PROMPT,
+    QUESTION_REMINDER,
+    build_context_message,
+)
 from llw_core.rag.citations import CitationFilter, SourceRef
 from llw_core.rag.errors import (
     EmbedModelNotReadyError,
@@ -102,6 +106,9 @@ def _log_chat(
     completion_tokens: int = 0,
     citations_valid: int | None = None,
     citations_removed: int | None = None,
+    citations_removed_numeric: int | None = None,
+    citations_removed_unknown: int | None = None,
+    citations_bare: int | None = None,
     error_type: str | None = None,
     ttft_ms: float | None = None,
     practice: str | None = None,
@@ -121,6 +128,9 @@ def _log_chat(
             "filters": filters,
             "citations_valid": citations_valid,
             "citations_removed": citations_removed,
+            "citations_removed_numeric": citations_removed_numeric,
+            "citations_removed_unknown": citations_removed_unknown,
+            "citations_bare": citations_bare,
             "prompt_chars": prompt_chars,
             "completion_chars": completion_chars,
             "prompt_tokens": prompt_tokens,
@@ -210,7 +220,7 @@ async def complete(
     messages = [
         {"role": "system", "content": ARCHIVE_SYSTEM_PROMPT},
         {"role": "system", "content": build_context_message(result.passages)},
-        {"role": "user", "content": parsed.question},
+        {"role": "user", "content": parsed.question + QUESTION_REMINDER},
     ]
     run = Run(
         prefix=warnings,
@@ -247,7 +257,10 @@ async def complete(
             user, req, "ok", start, count=len(run.passages), retrieval_ms=run.retrieval_ms,
             filters=n_filters, prompt_chars=run.prompt_chars, completion_chars=len(text),
             prompt_tokens=answer.prompt_eval_count, completion_tokens=answer.eval_count,
-            citations_valid=verified.valid, citations_removed=verified.removed, **run.seen(),
+            citations_valid=verified.valid, citations_removed=verified.removed,
+            citations_removed_numeric=verified.removed_numeric,
+            citations_removed_unknown=verified.removed_unknown_label,
+            citations_bare=verified.bare_labels, **run.seen(),
         )  # fmt: skip
         return JSONResponse(
             sse.completion(
@@ -345,5 +358,8 @@ async def _stream(
             filters=run.filters, prompt_chars=run.prompt_chars, completion_chars=chars,
             prompt_tokens=prompt_tokens, completion_tokens=completion_tokens,
             citations_valid=verified.valid, citations_removed=verified.removed,
+            citations_removed_numeric=verified.removed_numeric,
+            citations_removed_unknown=verified.removed_unknown_label,
+            citations_bare=verified.bare_labels,
             error_type=error_type, ttft_ms=ttft, **run.seen(),
         )  # fmt: skip

@@ -21,7 +21,11 @@ import httpx
 
 from llw_core.logging_json import configure_logging
 from llw_core.rag.access import AllowAllFilter
-from llw_core.rag.archive_prompt import ARCHIVE_SYSTEM_PROMPT, build_context_message
+from llw_core.rag.archive_prompt import (
+    ARCHIVE_SYSTEM_PROMPT,
+    QUESTION_REMINDER,
+    build_context_message,
+)
 from llw_core.rag.chunking import DocChunker
 from llw_core.rag.citations import CitationFilter, SourceRef
 from llw_core.rag.convert import ConverterProcess
@@ -164,7 +168,7 @@ async def _generate(
     messages = [
         {"role": "system", "content": ARCHIVE_SYSTEM_PROMPT},
         {"role": "system", "content": build_context_message(passages)},
-        {"role": "user", "content": question},
+        {"role": "user", "content": question + QUESTION_REMINDER},
     ]
     payload = {
         "model": model, "messages": messages, "stream": False, "think": False,
