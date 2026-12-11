@@ -6,6 +6,41 @@ from llw_core.rag.catalog import FolderCatalog
 from llw_core.rag.relevance import FileNameMatcher, content_terms, coverage
 
 
+@pytest.mark.parametrize(
+    "question",
+    [
+        "Parlami della pratica Rossi",
+        "Fammi un resoconto complessivo dei contenuti della pratica Rossi",
+        "Fammi un resoconto complessivo dei conmtenuti della pratica Rossi",
+        "riassumi la pratica Rossi",
+        "panoramica pratica Rossi",
+        "dammi una panoramica generale",
+        "Puoi dirmi tutto quello che sai sulla pratica Rossi, per favore?",
+        "descrivimi i documenti della pratica Rossi",
+        "raccontami la situazione della pratica Rossi",
+    ],
+)
+def test_overview_requests_have_no_content_terms(question: str) -> None:
+    assert content_terms(question, frozenset({"rossi"})) == ()
+
+
+@pytest.mark.parametrize(
+    ("question", "expected"),
+    [
+        ("canone della pratica Rossi", ("canone",)),
+        ("riassumi il canone della pratica Rossi", ("canone",)),
+        ("parlami del contenzioso della pratica Rossi", ("contenzioso",)),
+        ("parlami del contratto della pratica Rossi", ("contratto",)),
+        ("fammi un resoconto della sentenza 2026", ("sentenza", "2026")),
+        ("panorama assicurativo", ("panorama", "assicurativo")),
+    ],
+)
+def test_real_content_terms_survive_the_request_words(
+    question: str, expected: tuple[str, ...]
+) -> None:
+    assert content_terms(question, frozenset({"rossi"})) == expected
+
+
 def test_content_terms_drop_stopwords_generic_words_and_practice_terms() -> None:
     question = "Qual è il canone della pratica Rossi per la locazione del 2026?"
     assert content_terms(question, frozenset({"rossi"})) == ("canone", "locazione", "2026")

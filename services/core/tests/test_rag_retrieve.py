@@ -211,6 +211,32 @@ async def test_the_overview_of_an_established_practice_needs_no_threshold() -> N
     assert [c[0] for c in backend.calls] == ["dense"]  # nothing to search by words
 
 
+@pytest.mark.parametrize(
+    "question",
+    [
+        "Parlami della pratica Rossi",
+        "Fammi un resoconto complessivo dei conmtenuti della pratica",
+        "riassumi la pratica Rossi",
+    ],
+)
+async def test_overview_phrasings_of_an_established_practice_are_an_overview(
+    question: str,
+) -> None:
+    backend = FakeBackend([row("A", 0.9)], [])
+    scope = RetrievalScope(rel_prefix="C/F", practice_terms=frozenset({"rossi"}), established=True)
+    result = await make(backend, relevance_min_similarity=0.9).retrieve(USER, question, {}, scope)
+    assert result.outcome == "ok" and result.relevance_path == "practice_overview"
+
+
+async def test_a_real_content_term_keeps_the_normal_search_and_not_found() -> None:
+    backend = FakeBackend([row("A", 0.9)], [])
+    scope = RetrievalScope(rel_prefix="C/F", practice_terms=frozenset({"rossi"}), established=True)
+    result = await make(backend, relevance_min_similarity=0.9).retrieve(
+        USER, "parlami del contenzioso della pratica Rossi", {}, scope
+    )
+    assert result.outcome == "not_found" and result.relevance_path == "none"
+
+
 async def test_without_an_established_practice_a_question_without_terms_keeps_the_threshold() -> (
     None
 ):

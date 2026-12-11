@@ -24,10 +24,33 @@ _COMMON_WEIGHT: Final = 0.2
 _MIN_SCORE: Final = 0.5
 
 
+# Request and overview words ("parlami", "riassumi", "resoconto", "complessivo", "contenuti"...):
+# they ask for something but never say what, so they are no content terms (plan 010, step 14).
+# Kept apart from GENERIC_WORDS: those are also dropped when matching folder names, these are
+# not. Typos are tolerated with the folder-name rules (5+ letters, edit distance 1 or 2, one end
+# of the word intact), so "conmtenuti" is "contenuti" but "contenzioso" is not.
+REQUEST_WORDS: Final = frozenset(
+    "parlami parlarmi dimmi dirmi raccontami descrivi descrivimi illustrami spiegami spiega "
+    "riassumi riassumimi riassunto riassuntivo riepilogo riepilogami sintesi sintetizza "
+    "sintetico resoconto panoramica quadro generale generali complessivo complessiva "
+    "complessivi complessive insieme contenuto contenuti fammi dammi mostrami elenca elencami "
+    "elenco informazioni informazione info stato punto situazione tutto sapere sai sa vorrei "
+    "voglio puoi potresti favore grazie dettagli breve brevemente cosa cose "
+    "sulla sul sullo sui sugli sulle".split()
+)
+_REQUEST_VOCAB: Final = FuzzyVocabulary(REQUEST_WORDS)
+
+
+def is_request_word(word: str) -> bool:
+    return bool(_REQUEST_VOCAB.lookup(word))
+
+
 def content_terms(question: str, practice_terms: Collection[str] = frozenset()) -> tuple[str, ...]:
-    """Identifying words of the question, without those that named the practice."""
+    """Identifying words of the question, without those that named the practice or only ask."""
     skip = set(practice_terms)
-    return tuple(dict.fromkeys(w for w in words(question) if w not in skip))
+    return tuple(
+        dict.fromkeys(w for w in words(question) if w not in skip and not is_request_word(w))
+    )
 
 
 def _common_prefix(a: str, b: str) -> int:
