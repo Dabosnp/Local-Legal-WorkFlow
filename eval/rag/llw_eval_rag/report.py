@@ -39,13 +39,14 @@ def assert_no_content(report: dict[str, Any]) -> None:
                 raise ValueError(f"chiave non ammessa in {section}")
     if report["split"] not in ("dev", "holdout"):
         raise ValueError("split non valido")
-    if report.get("gold", "v1") not in ("v1", "v2"):
+    if report.get("gold", "v1") not in ("v1", "v2", "v3"):
         raise ValueError("gold non valido")
 
 
 def baseline_key(report: dict[str, Any]) -> str:
     """Key of the baseline of a report: the split, with `_v2` for the second gold set."""
-    return report["split"] if report.get("gold", "v1") == "v1" else f"{report['split']}_v2"
+    gold = report.get("gold", "v1")
+    return report["split"] if gold == "v1" else f"{report['split']}_{gold}"
 
 
 def _evaluate(
@@ -56,6 +57,8 @@ def _evaluate(
     v1 reports use `gates`; v2 reports use `gates_v2` (floors), `ceilings_v2` (upper limits)
     and `gates_v2_generated` (floors that apply only when the answers were generated).
     """
+    if report.get("gold", "v1") == "v3":
+        return []  # plan 010, D17: practice recognition is informative, no gate yet
     tolerance = float(thresholds.get("tolerance", 0.0))
     questions = int(report.get("counts", {}).get("questions", 0))
     if questions and thresholds.get("tolerance_questions"):
@@ -100,6 +103,8 @@ def compare(
     report: dict[str, Any], baseline: dict[str, Any] | None, thresholds: dict[str, Any]
 ) -> int:
     """0 ok, 1 gate below threshold or regression, 3 no baseline (never 0 without one)."""
+    if report.get("gold", "v1") == "v3":
+        return 0  # informative rows: no baseline and no gate
     if baseline is None:
         return 3
     return 0 if all(ok for *_, ok in _evaluate(report, baseline, thresholds)) else 1

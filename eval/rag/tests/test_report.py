@@ -137,3 +137,12 @@ def test_tolerance_is_one_question_when_configured() -> None:
     two_less = make_v2({**GOOD_V2, "hybrid_recall_at_5": 0.6 - 2 / 5})
     assert r.compare(one_less, base, thresholds) == 0
     assert r.compare(two_less, base, thresholds) == 1
+
+
+def test_v3_reports_are_informative_with_their_own_baseline_key() -> None:
+    report = r.build_report("dev", {"questions": 10}, {"practice_accuracy": 0.5}, gold="v3")
+    assert r.baseline_key(report) == "dev_v3" and report["gold"] == "v3"
+    assert r.gate_lines(report, None, V2) == []
+    assert r.compare(report, None, V2) == 0  # no baseline, no gate: never blocks
+    with pytest.raises(ValueError):
+        r.build_report("dev", {"questions": 1}, {"practice_accuracy": 0.5}, gold="v4")

@@ -1,0 +1,86 @@
+{
+ "questions": [
+  {
+   "category": "pratica",
+   "expected": [],
+   "expected_practice": null,
+   "id": "holdout-v3-001",
+   "kind": "unanswerable",
+   "question": "Quale somma è richiesta per la fattura n. 2000/2027 nella pratica Zanzibar Ugo 90?"
+  },
+  {
+   "category": "pratica",
+   "expected": [],
+   "expected_practice": "ambiguous",
+   "id": "holdout-v3-002",
+   "kind": "unanswerable",
+   "question": "Quale somma è richiesta nella pratica Fascicolo 2023-012?"
+  },
+  {
+   "category": "pratica",
+   "expected": [
+    {
+     "page": 1,
+     "paragraph": null,
+     "path": "Bianchi Davide 01/Fascicolo 2023-009/Atto di citazione 060.pdf",
+     "section": null,
+     "snippet": "Con il presente atto si richiede il pagamento della somma di euro 19.189,72, oltre interessi, relativa alla fattura n. 356/2026."
+    }
+   ],
+   "expected_practice": "Bianchi Davide 01",
+   "id": "holdout-v3-003",
+   "kind": "answerable",
+   "question": "Quale somma è richiesta per la fattura n. 356/2026 nella pratica Bianchi Davide 01?"
+  },
+  {
+   "category": "pratica",
+   "expected": [
+    {
+     "page": null,
+     "paragraph": 10,
+     "path": "Conti Daniele 05/Fascicolo 2024-013/Sentenza 084.docx",
+     "section": "Motivi della decisione",
+     "snippet": "Con il presente atto si richiede il pagamento della somma di euro 8.271,63, oltre interessi, relativa alla fattura n. 875/2024."
+    }
+   ],
+   "expected_practice": "Conti Daniele 05",
+   "id": "holdout-v3-004",
+   "kind": "answerable",
+   "question": "Quale somma è richiesta per la fattura n. 875/2024 nella pratica Conti Danielee 05?"
+  },
+  {
+   "category": "pratica",
+   "expected": [
+    {
+     "page": null,
+     "paragraph": 20,
+     "path": "Fabbri Elena 07/Fascicolo 2023-019/Ricorso per decreto ingiuntivo 126.docx",
+     "section": "Documenti prodotti",
+     "snippet": "Con il presente atto si richiede il pagamento della somma di euro 67.620,27, oltre interessi, relativa alla fattura n. 198/2024."
+    }
+   ],
+   "expected_practice": "Fabbri Elena 07",
+   "id": "holdout-v3-005",
+   "kind": "answerable",
+   "question": "Quale somma è richiesta per la fattura n. 198/2024 nella pratica Fabbrii Elena 07?"
+  },
+  {
+   "category": "pratica",
+   "expected": [
+    {
+     "page": 3,
+     "paragraph": null,
+     "path": "Coppola Sergio 02/Fascicolo 2024-021/Ricorso per decreto ingiuntivo 141.pdf",
+     "section": null,
+     "snippet": "Con il presente atto si richiede il pagamento della somma di euro 54.949,32, oltre interessi, relativa alla fattura n. 366/2023."
+    }
+   ],
+   "expected_practice": "Coppola Sergio 02",
+   "id": "holdout-v3-006",
+   "kind": "answerable",
+   "question": "Quale somma è richiesta per la fattura n. 366/2023 nella pratica Coppola Sergio 02?"
+  }
+ ],
+ "schema_version": 3,
+ "synthetic": true
+}

@@ -8,6 +8,7 @@ from typing import Any
 KINDS = ("answerable", "unanswerable")
 CATEGORIES = ("parafrasi", "filtro", "numero", "quasi_pertinente")  # gold set v2 (plan 009, D18)
 FILTER_KEYS = ("cliente", "fascicolo")
+AMBIGUOUS = "ambiguous"  # gold set v3 (plan 010): the practice is not unique
 
 
 def _validate_v2(q: dict[str, Any], qid: str) -> list[str]:
@@ -30,8 +31,26 @@ def _validate_v2(q: dict[str, Any], qid: str) -> list[str]:
     return problems
 
 
+def _validate_v3(q: dict[str, Any], qid: str, manifest_paths: Collection[str]) -> list[str]:
+    problems: list[str] = []
+    if q.get("category") != "pratica":
+        problems.append(f"{qid}: category non valida")
+    if "expected_practice" not in q:
+        problems.append(f"{qid}: expected_practice mancante")
+        return problems
+    practice = q["expected_practice"]
+    if practice is not None and practice != AMBIGUOUS:
+        if not isinstance(practice, str) or not any(
+            str(p).startswith(practice + "/") for p in manifest_paths
+        ):
+            problems.append(f"{qid}: pratica non nel manifest")
+    if (practice in (None, AMBIGUOUS)) != (q.get("kind") == "unanswerable"):
+        problems.append(f"{qid}: pratica assente o ambigua e unanswerable vanno insieme")
+    return problems
+
+
 def validate(
-    data: dict[str, Any], manifest_paths: Collection[str], v2: bool = False
+    data: dict[str, Any], manifest_paths: Collection[str], v2: bool = False, v3: bool = False
 ) -> list[str]:
     """Return the list of problems (ids only, never the text) of a gold file."""
     problems: list[str] = []
@@ -39,7 +58,9 @@ def validate(
         qid = str(q.get("id", f"#{index}"))
         if not q.get("id") or not q.get("question"):
             problems.append(f"{qid}: id o question mancanti")
-        if v2:
+        if v3:
+            problems.extend(_validate_v3(q, qid, manifest_paths))
+        elif v2:
             problems.extend(_validate_v2(q, qid))
         elif "category" in q or "filters" in q:
             problems.append(f"{qid}: campi del gold v2 in un file v1")

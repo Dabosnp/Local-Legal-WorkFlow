@@ -162,3 +162,73 @@ def test_validate_v2_catches_errors() -> None:
     assert gold.validate({"questions": [near]}, set(), v2=True) == []
     assert gold.validate({"questions": [{**base, "category": "numero"}]}, set(), v2=True)
     assert gold.validate({"questions": [near]}, set())  # v2 fields in a v1 file
+
+
+# --- gold set v3 (plan 010, step 11, D17) --------------------------------------------------------
+
+
+@pytest.fixture(scope="module")
+def sets_v3() -> dict[str, dict[str, Any]]:
+    return {"dev": load("gold_questions_v3.json"), "holdout": load("holdout_questions_v3.json")}
+
+
+def test_v3_schema_and_practice_kinds(sets_v3: dict[str, dict[str, Any]]) -> None:
+    paths = {e["path"] for e in load("corpus.manifest.json")["files"]}
+    for data in sets_v3.values():
+        assert gold.validate(data, paths, v3=True) == []
+    questions = [q for d in sets_v3.values() for q in d["questions"]]
+    assert {q["category"] for q in questions} == {"pratica"}
+    practices = [q["expected_practice"] for q in questions]
+    assert None in practices and gold.AMBIGUOUS in practices
+    assert any(p not in (None, gold.AMBIGUOUS) for p in practices)
+    ids = [q["id"] for q in questions]
+    assert len(ids) == len(set(ids))
+
+
+def test_v3_dev_and_holdout_share_no_expected_document(
+    sets_v3: dict[str, dict[str, Any]],
+) -> None:
+    def docs(data: dict[str, Any]) -> set[str]:
+        return {e["path"] for q in data["questions"] for e in q["expected"]}
+
+    assert not docs(sets_v3["dev"]) & docs(sets_v3["holdout"])
+
+
+def test_v3_expected_documents_lie_in_the_expected_practice(
+    sets_v3: dict[str, dict[str, Any]], corpus: generator.Corpus
+) -> None:
+    for split, data in sets_v3.items():
+        for q in data["questions"]:
+            for e in q["expected"]:
+                assert e["path"].startswith(q["expected_practice"] + "/")
+                source = corpus.sources[e["path"]]
+                if e["page"] is not None:
+                    text = metrics.normalize(source[e["page"] - 1])
+                else:
+                    text = metrics.normalize({p: t for _, p, t in source}[e["paragraph"]])
+                assert metrics.normalize(e["snippet"]) in text
+        assert generator.dump_json(corpus.gold_v3[split]) == generator.dump_json(data)
+
+
+def test_v1_and_v2_are_not_touched_by_v3(corpus: generator.Corpus) -> None:
+    for name, pick in {
+        "gold_questions_v2.json": corpus.gold_v2["dev"],
+        "holdout_questions_v2.json": corpus.gold_v2["holdout"],
+    }.items():
+        assert (BASE / name).read_bytes().replace(b"\r\n", b"\n") == generator.dump_json(pick)
+    for name, expected in V1_SHA256.items():
+        raw = (BASE / name).read_bytes().replace(b"\r\n", b"\n")
+        assert hashlib.sha256(raw).hexdigest() == expected, name
+
+
+def test_validate_v3_catches_errors() -> None:
+    paths = {"Rossi Mario 01/Fascicolo 2023-001/a.pdf"}
+    base = {"id": "x", "question": "q", "kind": "unanswerable", "expected": [],
+            "category": "pratica"}  # fmt: skip
+    assert gold.validate({"questions": [base]}, paths, v3=True)  # no expected_practice
+    ok = {**base, "expected_practice": None}
+    assert gold.validate({"questions": [ok]}, paths, v3=True) == []
+    unknown = {**base, "expected_practice": "Verdi Anna 02", "kind": "answerable"}
+    assert gold.validate({"questions": [unknown]}, paths, v3=True)
+    wrong_kind = {**base, "expected_practice": gold.AMBIGUOUS, "kind": "answerable"}
+    assert gold.validate({"questions": [wrong_kind]}, paths, v3=True)

@@ -26,6 +26,8 @@ COMMITTED = {
     "holdout_questions.json": lambda c: c.gold["holdout"],
     "gold_questions_v2.json": lambda c: c.gold_v2["dev"],
     "holdout_questions_v2.json": lambda c: c.gold_v2["holdout"],
+    "gold_questions_v3.json": lambda c: c.gold_v3["dev"],
+    "holdout_questions_v3.json": lambda c: c.gold_v3["holdout"],
 }
 
 

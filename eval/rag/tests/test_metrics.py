@@ -138,3 +138,12 @@ def test_citation_accuracy_needs_the_expected_document_and_position() -> None:
     assert m.citation_accuracy([docx_exp], [docx]) == 1.0
     assert m.citation_accuracy([exp], [[]]) == 0.0  # no citation shown
     assert m.citation_accuracy([], []) == 0.0
+
+
+def test_practice_accuracy_and_wrong_restriction() -> None:
+    expected = ["A/x", None, "ambiguous", "B/y", None]
+    got = ["A/x", None, "ambiguous", "C/z", "D/w"]
+    assert m.practice_accuracy(expected, got) == 3 / 5
+    assert m.practice_wrong_restriction(expected, got) == 2.0  # C/z instead of B/y, D/w instead of none
+    assert m.practice_wrong_restriction(["A"], ["ambiguous"]) == 0.0
+    assert m.practice_accuracy([], []) == 0.0

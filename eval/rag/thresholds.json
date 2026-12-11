@@ -20,6 +20,8 @@
  },
  "informative": [
   "answer_has_citation",
+  "practice_accuracy",
+  "practice_wrong_restriction",
   "doc_recall_at_10",
   "fts_mrr",
   "fts_recall_at_5",

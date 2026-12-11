@@ -176,3 +176,21 @@ def citation_accuracy(
             s.get("rel_path") == e["path"] and _position_ok(s, e) for s in shown for e in exps
         )
     return _fraction(hits, len(expected))
+
+
+def practice_accuracy(expected: Sequence[str | None], got: Sequence[str | None]) -> float:
+    """Share of the questions whose established practice is the expected one (plan 010, D17).
+
+    Values are a folder path, ``None`` (no practice) or ``"ambiguous"`` (the user is asked).
+    """
+    return _fraction(sum(e == g for e, g in zip(expected, got, strict=True)), len(expected))
+
+
+def practice_wrong_restriction(expected: Sequence[str | None], got: Sequence[str | None]) -> float:
+    """Count of questions restricted to a practice other than the expected one (a count)."""
+    return float(
+        sum(
+            g not in (None, "ambiguous") and g != e
+            for e, g in zip(expected, got, strict=True)
+        )
+    )

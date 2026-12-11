@@ -1,0 +1,134 @@
+{
+ "questions": [
+  {
+   "category": "pratica",
+   "expected": [
+    {
+     "page": 2,
+     "paragraph": null,
+     "path": "Gentile Paola 03/Fascicolo 2023-018/Contratto di fornitura 122.pdf",
+     "section": null,
+     "snippet": "Con il presente atto si richiede il pagamento della somma di euro 58.662,21, oltre interessi, relativa alla fattura n. 317/2024."
+    }
+   ],
+   "expected_practice": "Gentile Paola 03",
+   "id": "dev-v3-001",
+   "kind": "answerable",
+   "question": "Quale somma è richiesta per la fattura n. 317/2024 nella pratica Gentile Paola 03?"
+  },
+  {
+   "category": "pratica",
+   "expected": [],
+   "expected_practice": "ambiguous",
+   "id": "dev-v3-002",
+   "kind": "unanswerable",
+   "question": "Quale somma è richiesta nella pratica Fascicolo 2023-009?"
+  },
+  {
+   "category": "pratica",
+   "expected": [
+    {
+     "page": 1,
+     "paragraph": null,
+     "path": "De Angelis Fabio 12/Fascicolo 2023-011/Ricorso per decreto ingiuntivo 071.pdf",
+     "section": null,
+     "snippet": "Con il presente atto si richiede il pagamento della somma di euro 83.718,98, oltre interessi, relativa alla fattura n. 773/2022."
+    }
+   ],
+   "expected_practice": "De Angelis Fabio 12",
+   "id": "dev-v3-003",
+   "kind": "answerable",
+   "question": "Quale somma è richiesta per la fattura n. 773/2022 nella pratica De Angelis Fabio 12?"
+  },
+  {
+   "category": "pratica",
+   "expected": [
+    {
+     "page": 2,
+     "paragraph": null,
+     "path": "Coppola Sergio 02/Fascicolo 2024-012/Ricorso per decreto ingiuntivo 081.pdf",
+     "section": null,
+     "snippet": "Con il presente atto si richiede il pagamento della somma di euro 75.580,98, oltre interessi, relativa alla fattura n. 94/2022."
+    }
+   ],
+   "expected_practice": "Coppola Sergio 02",
+   "id": "dev-v3-004",
+   "kind": "answerable",
+   "question": "Quale somma è richiesta per la fattura n. 94/2022 nella pratica Coppolaa Sergio 02?"
+  },
+  {
+   "category": "pratica",
+   "expected": [],
+   "expected_practice": "ambiguous",
+   "id": "dev-v3-005",
+   "kind": "unanswerable",
+   "question": "Quale somma è richiesta nella pratica Fascicolo 2023-003?"
+  },
+  {
+   "category": "pratica",
+   "expected": [
+    {
+     "page": null,
+     "paragraph": 25,
+     "path": "Giordano Simone 08/Fascicolo 2025-007/Contratto di fornitura 047.docx",
+     "section": "Art. 4 - Recesso",
+     "snippet": "Con il presente atto si richiede il pagamento della somma di euro 76.824,28, oltre interessi, relativa alla fattura n. 20/2022."
+    }
+   ],
+   "expected_practice": "Giordano Simone 08",
+   "id": "dev-v3-006",
+   "kind": "answerable",
+   "question": "Quale somma è richiesta per la fattura n. 20/2022 nella pratica Giordano Simone 08?"
+  },
+  {
+   "category": "pratica",
+   "expected": [
+    {
+     "page": null,
+     "paragraph": 26,
+     "path": "Ferri Maria 13/Fascicolo 2023-011/Contratto di fornitura 072.docx",
+     "section": "Art. 4 - Recesso",
+     "snippet": "Con il presente atto si richiede il pagamento della somma di euro 93.024,41, oltre interessi, relativa alla fattura n. 957/2022."
+    }
+   ],
+   "expected_practice": "Ferri Maria 13",
+   "id": "dev-v3-007",
+   "kind": "answerable",
+   "question": "Quale somma è richiesta per la fattura n. 957/2022 nella pratica Ferrii Maria 13?"
+  },
+  {
+   "category": "pratica",
+   "expected": [],
+   "expected_practice": null,
+   "id": "dev-v3-008",
+   "kind": "unanswerable",
+   "question": "Quale somma è richiesta per la fattura n. 2011/2027 nella pratica Zanzibar Ugo 91?"
+  },
+  {
+   "category": "pratica",
+   "expected": [],
+   "expected_practice": null,
+   "id": "dev-v3-009",
+   "kind": "unanswerable",
+   "question": "Quale somma è richiesta per la fattura n. 2000/2027 nella pratica Zanzibar Ugo 90?"
+  },
+  {
+   "category": "pratica",
+   "expected": [
+    {
+     "page": 3,
+     "paragraph": null,
+     "path": "Marini Roberto 16/Fascicolo 2024-014/Atto di citazione 095.pdf",
+     "section": null,
+     "snippet": "Con il presente atto si richiede il pagamento della somma di euro 13.659,30, oltre interessi, relativa alla fattura n. 838/2024."
+    }
+   ],
+   "expected_practice": "Marini Roberto 16",
+   "id": "dev-v3-010",
+   "kind": "answerable",
+   "question": "Quale somma è richiesta per la fattura n. 838/2024 nella pratica Marini Robertoo 16?"
+  }
+ ],
+ "schema_version": 3,
+ "synthetic": true
+}

@@ -41,6 +41,7 @@ class Corpus:
     manifest: dict[str, Any] = field(default_factory=dict)
     gold: dict[str, dict[str, Any]] = field(default_factory=dict)
     gold_v2: dict[str, dict[str, Any]] = field(default_factory=dict)
+    gold_v3: dict[str, dict[str, Any]] = field(default_factory=dict)
     # Source text per document (never versioned): PDF -> list of page texts; DOCX -> list of
     # (section, paragraph, text). Used by the gold-set tests, not by the pipeline.
     sources: dict[str, Any] = field(default_factory=dict)
@@ -156,6 +157,7 @@ def build_corpus(seed: int = SEED, limit: int | None = None) -> Corpus:
     }
     corpus.gold = _build_gold(gold_pool, seed)
     corpus.gold_v2 = _build_gold_v2(v2_pool, seed)
+    corpus.gold_v3 = _build_gold_v3(v2_pool, sorted(entries), seed)
     return corpus
 
 
@@ -326,6 +328,98 @@ def _build_gold_v2(pool: dict[str, list[dict[str, Any]]], seed: int) -> dict[str
                 entry["filters"] = q["filters"]
             entries.append(entry)
         out[split] = {"schema_version": 2, "synthetic": True, "questions": entries}
+    return out
+
+
+
+# Gold set v3 (plan 010, step 11): practice recognition, added next to v1 and v2 (unchanged).
+V3_PICKS = {
+    "dev": {"intera": 3, "refuso": 3, "ambigua": 2, "inesistente": 2},
+    "holdout": {"intera": 2, "refuso": 2, "ambigua": 1, "inesistente": 1},
+}
+
+
+def _typo(client: str) -> str | None:
+    """The client folder name with one doubled letter in its longest word (distance 1)."""
+    parts = client.split(" ")
+    words = [w for w in parts[:-1] if len(w) >= 5]
+    if not words:
+        return None
+    word = max(words, key=len)
+    return client.replace(word, word + word[-1], 1)
+
+
+def _build_gold_v3(
+    pool: dict[str, list[dict[str, Any]]], all_paths: list[str], seed: int
+) -> dict[str, dict[str, Any]]:
+    """Gold set v3: the practice is named in full, with a typo, ambiguously or not at all."""
+    rng = random.Random(f"{seed}:gold-v3")
+    by_code: dict[str, set[str]] = {}
+    for path in all_paths:
+        parts = path.split("/")
+        if len(parts) >= 3:
+            by_code.setdefault(parts[1], set()).add(parts[0])
+    shared = sorted(code for code, owners in by_code.items() if 2 <= len(owners) <= 6)
+    out: dict[str, dict[str, Any]] = {}
+    for split, picks in V3_PICKS.items():
+        by_doc: dict[str, dict[str, Any]] = {}
+        for item in pool[split]:
+            if item["fact"].endswith("-importo") and item["path"].count("/") >= 2:
+                by_doc[item["path"]] = item
+        docs = sorted(by_doc)
+        rng.shuffle(docs)
+        questions: list[dict[str, Any]] = []
+
+        def question(item: dict[str, Any], client: str) -> str:
+            invoice = _INVOICE.search(item["sentence"])
+            assert invoice
+            return f"Quale somma è richiesta per la fattura n. {invoice.group(1)} nella pratica {client}?"
+
+        for n in range(picks["intera"] + picks["refuso"]):
+            if not docs:
+                break
+            path = docs.pop()
+            item = by_doc[path]
+            client = path.split("/")[0]
+            typo = _typo(client) if n >= picks["intera"] else None
+            named = typo or client
+            questions.append(
+                {
+                    "category": "pratica", "expected_practice": client,
+                    "question": question(item, named), "expected": [item["expected"]],
+                }
+            )  # fmt: skip
+        for n in range(picks["ambigua"]):
+            if not shared:
+                break
+            code = shared[(n + (3 if split == "holdout" else 0)) % len(shared)]
+            questions.append(
+                {
+                    "category": "pratica", "expected_practice": "ambiguous", "expected": [],
+                    "question": f"Quale somma è richiesta nella pratica {code}?",
+                }
+            )  # fmt: skip
+        for n in range(picks["inesistente"]):
+            questions.append(
+                {
+                    "category": "pratica", "expected_practice": None, "expected": [],
+                    "question": f"Quale somma è richiesta per la fattura n. {2000 + n * 11}/2027 "
+                    f"nella pratica Zanzibar Ugo {90 + n}?",
+                }
+            )  # fmt: skip
+        rng.shuffle(questions)
+        entries = [
+            {
+                "id": f"{split}-v3-{number:03d}",
+                "question": q["question"],
+                "kind": "answerable" if q["expected"] else "unanswerable",
+                "expected": q["expected"],
+                "category": q["category"],
+                "expected_practice": q["expected_practice"],
+            }
+            for number, q in enumerate(questions, start=1)
+        ]
+        out[split] = {"schema_version": 3, "synthetic": True, "questions": entries}
     return out
 
 

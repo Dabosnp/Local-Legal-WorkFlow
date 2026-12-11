@@ -34,7 +34,7 @@ from llw_core.rag.fsguard import append_under, copy_under, remove_tree_under, wr
 from llw_core.rag.index import ChunkIndex, ChunkReader, IndexSpec
 from llw_core.rag.query_embed import QueryEmbedder
 from llw_core.rag.quiet_logs import silence_third_party
-from llw_core.rag.retrieve import RetrievalResult, RetrievedPassage, Retriever
+from llw_core.rag.retrieve import RetrievalResult, RetrievalScope, RetrievedPassage, Retriever
 from llw_core.rag.settings import RagSettings, load_rag_settings
 from llw_core.rag.state import StateDB
 from llw_core.rag.worker import Worker, apply_resource_limits
@@ -242,9 +242,63 @@ async def _retrieval_pass(
     return metrics, latency
 
 
+async def _practice_pass(
+    gold: dict[str, Any], retriever: Retriever, state: StateDB
+) -> dict[str, float]:
+    """Gold v3 (plan 010, D17): practice recognition as in the chat, then retrieval in scope."""
+    from llw_eval_rag import metrics as m
+
+    from llw_core.rag.catalog import FolderCatalog
+    from llw_core.rag.practice import PracticeMatcher
+    from llw_core.rag.practice_state import resolve
+    from llw_core.rag.query_filters import parse_question
+    from llw_core.rag.relevance import FileNameMatcher
+
+    catalog = FolderCatalog.from_paths(state.indexed_paths())
+    matcher, files = PracticeMatcher(catalog), FileNameMatcher(catalog)
+    expected: list[str | None] = []
+    got: list[str | None] = []
+    kinds: list[str] = []
+    outcomes: list[str] = []
+    ranked: list[list[dict[str, Any]]] = []
+    first: list[dict[str, Any]] = []
+    paths: dict[str, int] = {}
+    for q in gold["questions"]:
+        parsed = parse_question(q["question"])
+        resolution = resolve([], parsed, matcher)
+        expected.append(q["expected_practice"])
+        if resolution.source in ("ambiguous", "too_many"):
+            got.append("ambiguous")
+            continue
+        got.append(resolution.node.path if resolution.node else None)
+        scope = RetrievalScope(
+            rel_prefix=resolution.node.path if resolution.node else None,
+            practice_terms=resolution.terms,
+            established=resolution.node is not None,
+            file_matcher=files,
+        )
+        result = await retriever.retrieve(None, parsed.question, parsed.filters, scope)
+        paths[result.relevance_path] = paths.get(result.relevance_path, 0) + 1
+        kinds.append(q["kind"])
+        outcomes.append(result.outcome)
+        if q["kind"] == "answerable":
+            ranked.append([_passage_row(p) for p in result.passages])
+            first.append(q["expected"][0])
+    metrics: dict[str, float] = {
+        "practice_accuracy": m.practice_accuracy(expected, got),
+        "practice_wrong_restriction": m.practice_wrong_restriction(expected, got),
+        "hybrid_recall_at_5": m.recall_at_k(ranked, first, 5),
+        "not_found_accuracy": m.not_found_accuracy(kinds, outcomes),
+        "false_not_found_rate": m.false_not_found_rate(kinds, outcomes),
+    }
+    for name, count in sorted(paths.items()):
+        metrics[f"relevance_path_{name}"] = float(count)  # distribution, as counts
+    return metrics
+
+
 async def _all_retrieval(
     settings: RagSettings, reader: ChunkReader, splits: list[str],
-    files: dict[str, tuple[str, str]], generate: bool, model: str,
+    files: dict[str, tuple[str, str, str]], generate: bool, model: str, state: StateDB,
 ) -> tuple[dict[tuple[str, str], dict[str, float]], dict[str, float]]:  # fmt: skip
     """Retrieval (and citations) for every split and gold version, with one HTTP client."""
     out: dict[tuple[str, str], dict[str, float]] = {}
@@ -252,8 +306,11 @@ async def _all_retrieval(
     async with httpx.AsyncClient() as client:
         retriever = Retriever(settings, reader, QueryEmbedder(settings, client), AllowAllFilter())
         for split in splits:
-            for version, name in zip(("v1", "v2"), files[split], strict=True):
+            for version, name in zip(("v1", "v2", "v3"), files[split], strict=True):
                 gold = json.loads((EVAL_DIR / name).read_text(encoding="utf-8"))
+                if version == "v3":
+                    out[(split, version)] = await _practice_pass(gold, retriever, state)
+                    continue
                 metrics, times = await _retrieval_pass(
                     gold, retriever, client, settings, model, f"{split}_{version}", generate
                 )
@@ -319,8 +376,12 @@ def main(argv: list[str]) -> int:
         timing["peak_memory_mb"] = _peak_memory_mb()
         timing["embedding_chunks_per_s"] = None
         files = {
-            "dev": ("gold_questions.json", "gold_questions_v2.json"),
-            "holdout": ("holdout_questions.json", "holdout_questions_v2.json"),
+            "dev": ("gold_questions.json", "gold_questions_v2.json", "gold_questions_v3.json"),
+            "holdout": (
+                "holdout_questions.json",
+                "holdout_questions_v2.json",
+                "holdout_questions_v3.json",
+            ),
         }
         splits = args.splits.split(",")
         model = os.environ.get("LOCAL_MODEL", "")
@@ -331,7 +392,7 @@ def main(argv: list[str]) -> int:
             settings.embed_model, settings.embed_model_digest, 1024, _chunker.version
         ))  # fmt: skip
         retrieval, latency = asyncio.run(
-            _all_retrieval(settings, reader, splits, files, args.generate, model)
+            _all_retrieval(settings, reader, splits, files, args.generate, model, state)
         )
         timing["latency_ms"] = latency
         for split in splits:
@@ -344,6 +405,11 @@ def main(argv: list[str]) -> int:
             report_v2 = rep.build_report(split, counts, retrieval[(split, "v2")], gold="v2")
             write_text_under(OUT_DIR, f"report-{split}-v2.json", json.dumps(report_v2, indent=1))
             print(f"{split} v2: " + ", ".join(f"{k}={v}" for k, v in report_v2["metrics"].items()))
+            gold_v3 = json.loads((EVAL_DIR / files[split][2]).read_text(encoding="utf-8"))
+            counts3 = {"questions": len(gold_v3["questions"])}
+            report_v3 = rep.build_report(split, counts3, retrieval[(split, "v3")], gold="v3")
+            write_text_under(OUT_DIR, f"report-{split}-v3.json", json.dumps(report_v3, indent=1))
+            print(f"{split} v3: " + ", ".join(f"{k}={v}" for k, v in report_v3["metrics"].items()))
         rows = [row for doc_rows in _chunks_by_path(state, index).values() for row in doc_rows]
         probe = rows[:64]
         if probe:
