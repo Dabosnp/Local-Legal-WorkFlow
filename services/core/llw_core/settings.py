@@ -47,9 +47,6 @@ class Settings(BaseSettings):
     preview_legend: bool = True
     draft_ttl_s: float = Field(default=86400.0, gt=0)
     draft_payload_retention_s: float = 7 * 86400.0
-    # Plan 010 (D18): text file with the practices enabled for the cloud archive, mounted read-only
-    # and outside the repository (env CLOUD_ARCHIVE_ALLOWLIST_FILE). Unset or empty: disabled.
-    cloud_archive_allowlist_file: Path | None = None
 
     @field_validator("audit_db_key_file")
     @classmethod

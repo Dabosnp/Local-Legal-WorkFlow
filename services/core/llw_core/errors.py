@@ -47,7 +47,6 @@ class ErrorCode(StrEnum):
     RAG_INDEX_BUSY = "rag_index_busy"
     RAG_EMBED_NOT_READY = "rag_embed_not_ready"
     RAG_SEARCH_FAILED = "rag_search_failed"
-    CLOUD_ALLOWLIST_UNREADABLE = "cloud_allowlist_unreadable"
 
 
 @dataclass(frozen=True)
@@ -192,12 +191,6 @@ CATALOG: Final[Mapping[ErrorCode, ErrorSpec]] = {
         409,
         "invalid_request_error",
         "Una conferma delle cancellazioni è già in attesa: attendere che il lavoro parta.",
-    ),
-    ErrorCode.CLOUD_ALLOWLIST_UNREADABLE: ErrorSpec(
-        503,
-        "api_error",
-        "Nessun invio: l'elenco delle pratiche abilitate al cloud non è leggibile. "
-        "Nessun dato è stato preparato. Chiedere all'amministratore di controllarlo.",
     ),
     ErrorCode.RAG_INDEX_MISSING: ErrorSpec(
         503,

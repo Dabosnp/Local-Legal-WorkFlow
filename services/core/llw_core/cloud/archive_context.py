@@ -12,23 +12,12 @@ from typing import Any
 
 from llw_core.auth import UserContext
 from llw_core.chat.schemas import ChatMessage
-from llw_core.cloud.allowlist import AllowlistError, CloudAllowlist, overlaps
 from llw_core.cloud.context import Passage
-from llw_core.errors import CoreError, ErrorCode
 from llw_core.rag.citations import SourceRef, format_source
 from llw_core.rag.practice_state import choice_message, practice_header, resolve
 from llw_core.rag.query_filters import EMPTY_QUESTION_MESSAGE, parse_question
 from llw_core.rag.retrieve import RetrievalResult, RetrievalScope
 from llw_core.rag.service import RetrievalProvider
-
-BLOCKED_TEXT = (
-    "Nessuna pratica è abilitata all'invio al cloud: nessun dato è stato preparato. "
-    "Chiedere all'amministratore di indicare le pratiche abilitate."
-)
-NOT_ALLOWED_TEXT = (
-    "La pratica indicata non è abilitata all'invio al cloud: nessun dato è stato preparato. "
-    "Usare «archivio-locale» oppure indicare una pratica abilitata."
-)
 
 
 @dataclass(frozen=True)
@@ -36,7 +25,7 @@ class ArchiveContext:
     """What the draft needs from the archive for one question."""
 
     question: str = field(repr=False)
-    # "ok" | "not_found" | "empty_question" | "choice" | "blocked" | "not_allowed"
+    # "ok" | "not_found" | "empty_question" | "choice"
     outcome: str
     passages: list[Passage] = field(default_factory=list, repr=False)
     warnings: list[str] = field(default_factory=list, repr=False)
@@ -59,11 +48,8 @@ def to_passages(result: RetrievalResult) -> list[Passage]:
 
 
 class ArchiveContextProvider:
-    def __init__(
-        self, retrieval: RetrievalProvider, allowlist: CloudAllowlist | None = None
-    ) -> None:
+    def __init__(self, retrieval: RetrievalProvider) -> None:
         self._retrieval = retrieval
-        self._allowlist = allowlist
 
     async def passages(self, user: UserContext, query: str) -> list[Passage]:
         """``ContextProvider`` form: no filters, the query as it is."""
@@ -75,21 +61,11 @@ class ArchiveContextProvider:
     ) -> ArchiveContext:
         """Read the filters and the practice, search, hand over the clean question and passages.
 
-        Retrieval errors are not caught here: no archive context means no draft (D13). With an
-        allowlist (D18) the search is always restricted to the listed prefixes inside the query,
-        whatever the practice or the history say; no list means no archive in the cloud.
+        Retrieval errors are not caught here: no archive context means no draft (D13). The whole
+        archive can be searched, like the local one (D18 revoked by the owner on 2026-12-11): what
+        goes out is the user's choice at every send, through preview and approval.
         """
         parsed = parse_question(text)
-        allowed: tuple[str, ...] | None = None
-        if self._allowlist is not None:
-            try:
-                allowed = self._allowlist.load()
-            except AllowlistError:
-                raise CoreError(ErrorCode.CLOUD_ALLOWLIST_UNREADABLE) from None
-            if not allowed:
-                return ArchiveContext(
-                    "", "blocked", early_text=BLOCKED_TEXT, practice="not_allowed"
-                )
         context = await self._retrieval.practice_context()
         resolution = resolve(messages, parsed, context.matcher)
         notes = "".join(f"{w}\n\n" for w in (*parsed.warnings, *resolution.warnings))
@@ -101,12 +77,6 @@ class ArchiveContextProvider:
             listing = choice_message(resolution.candidates) + "\n\n" + notes.rstrip()
             return ArchiveContext("", "choice", early_text=listing, **seen)
         node = resolution.node
-        if allowed is not None and node is not None and not overlaps(node.path, allowed):
-            line = practice_header(node)
-            return ArchiveContext(
-                "", "not_allowed", early_text=line + notes + NOT_ALLOWED_TEXT,
-                practice="not_allowed", practice_candidates=1,
-            )  # fmt: skip
         line = practice_header(node)
         if not parsed.question:
             return ArchiveContext(
@@ -114,7 +84,6 @@ class ArchiveContextProvider:
             )
         scope = RetrievalScope(
             rel_prefix=node.path if node else None,
-            rel_prefixes_any=allowed,
             practice_terms=resolution.terms,
             established=node is not None,
             file_matcher=context.files,

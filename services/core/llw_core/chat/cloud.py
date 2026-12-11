@@ -131,7 +131,7 @@ def _early_answer(context: ArchiveContext) -> str | None:
     """Local answers that make no draft: nothing is anonymized and nothing leaves (INV-1)."""
     if context.outcome == "not_found":
         return context.early_text + NOT_FOUND_TEXT
-    if context.outcome in ("empty_question", "choice", "blocked", "not_allowed"):
+    if context.outcome in ("empty_question", "choice"):
         return context.early_text
     return None
 

@@ -58,12 +58,6 @@ class Env:
         retrieval: Any = None,
         **settings_extra: Any,
     ) -> None:
-        if retrieval is not None and "cloud_archive_allowlist_file" not in settings_extra:
-            # Archive tests: the practices enabled for the cloud (plan 010, D18).
-            enabled = tmp_path / "pratiche-abilitate.txt"
-            tmp_path.mkdir(parents=True, exist_ok=True)
-            enabled.write_text(f"{ARCHIVE_FOLDER}\n", encoding="utf-8")
-            settings_extra["cloud_archive_allowlist_file"] = enabled
         self.settings = settings_in(tmp_path, **settings_extra)
         self.auth = auth_for(self.settings)
         self.anon = FakeAnonymizer(values, status=anon_status)
@@ -126,9 +120,9 @@ OUTSIDE_FOLDER = "FuoriElencoMARKERFOLDER"
 def archive_retrieval(tmp_path: Path, passage_text: str, outside_text: str | None = None) -> Any:
     """Real LanceDB index with the real reader and retriever (plan 009, INV-11).
 
-    One passage in the listed folder; with ``outside_text`` a second one in a folder that is NOT
-    in the list of the practices enabled for the cloud and is nearer to the question vector. With
-    one candidate only, a post-filter would lose the listed passage: the list is a pre-filter.
+    One passage in ``ARCHIVE_FOLDER``; with ``outside_text`` a second one in another folder
+    (``OUTSIDE_FOLDER``), nearer to the question vector, so that a practice named in the question
+    narrows the search inside the query.
     """
     from llw_core.rag.access import AllowAllFilter
     from llw_core.rag.chunking import Chunk
