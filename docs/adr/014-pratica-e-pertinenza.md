@@ -38,6 +38,9 @@ cloud attivo richiede di risolvere questi punti e di misurare senza esportare da
 7. Guardia cloud per pratica (se approvata): in `archivio-cloud-anonimizzato` il retrieval è
    ristretto, nel pre-filtro, alle pratiche di un elenco locale fuori dal repository; elenco
    vuoto = archivio cloud disattivato.
+   **Revocato il 2026-12-11 dall'owner** (durante il passo 14 del piano 010): nessuna guardia per
+   pratica; tutto l'archivio puo' essere cercato in modalita' cloud e l'utente decide a ogni invio
+   con anteprima e approvazione (INV-1, INV-4, INV-11 invariate).
 8. Misura su dati reali: gold set privato fuori dal repository, comandi che stampano solo
    aggregati; taratura e verifica separate; i gate per il via libera al POC sono decisi
    dall'owner con i numeri (emendamento di ADR 007).
