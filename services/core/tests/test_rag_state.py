@@ -214,3 +214,32 @@ def test_taken_but_unfinished_confirmations_are_abandoned(db: StateDB) -> None:
     latest = db.latest_deletion_confirmation()
     assert latest is not None and latest.outcome == "stale"
     assert db.has_pending_deletion_confirmation() is False
+
+
+# --- read-only opening for the private measurement (plan 010, step 12) ---------------------------
+
+
+def test_read_only_state_reads_without_writing_or_migrating(db: StateDB, tmp_path: Path) -> None:
+    doc = add(db)
+    db.connection.execute("UPDATE documents SET state='indexed' WHERE doc_id=?", (doc.doc_id,))
+    db.close()
+    before = {p.name: (p.stat().st_size, p.stat().st_mtime_ns) for p in tmp_path.iterdir()}
+    ro = StateDB(tmp_path / "state.db", index_dir=tmp_path, read_only=True)
+    assert ro.indexed_paths() == [(doc.doc_id, "a.pdf")]
+    assert ro.get_index_meta() is None
+    with pytest.raises(sqlite3.OperationalError):
+        ro.connection.execute("DELETE FROM documents")  # immutable: nothing can be written
+    ro.close()
+    after = {p.name: (p.stat().st_size, p.stat().st_mtime_ns) for p in tmp_path.iterdir()}
+    assert before == after
+
+
+def test_read_only_state_refuses_an_unknown_schema_and_a_missing_file(tmp_path: Path) -> None:
+    con = sqlite3.connect(tmp_path / "state.db")
+    con.execute("PRAGMA user_version=999")
+    con.close()
+    with pytest.raises(RuntimeError):
+        StateDB(tmp_path / "state.db", index_dir=tmp_path, read_only=True)
+    with pytest.raises((RuntimeError, sqlite3.OperationalError)):
+        StateDB(tmp_path / "missing.db", index_dir=tmp_path, read_only=True)
+    assert not (tmp_path / "missing.db").exists()  # nothing is created

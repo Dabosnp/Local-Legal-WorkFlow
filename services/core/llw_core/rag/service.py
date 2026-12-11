@@ -54,8 +54,10 @@ class LazyRetrieval:
         settings: RagSettings | None,
         client_factory: Callable[[float | httpx.Timeout], httpx.AsyncClient],
         access: AccessFilter | None = None,
+        read_only: bool = False,
     ) -> None:
         self._settings = settings
+        self._read_only = read_only  # private measurement: state.db opened immutable
         self._client_factory = client_factory
         self._access: AccessFilter = access or AllowAllFilter()
         self._retriever: Retriever | None = None
@@ -109,7 +111,7 @@ class LazyRetrieval:
             warn_deprecated(settings)
         except ValueError:
             raise RetrievalUnavailableError from None
-        reader, state = await asyncio.to_thread(self._open_reader, settings)
+        reader, state = await asyncio.to_thread(self._open_reader, settings, self._read_only)
         self._catalog = CatalogCache(state, settings.practice_catalog_ttl_s)
         self._max_nodes = settings.practice_max_nodes
         self._embedder = QueryEmbedder(
@@ -119,11 +121,11 @@ class LazyRetrieval:
         return Retriever(settings, reader, self._embedder, self._access)
 
     @staticmethod
-    def _open_reader(settings: RagSettings) -> tuple[ChunkReader, StateDB]:
+    def _open_reader(settings: RagSettings, read_only: bool = False) -> tuple[ChunkReader, StateDB]:
         index_dir = settings.index_dir
         if not ChunkReader.exists(index_dir) or not (index_dir / "state.db").is_file():
             raise IndexUnavailableError  # nothing was indexed yet: create nothing
-        state = StateDB(index_dir / "state.db", index_dir=index_dir)
+        state = StateDB(index_dir / "state.db", index_dir=index_dir, read_only=read_only)
         spec = IndexSpec(
             settings.embed_model, settings.embed_model_digest, EMBED_DIM, CHUNKER_VERSION
         )

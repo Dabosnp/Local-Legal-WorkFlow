@@ -451,6 +451,7 @@ function Invoke-EvalPrivate {
         '-v', ('{0}:/private:ro' -f $private),
         '-v', ('{0}:/private/risultati' -f $results),
         '-v', ('{0}_rag-index:/data/rag-index:ro' -f $Project),
+        '-v', ('{0}:/app/models.lock.json:ro' -f (Join-Path $Root 'config\ollama\models.lock.json')),
         $image) + $cli
     $rc = Invoke-Docker $run
     exit $rc

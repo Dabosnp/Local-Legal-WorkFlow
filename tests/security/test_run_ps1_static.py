@@ -207,7 +207,7 @@ def test_private_eval_commands_are_isolated_and_read_only() -> None:
     assert "{0}:/private:ro" in body and "{0}_rag-index:/data/rag-index:ro" in body
     assert "{0}:/private/risultati'" in body
     assert "llw_core.rag.eval_cli" in body and "private-retrieval" in body
-    assert body.count("-v',") == 3
+    assert body.count("-v',") == 4 and "{0}:/app/models.lock.json:ro" in body
     # throwaway container on the internal network only, no secret, labelled, hardened
     assert "'llw.test=private-eval'" in body or "llw.test=private-eval" in body
     assert "{0}_internal" in body and "'--read-only'" in body and "'--cap-drop', 'ALL'" in body

@@ -403,7 +403,7 @@ async def _private_retrieval(parts_arg: str, generate: bool) -> int:
     def factory(timeout: float | httpx.Timeout) -> httpx.AsyncClient:
         return httpx.AsyncClient(timeout=timeout)
 
-    retrieval = LazyRetrieval(settings, factory)
+    retrieval = LazyRetrieval(settings, factory, read_only=True)
     try:
         async with httpx.AsyncClient() as client:
 

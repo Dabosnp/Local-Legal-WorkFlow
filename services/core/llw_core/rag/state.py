@@ -163,14 +163,27 @@ def _record(row: sqlite3.Row) -> DocRecord:
 class StateDB:
     schema_version = SCHEMA_VERSION
 
-    def __init__(self, path: Path, index_dir: Path) -> None:
+    def __init__(self, path: Path, index_dir: Path, read_only: bool = False) -> None:
         self._path = ensure_within(path, index_dir)
+        self._read_only = read_only
+        if read_only:
+            # Private measurement on a read-only mount (plan 010, step 12): an immutable URI needs
+            # no WAL, no -shm and no write; nothing is created, migrated or locked.
+            self.connection = sqlite3.connect(self._immutable_uri(), uri=True, timeout=10)
+            self.connection.row_factory = sqlite3.Row
+            version = int(self.connection.execute("PRAGMA user_version").fetchone()[0])
+            if version != SCHEMA_VERSION:
+                raise RuntimeError("unsupported state schema version")
+            return
         self._path.parent.mkdir(parents=True, exist_ok=True)
         self.connection = sqlite3.connect(self._path, timeout=10, isolation_level=None)
         self.connection.row_factory = sqlite3.Row
         self.connection.execute("PRAGMA journal_mode=WAL")
         self.connection.execute("PRAGMA foreign_keys=ON")
         self._migrate()
+
+    def _immutable_uri(self) -> str:
+        return f"{self._path.resolve().as_uri()}?mode=ro&immutable=1"
 
     def _migrate(self) -> None:
         """Apply the missing migrations in one ``BEGIN IMMEDIATE`` transaction.
@@ -443,7 +456,10 @@ class StateDB:
     def get_index_meta(self) -> IndexMeta | None:
         # A short-lived connection of its own: the API reads this from worker threads (the index
         # searches run off the event loop) and a sqlite3 connection is bound to its thread.
-        reader = sqlite3.connect(self._path, timeout=10, isolation_level=None)
+        if self._read_only:
+            reader = sqlite3.connect(self._immutable_uri(), uri=True, timeout=10)
+        else:
+            reader = sqlite3.connect(self._path, timeout=10, isolation_level=None)
         try:
             reader.row_factory = sqlite3.Row
             row = reader.execute("SELECT * FROM index_meta WHERE id=1").fetchone()
@@ -462,7 +478,10 @@ class StateDB:
         Read-only connection of its own, like ``get_index_meta``: nothing is written or migrated.
         Paths are client names: callers must never log them (INV-5).
         """
-        reader = sqlite3.connect(f"{self._path.resolve().as_uri()}?mode=ro", uri=True, timeout=10)
+        uri = (
+            self._immutable_uri() if self._read_only else f"{self._path.resolve().as_uri()}?mode=ro"
+        )
+        reader = sqlite3.connect(uri, uri=True, timeout=10)
         try:
             rows = reader.execute(
                 "SELECT doc_id, rel_path FROM documents WHERE state='indexed' ORDER BY doc_id"
