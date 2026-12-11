@@ -1,0 +1,5 @@
+id;parte;domanda;pratica_attesa;documenti_attesi;ha_risposta
+es1;taratura;Qual e il canone della pratica Alfa Uno?;Alfa Uno;Alfa Uno/Contratti/locazione.pdf;si
+es2;taratura;Quando e stato firmato il contratto di Alfa Uno?;Alfa Uno;Alfa Uno/Contratti/locazione.pdf|Alfa Uno/Contratti/addendum.pdf;si
+es3;verifica;Atto della pratica Beta;ambigua;;no
+es4;verifica;Esiste una polizza assicurativa?;;;no

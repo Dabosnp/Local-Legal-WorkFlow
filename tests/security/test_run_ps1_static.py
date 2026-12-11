@@ -188,3 +188,47 @@ def test_rag_smokes_label_their_containers_and_clean_leftovers() -> None:
         text = (ROOT / "tests" / "integration" / name).read_text(encoding="utf-8")
         assert "SMOKE_LABEL" in text and "remove_smoke_leftovers()" in text, name
         assert "com.docker.compose" not in text, name  # never the labels of the `core` service
+
+
+# --- plan 010, step 12: private measurement commands (D14, D16, INV-7, INV-10) -----------------
+
+
+def test_private_eval_commands_are_isolated_and_read_only() -> None:
+    body = _function_body(RUN, "Invoke-EvalPrivate")
+    folder = _function_body(RUN, "Resolve-PrivateFolder")
+    dispatch = RUN[RUN.index("switch ($Command)") :]
+    assert "'eval-private' {" in dispatch and "'eval-private-anon' {" in dispatch
+    usage = RUN[RUN.index("function Show-Usage") : RUN.index("function Get-ComposeArgs")]
+    assert "eval-private " in usage and "eval-private-anon" in usage
+    # default folder, refusal inside the repository and inside the archive
+    assert "llw-privato" in folder and "USERPROFILE" in folder
+    assert "$Root" in folder and "ARCHIVE_PATH" in folder and "Test-InsideFolder" in folder
+    # the folder and the index are read only; only `risultati` is writable
+    assert "{0}:/private:ro" in body and "{0}_rag-index:/data/rag-index:ro" in body
+    assert "{0}:/private/risultati'" in body
+    assert body.count("-v',") == 3
+    # throwaway container on the internal network only, no secret, labelled, hardened
+    assert "'llw.test=private-eval'" in body or "llw.test=private-eval" in body
+    assert "{0}_internal" in body and "'--read-only'" in body and "'--cap-drop', 'ALL'" in body
+    assert "no-new-privileges" in body and "'--rm'" in body
+    for forbidden in ("secrets", "env-file", "--env-file", "ANTHROPIC", "core_internal_key"):
+        assert forbidden not in body, forbidden
+    assert "'--network', 'host'" not in body and "'-p'" not in body
+    # the stack must be active
+    assert "Test-StackRunning" in body and "Stack non attivo" in body
+    # only names of settings are forwarded; nothing is printed from the private data
+    for line in body.splitlines():
+        if "Write-Host" in line:
+            assert "$private" not in line and "$results" not in line
+    RUN.encode("ascii")
+
+
+def test_private_eval_module_prints_no_content() -> None:
+    text = (ROOT / "services" / "core" / "llw_core" / "rag" / "private_eval.py").read_text(
+        encoding="utf-8"
+    )
+    # no logging, no print of rows, questions or paths: only formatted reports and fixed messages
+    assert "logging" not in text
+    for line in text.splitlines():
+        if line.strip().startswith("print("):
+            assert "question" not in line and "row" not in line and "path" not in line

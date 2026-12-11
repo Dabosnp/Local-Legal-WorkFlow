@@ -21,6 +21,8 @@ function Show-Usage {
     Write-Host '  eval-anon          Valutazione anonymizer: precision e recall sul gold set sintetico'
     Write-Host '  audit-export       Esporta il registro degli invii cloud in exports/registro-<data>.csv'
     Write-Host '  eval-rag           Valutazione RAG (corpus sintetico, test, misura)'
+    Write-Host '  eval-private       Misura su documenti reali (cartella privata fuori dal repository; -Path)'
+    Write-Host '  eval-private-anon  Recall dell''anonymizer su estratti reali (cartella privata; -Path)'
     Write-Host '  reindex            Reindicizza l''archivio (opzionale: -Path Cliente/Fascicolo)'
     Write-Host '  confirm-deletions  Conferma le cancellazioni sospese dalla guardia (si digita il numero)'
     Write-Host '  backup             Backup (non ancora implementato)'
@@ -369,6 +371,95 @@ function Invoke-EvalRagMeasure {
     return 0
 }
 
+function Test-InsideFolder {
+    # True when $Child is $Parent or lies below it (case-insensitive, full paths).
+    param([string]$Child, [string]$Parent)
+    $c = [IO.Path]::GetFullPath($Child).TrimEnd('\') + '\'
+    $p = [IO.Path]::GetFullPath($Parent).TrimEnd('\') + '\'
+    return $c.StartsWith($p, [StringComparison]::OrdinalIgnoreCase)
+}
+
+function Resolve-PrivateFolder {
+    # The private folder must live outside the repository and outside the archive (INV-7, INV-10).
+    $dir = $Path
+    if (-not $dir) { $dir = Join-Path $env:USERPROFILE 'llw-privato' }
+    if (-not (Test-Path $dir -PathType Container)) {
+        Write-Host 'Cartella privata non trovata: indicare -Path oppure creare %USERPROFILE%\llw-privato.'
+        return $null
+    }
+    $full = (Resolve-Path $dir).ProviderPath
+    if (Test-InsideFolder $full $Root) {
+        Write-Host 'La cartella privata non puo stare dentro il repository.'
+        return $null
+    }
+    $archive = $null
+    $envFile = Join-Path $Root '.env'
+    if (Test-Path $envFile) { $archive = Get-EnvValue -EnvFile $envFile -Name 'ARCHIVE_PATH' }
+    if ($archive -and (Test-Path $archive) -and (Test-InsideFolder $full (Resolve-Path $archive).ProviderPath)) {
+        Write-Host 'La cartella privata non puo stare dentro l''archivio.'
+        return $null
+    }
+    return $full
+}
+
+function Invoke-EvalPrivate {
+    # Misura su documenti reali (piano 010, D14-D16): container usa-e-getta sulla sola rete
+    # interna, senza segreti; la cartella privata e l'indice sono in sola lettura, solo
+    # "risultati" e scrivibile. Stampa solo conteggi e metriche.
+    param([string]$Mode)
+    if (-not (Test-StackRunning)) {
+        Write-Host 'Stack non attivo: avviare con .\run.ps1 up.'
+        exit 1
+    }
+    $private = Resolve-PrivateFolder
+    if (-not $private) { exit 1 }
+    $results = Join-Path $private 'risultati'
+    if (-not (Test-Path $results)) { New-Item -ItemType Directory -Path $results | Out-Null }
+    $image = $env:LLW_CORE_IMAGE
+    if (-not $image) { $image = 'llw-core:local' }
+    $cli = @('/app/.venv/bin/python', '-m', 'llw_core.rag.private_eval')
+    $extra = @()
+    if ($Mode -eq 'anon') {
+        $cli += 'anon'
+    }
+    else {
+        $cli += 'retrieval'
+        if ($env:LLW_EVAL_PARTS) { $cli += @('--parts', $env:LLW_EVAL_PARTS) }
+        $envFile = Join-Path $Root '.env'
+        foreach ($name in @('RELEVANCE_MIN_COVERAGE', 'RELEVANCE_THRESHOLD')) {
+            $v = [Environment]::GetEnvironmentVariable($name)
+            if (-not $v -and (Test-Path $envFile)) { $v = Get-EnvValue -EnvFile $envFile -Name $name }
+            if ($v) { $extra += @('-e', ('{0}={1}' -f $name, $v)) }
+        }
+        if ($env:LLW_EVAL_GENERATE) {
+            $cli += '--generate'
+            $localModel = 'qwen3:1.7b'
+            if (Test-Path $envFile) {
+                $m = Get-EnvValue -EnvFile $envFile -Name 'LOCAL_MODEL'
+                if ($m) { $localModel = $m }
+            }
+            $extra += @('-e', ('LOCAL_MODEL={0}' -f $localModel))
+        }
+    }
+    # Leftovers of an interrupted run (only this label).
+    foreach ($id in @(Get-DockerOutput @('ps', '-aq', '--filter', 'label=llw.test=private-eval'))) {
+        if ($id) { [void](Invoke-Docker @('rm', '-f', $id)) }
+    }
+    $run = @('run', '--rm', '--label', 'llw.test=private-eval', '--network', ('{0}_internal' -f $Project),
+        '--read-only', '--tmpfs', '/tmp', '--cap-drop', 'ALL', '--security-opt', 'no-new-privileges',
+        '--user', '10001:10001', '--memory', '2g') + $extra + @(
+        '-v', ('{0}:/private:ro' -f $private),
+        '-v', ('{0}:/private/risultati' -f $results),
+        '-v', ('{0}_rag-index:/data/rag-index:ro' -f $Project),
+        $image) + $cli
+    $rc = Invoke-Docker $run
+    exit $rc
+}
+
+function Invoke-EvalPrivateAnon {
+    Invoke-EvalPrivate -Mode 'anon'
+}
+
 function Invoke-AuditExport {
     # Esporta il registro degli invii (CSV) chiamando il core dal namespace di webui, che
     # conosce la chiave interna. Il contenuto non viene mai stampato: va solo nel file.
@@ -580,6 +671,8 @@ switch ($Command) {
     'eval-anon' { Invoke-EvalAnon }
     'audit-export' { Invoke-AuditExport }
     'eval-rag' { Invoke-EvalRag }
+    'eval-private' { Invoke-EvalPrivate -Mode 'retrieval' }
+    'eval-private-anon' { Invoke-EvalPrivateAnon }
     'reindex' { Invoke-Reindex }
     'confirm-deletions' { Invoke-ConfirmDeletions }
     { $_ -in @('backup') } {
