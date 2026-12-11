@@ -364,5 +364,134 @@ def main(argv: list[str]) -> int:
     return 0
 
 
+# --- private measurement on real documents (plan 010, step 12) -----------------------------------
+# The writes of the results live here (the only module allowed to use the fsguard writers); the
+# logic and the formats are in ``private_eval``. Output: counts and metrics only (INV-5, INV-7).
+
+PRIVATE_DIR = Path("/private")
+
+
+async def _private_retrieval(parts_arg: str, generate: bool) -> int:
+    from datetime import date
+
+    from llw_core.rag.private_eval import (
+        PARTS,
+        PrivateEvalError,
+        details_text,
+        format_report,
+        load_gold,
+        run_questions,
+        summarise,
+    )
+    from llw_core.rag.service import LazyRetrieval
+
+    try:
+        rows = load_gold(PRIVATE_DIR / "domande.csv")
+    except PrivateEvalError as exc:
+        print(f"domande.csv: {exc}")
+        return 1
+    parts = [p for p in parts_arg.split(",") if p in PARTS]
+    if not parts:
+        print("parte non valida")
+        return 1
+    settings = load_rag_settings()
+    model = os.environ.get("LOCAL_MODEL", "")
+    if generate and not model:
+        print("LOCAL_MODEL non impostato: generazione non possibile")
+        return 1
+
+    def factory(timeout: float | httpx.Timeout) -> httpx.AsyncClient:
+        return httpx.AsyncClient(timeout=timeout)
+
+    retrieval = LazyRetrieval(settings, factory)
+    try:
+        async with httpx.AsyncClient() as client:
+
+            async def answer(question: str, passages: list[RetrievedPassage]) -> str:
+                return await _generate(client, settings, model, question, passages)
+
+            selected = [r for r in rows if r.part in parts]
+            outcomes = await run_questions(selected, retrieval, answer if generate else None)
+    finally:
+        await retrieval.aclose()
+    by_part = {p: summarise([o for o in outcomes if o.row.part == p]) for p in parts}
+    for line in format_report(by_part):
+        print(line)
+    print(
+        f"relevance_min_coverage={settings.relevance_min_coverage} "
+        f"relevance_threshold={settings.relevance_min_similarity}"
+    )
+    try:
+        name = f"risultati-{date.today().isoformat()}.json"
+        write_text_under(PRIVATE_DIR / "risultati", name, details_text(outcomes, by_part))
+    except OSError:
+        print("dettaglio non scritto")
+        return 1
+    return 0
+
+
+async def _private_anon() -> int:
+    from datetime import date
+
+    from llw_core.rag.private_eval import (
+        PrivateEvalError,
+        format_anon_report,
+        load_anon_values,
+        measure_anon,
+    )
+
+    folder = PRIVATE_DIR / "anon"
+    try:
+        values = load_anon_values(folder / "valori.csv", folder)
+    except PrivateEvalError as exc:
+        print(f"valori.csv: {exc}")
+        return 1
+    url = os.environ.get("ANONYMIZER_URL", "http://anonymizer:8000").rstrip("/") + "/analyze"
+    async with httpx.AsyncClient(timeout=httpx.Timeout(60.0, connect=5.0)) as client:
+
+        async def analyze(text: str) -> str | None:
+            body = {"text": text, "conversation_id": "private-eval", "known_entities": []}
+            try:
+                response = await client.post(url, json=body)
+                if response.status_code != 200:
+                    return None
+                return str(response.json()["pseudonymized_text"])
+            except (httpx.HTTPError, ValueError, KeyError):
+                return None
+
+        summary = await measure_anon(folder, values, analyze)
+    for line in format_anon_report(summary):
+        print(line)
+    try:
+        name = f"anon-{date.today().isoformat()}.json"
+        write_text_under(PRIVATE_DIR / "risultati", name, json.dumps(summary, indent=1))
+    except OSError:
+        print("dettaglio non scritto")
+        return 1
+    return 0
+
+
+def private_main(argv: list[str]) -> int:
+    parser = argparse.ArgumentParser()
+    sub = parser.add_subparsers(dest="command", required=True)
+    retrieval = sub.add_parser("private-retrieval")
+    retrieval.add_argument("--parts", default="taratura,verifica")
+    retrieval.add_argument("--generate", action="store_true")
+    sub.add_parser("private-anon")
+    args = parser.parse_args(argv)
+    configure_logging()
+    logging.getLogger().setLevel(logging.WARNING)
+    silence_third_party()
+    try:
+        if args.command == "private-retrieval":
+            return asyncio.run(_private_retrieval(args.parts, args.generate))
+        return asyncio.run(_private_anon())
+    except (OSError, ValueError):
+        print("misura non riuscita")
+        return 1
+
+
 if __name__ == "__main__":
+    if sys.argv[1:2] and sys.argv[1].startswith("private-"):
+        sys.exit(private_main(sys.argv[1:]))
     sys.exit(main(sys.argv[1:]))

@@ -206,6 +206,7 @@ def test_private_eval_commands_are_isolated_and_read_only() -> None:
     # the folder and the index are read only; only `risultati` is writable
     assert "{0}:/private:ro" in body and "{0}_rag-index:/data/rag-index:ro" in body
     assert "{0}:/private/risultati'" in body
+    assert "llw_core.rag.eval_cli" in body and "private-retrieval" in body
     assert body.count("-v',") == 3
     # throwaway container on the internal network only, no secret, labelled, hardened
     assert "'llw.test=private-eval'" in body or "llw.test=private-eval" in body
@@ -223,12 +224,12 @@ def test_private_eval_commands_are_isolated_and_read_only() -> None:
     RUN.encode("ascii")
 
 
-def test_private_eval_module_prints_no_content() -> None:
-    text = (ROOT / "services" / "core" / "llw_core" / "rag" / "private_eval.py").read_text(
-        encoding="utf-8"
-    )
-    # no logging, no print of rows, questions or paths: only formatted reports and fixed messages
-    assert "logging" not in text
-    for line in text.splitlines():
+def test_private_eval_prints_and_logs_no_content() -> None:
+    rag = ROOT / "services" / "core" / "llw_core" / "rag"
+    module = (rag / "private_eval.py").read_text(encoding="utf-8")
+    assert "logging" not in module and "print(" not in module
+    cli = (rag / "eval_cli.py").read_text(encoding="utf-8")
+    private = cli[cli.index("# --- private measurement") :]
+    for line in private.splitlines():
         if line.strip().startswith("print("):
-            assert "question" not in line and "row" not in line and "path" not in line
+            assert "question" not in line and "row" not in line and "path" not in line, line

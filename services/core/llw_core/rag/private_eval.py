@@ -7,23 +7,15 @@ detail goes to the private results folder only. ``eval-private-anon`` measures t
 anonymizer on text excerpts with known values. The index is opened for reading (INV-10).
 """
 
-import argparse
-import asyncio
 import csv
 import json
 import re
-import sys
-import time
 import unicodedata
 from collections.abc import Awaitable, Callable, Mapping, Sequence
 from dataclasses import dataclass, field
-from datetime import date
 from pathlib import Path
 from typing import Any, Final
 
-import httpx
-
-from llw_core.errors import CoreError
 from llw_core.rag.citations import CitationFilter, SourceRef
 from llw_core.rag.query_filters import parse_question
 from llw_core.rag.retrieve import RetrievalResult, RetrievalScope, RetrievedPassage
@@ -333,12 +325,10 @@ def detail_record(outcome: QuestionOutcome) -> dict[str, Any]:
     }
 
 
-def write_details(results_dir: Path, outcomes: Sequence[QuestionOutcome], summary: Any) -> Path:
-    """The detail goes only under the private ``risultati`` folder."""
-    target = results_dir / f"risultati-{date.today().isoformat()}.json"
+def details_text(outcomes: Sequence[QuestionOutcome], summary: Any) -> str:
+    """JSON of the per-question detail: written only under the private ``risultati`` folder."""
     body = {"summary": summary, "questions": [detail_record(o) for o in outcomes]}
-    target.write_text(json.dumps(body, indent=1, ensure_ascii=False), encoding="utf-8")
-    return target
+    return json.dumps(body, indent=1, ensure_ascii=False)
 
 
 async def run_questions(
@@ -427,143 +417,3 @@ def format_anon_report(summary: Mapping[str, Any]) -> list[str]:
     for kind, d in summary["per_type"].items():
         lines.append(f"{kind}: values={d['values']} left={d['left']} recall={d['recall']}")
     return lines
-
-
-# --- command line ---------------------------------------------------------------------------
-
-PRIVATE_DIR = Path("/private")
-
-
-def _make_generator(client: httpx.AsyncClient, model: str, ollama_url: str) -> Generator:
-    from llw_core.rag.archive_prompt import (
-        ARCHIVE_SYSTEM_PROMPT,
-        QUESTION_REMINDER,
-        build_context_message,
-    )
-
-    async def generate(question: str, passages: list[RetrievedPassage]) -> str:
-        messages = [
-            {"role": "system", "content": ARCHIVE_SYSTEM_PROMPT},
-            {"role": "system", "content": build_context_message(passages)},
-            {"role": "user", "content": question + QUESTION_REMINDER},
-        ]
-        payload = {
-            "model": model, "messages": messages, "stream": False, "think": False,
-            "options": {"temperature": 0, "seed": 42},
-        }  # fmt: skip
-        response = await client.post(f"{ollama_url}/api/chat", json=payload, timeout=600)
-        response.raise_for_status()
-        return str(response.json()["message"]["content"])
-
-    return generate
-
-
-async def _main_retrieval(args: argparse.Namespace) -> int:
-    import os
-
-    from llw_core.rag.service import LazyRetrieval
-    from llw_core.rag.settings import RagSettings
-
-    try:
-        rows = load_gold(PRIVATE_DIR / "domande.csv")
-    except PrivateEvalError as exc:
-        print(f"domande.csv: {exc}")
-        return 1
-    parts = [p for p in args.parts.split(",") if p in PARTS]
-    if not parts:
-        print("parte non valida")
-        return 1
-    settings = RagSettings()
-    model = os.environ.get("LOCAL_MODEL", "")
-    if args.generate and not model:
-        print("LOCAL_MODEL non impostato: generazione non possibile")
-        return 1
-
-    def factory(timeout: float | httpx.Timeout) -> httpx.AsyncClient:
-        return httpx.AsyncClient(timeout=timeout)
-
-    retrieval = LazyRetrieval(settings, factory)
-    try:
-        async with httpx.AsyncClient() as client:
-            generate = (
-                _make_generator(client, model, settings.ollama_url) if args.generate else None
-            )
-            selected = [r for r in rows if r.part in parts]
-            outcomes = await run_questions(selected, retrieval, generate)
-    finally:
-        await retrieval.aclose()
-    by_part = {p: summarise([o for o in outcomes if o.row.part == p]) for p in parts}
-    for line in format_report(by_part):
-        print(line)
-    print(
-        f"relevance_min_coverage={settings.relevance_min_coverage} "
-        f"relevance_threshold={settings.relevance_min_similarity}"
-    )
-    results = PRIVATE_DIR / "risultati"
-    try:
-        write_details(results, outcomes, by_part)
-    except OSError:
-        print("dettaglio non scritto")
-        return 1
-    return 0
-
-
-async def _main_anon(_args: argparse.Namespace) -> int:
-    import os
-
-    folder = PRIVATE_DIR / "anon"
-    try:
-        values = load_anon_values(folder / "valori.csv", folder)
-    except PrivateEvalError as exc:
-        print(f"valori.csv: {exc}")
-        return 1
-    url = os.environ.get("ANONYMIZER_URL", "http://anonymizer:8000").rstrip("/") + "/analyze"
-    async with httpx.AsyncClient(timeout=httpx.Timeout(60.0, connect=5.0)) as client:
-
-        async def analyze(text: str) -> str | None:
-            body = {"text": text, "conversation_id": "private-eval", "known_entities": []}
-            try:
-                response = await client.post(url, json=body)
-                if response.status_code != 200:
-                    return None
-                return str(response.json()["pseudonymized_text"])
-            except (httpx.HTTPError, ValueError, KeyError):
-                return None
-
-        summary = await measure_anon(folder, values, analyze)
-    for line in format_anon_report(summary):
-        print(line)
-    try:
-        target = PRIVATE_DIR / "risultati" / f"anon-{date.today().isoformat()}.json"
-        target.write_text(json.dumps(summary, indent=1), encoding="utf-8")
-    except OSError:
-        print("dettaglio non scritto")
-        return 1
-    return 0
-
-
-def main(argv: list[str]) -> int:
-    parser = argparse.ArgumentParser()
-    sub = parser.add_subparsers(dest="command", required=True)
-    retrieval = sub.add_parser("retrieval")
-    retrieval.add_argument("--parts", default="taratura,verifica")
-    retrieval.add_argument("--generate", action="store_true")
-    sub.add_parser("anon")
-    args = parser.parse_args(argv)
-    from llw_core.rag.quiet_logs import silence_third_party
-
-    silence_third_party()
-    started = time.monotonic()
-    try:
-        code = asyncio.run(
-            _main_retrieval(args) if args.command == "retrieval" else _main_anon(args)
-        )
-    except (CoreError, OSError, ValueError):
-        print("misura non riuscita")
-        return 1
-    print(f"durata_s={round(time.monotonic() - started, 1)}")
-    return code
-
-
-if __name__ == "__main__":
-    sys.exit(main(sys.argv[1:]))

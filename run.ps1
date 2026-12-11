@@ -417,13 +417,13 @@ function Invoke-EvalPrivate {
     if (-not (Test-Path $results)) { New-Item -ItemType Directory -Path $results | Out-Null }
     $image = $env:LLW_CORE_IMAGE
     if (-not $image) { $image = 'llw-core:local' }
-    $cli = @('/app/.venv/bin/python', '-m', 'llw_core.rag.private_eval')
+    $cli = @('/app/.venv/bin/python', '-m', 'llw_core.rag.eval_cli')
     $extra = @()
     if ($Mode -eq 'anon') {
-        $cli += 'anon'
+        $cli += 'private-anon'
     }
     else {
-        $cli += 'retrieval'
+        $cli += 'private-retrieval'
         if ($env:LLW_EVAL_PARTS) { $cli += @('--parts', $env:LLW_EVAL_PARTS) }
         $envFile = Join-Path $Root '.env'
         foreach ($name in @('RELEVANCE_MIN_COVERAGE', 'RELEVANCE_THRESHOLD')) {

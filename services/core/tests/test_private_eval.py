@@ -16,12 +16,12 @@ from llw_core.rag.private_eval import (
     GoldRow,
     PrivateEvalError,
     QuestionOutcome,
+    details_text,
     evaluate_question,
     format_report,
     load_gold,
     run_questions,
     summarise,
-    write_details,
 )
 from llw_core.rag.relevance import FileNameMatcher
 from llw_core.rag.retrieve import RetrievalResult, RetrievalScope, RetrievedPassage
@@ -200,7 +200,7 @@ def test_citations_are_verified_with_the_same_filter() -> None:
 # --- reports -----------------------------------------------------------------------------------
 
 
-def test_stdout_report_has_only_counts_and_metrics(tmp_path: Path) -> None:
+def test_stdout_report_has_only_counts_and_metrics() -> None:
     markers = {c: f"MARKER-PII-{uuid4()}" for c in ("id", "question", "practice", "doc")}
     gold = GoldRow(
         2, markers["id"], "taratura", markers["question"] + " Alfa Uno", markers["practice"],
@@ -215,10 +215,11 @@ def test_stdout_report_has_only_counts_and_metrics(tmp_path: Path) -> None:
             pytest.fail("il report a video contiene un dato del gold privato")
     assert printed.startswith("taratura: questions=1 ")
     assert "doc_recall_at_5=1.0" in printed
-    detail = write_details(tmp_path, outcomes, by_part)
-    body = json.loads(detail.read_text(encoding="utf-8"))
+    detail = details_text(outcomes, by_part)
+    body = json.loads(detail)
     assert body["questions"][0]["id"] == markers["id"]
-    assert markers["question"] not in detail.read_text(encoding="utf-8")
+    if markers["question"] in detail:
+        pytest.fail("il dettaglio contiene il testo della domanda")
 
 
 def test_outcome_repr_hides_names() -> None:
