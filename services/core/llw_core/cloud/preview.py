@@ -1,8 +1,9 @@
 """Markdown preview of a draft (F-11): the exact text that will leave the studio.
 
 Pure function, no logging. Every message of the payload is rendered as a block quote in which
-EVERY ASCII punctuation character is backslash-escaped, spaces other than single separators
-become `&nbsp;`, control and exotic spaces become numeric references and lines end with two
+EVERY ASCII punctuation character is backslash-escaped (brackets: numeric references), spaces
+other than single separators become `&nbsp;`, control and exotic spaces become numeric
+references and lines end with two
 spaces. The rendering is therefore reversible: `decode_blocks` (used by the tests, and by
 nothing else) gives back the payload messages character for character. Pseudonyms `[TYPE_N]`
 are shown as inline code. Nothing is rendered from offsets: no offset leaves the core.
@@ -58,6 +59,10 @@ class PreviewInput:
 
 
 def _encode_char(ch: str) -> str:
+    if ch in "[]":
+        # A backslash escape is not enough in Open WebUI: its Markdown dropped the brackets of
+        # `\[S1\]`. A numeric reference renders the literal character (decoded by `_REF`).
+        return f"&#{ord(ch)};"
     if ch in _PUNCT:
         return "\\" + ch
     code = ord(ch)

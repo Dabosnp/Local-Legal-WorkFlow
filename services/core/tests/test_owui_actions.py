@@ -5,6 +5,7 @@ import asyncio
 import importlib.util
 import io
 import json
+import sys
 import urllib.error
 import urllib.request
 from email.message import Message
@@ -24,8 +25,10 @@ ALLOWED_IMPORTS = {
     "urllib.parse",
     "urllib.error",
     "typing",
+    "uuid",
 }
 KEY = "k" * 40
+OWUI_CHATS = "open_webui.models.chats"
 USER = {"id": "u1", "role": "user", "name": "Collaboratore Prova"}
 
 
@@ -46,7 +49,7 @@ def test_static_rules(name: str) -> None:
             for alias in node.names:
                 assert alias.name in ALLOWED_IMPORTS, alias.name
         if isinstance(node, ast.ImportFrom):
-            assert node.module in ALLOWED_IMPORTS | {"pydantic"}, node.module
+            assert node.module in ALLOWED_IMPORTS | {"pydantic", OWUI_CHATS}, node.module
         if isinstance(node, ast.Raise):
             pytest.fail("raise nella Function")
     lowered = source.lower()
@@ -154,7 +157,7 @@ def core(monkeypatch: pytest.MonkeyPatch) -> FakeCore:
 
 def _run(module: ModuleType, harness: Harness) -> None:
     action = module.Action()
-    body = {"chat_id": "chat-1", "messages": [{"content": "STALE"}]}
+    body = {"chat_id": "chat-1", "id": "msg-1", "messages": [{"content": "STALE"}]}
     asyncio.run(
         action.action(
             body,
@@ -229,9 +232,9 @@ def test_remove_masking_needs_explicit_confirmation(core: FakeCore) -> None:
     assert core.calls[1][3]["remove"] == ["[PERSONA_1]"]
 
 
-def test_version_is_1_1_0() -> None:
+def test_version_is_1_2_0() -> None:
     source = (FUNCTIONS / "approva_e_invia.py").read_text(encoding="utf-8")
-    assert "version: 1.1.0" in source.split('"""')[1]
+    assert "version: 1.2.0" in source.split('"""')[1]
 
 
 def test_display_markdown_replaces_the_message(core: FakeCore) -> None:
@@ -239,7 +242,7 @@ def test_display_markdown_replaces_the_message(core: FakeCore) -> None:
     harness = Harness([True])
     _run(_load("approva_e_invia.py"), harness)
     kinds = [e["type"] for e in harness.events]
-    assert kinds == ["status", "replace", "status"]
+    assert kinds == ["status", "replace", "chat:completion", "status"]
     assert harness.events[1]["data"] == {"content": core.display}
 
 
@@ -255,3 +258,81 @@ def test_an_empty_display_markdown_falls_back_to_the_append(core: FakeCore) -> N
     harness = Harness([True])
     _run(_load("approva_e_invia.py"), harness)
     assert [e["type"] for e in harness.events] == ["status", "message", "status"]
+
+
+class FakeChats:
+    """Stands for `open_webui.models.chats.Chats`: records upserts, merging like the real one."""
+
+    def __init__(self) -> None:
+        self.calls: list[tuple[str, str, dict[str, Any]]] = []
+        self.stored: dict[str, Any] = {"content": "ANTEPRIMA", "output": [{"type": "old"}]}
+
+    async def upsert_message_to_chat_by_id_and_message_id(
+        self, chat_id: str, message_id: str, message: dict[str, Any], *, touch: bool = True
+    ) -> object:
+        self.calls.append((chat_id, message_id, message))
+        self.stored = {**self.stored, **message}
+        return object()
+
+
+@pytest.fixture
+def chats(monkeypatch: pytest.MonkeyPatch) -> FakeChats:
+    fake = FakeChats()
+    pkg = ModuleType("open_webui")
+    models = ModuleType("open_webui.models")
+    mod = ModuleType(OWUI_CHATS)
+    mod.Chats = fake  # type: ignore[attr-defined]
+    monkeypatch.setitem(sys.modules, "open_webui", pkg)
+    monkeypatch.setitem(sys.modules, "open_webui.models", models)
+    monkeypatch.setitem(sys.modules, OWUI_CHATS, mod)
+    return fake
+
+
+def _output_text(output: list[dict[str, Any]]) -> str:
+    """Mirror of Open WebUI's get_output_text (v0.13.3): what the frontend renders."""
+    texts = []
+    for item in output:
+        if item.get("type") != "message":
+            continue
+        texts.append("".join(str(p["text"]) for p in item["content"] if p.get("text") is not None))
+    return "\n".join(t for t in texts if t.strip())
+
+
+def test_display_is_persisted_in_content_and_output(core: FakeCore, chats: FakeChats) -> None:
+    # Open WebUI v0.13.3 renders `output` over `content` and `replace` persists only content:
+    # without this the approved answer stays invisible (T-51).
+    core.display = "**Risposta del cloud**\n\ntesto [S1] completo"
+    harness = Harness([True])
+    _run(_load("approva_e_invia.py"), harness)
+    assert [(c[0], c[1]) for c in chats.calls] == [("chat-1", "msg-1")]
+    assert chats.stored["content"] == core.display
+    assert _output_text(chats.stored["output"]) == core.display
+
+
+def test_live_event_updates_output_without_done(core: FakeCore, chats: FakeChats) -> None:
+    core.display = "risposta visibile"
+    harness = Harness([True])
+    _run(_load("approva_e_invia.py"), harness)
+    live = [e for e in harness.events if e["type"] == "chat:completion"]
+    assert len(live) == 1
+    data = live[0]["data"]
+    assert "done" not in data  # `done` would re-run the completion handlers of the frontend
+    assert data["content"] == core.display and _output_text(data["output"]) == core.display
+
+
+def test_without_open_webui_models_the_live_events_still_go_out(core: FakeCore) -> None:
+    core.display = "risposta"
+    harness = Harness([True])
+    _run(_load("approva_e_invia.py"), harness)
+    assert [e["type"] for e in harness.events] == ["status", "replace", "chat:completion", "status"]
+
+
+def test_persistence_failure_does_not_break_the_action(core: FakeCore, chats: FakeChats) -> None:
+    async def boom(*args: Any, **kwargs: Any) -> None:
+        raise RuntimeError("db")
+
+    chats.upsert_message_to_chat_by_id_and_message_id = boom  # type: ignore[method-assign]
+    core.display = "risposta"
+    harness = Harness([True])
+    _run(_load("approva_e_invia.py"), harness)
+    assert harness.events[-1]["data"]["description"] == "Inviato."

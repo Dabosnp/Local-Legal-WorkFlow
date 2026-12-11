@@ -1,7 +1,7 @@
 """
 title: Approva e invia
 author: Local Legal WorkFlow
-version: 1.1.0
+version: 1.2.0
 description: Approva la bozza cloud della chat corrente e mostra la risposta (ADR 005, 011, 014).
 """
 
@@ -12,12 +12,15 @@ description: Approva la bozza cloud della chat corrente e mostra la risposta (AD
 # Version 1.1.0 (plan 010, D12): when the core returns `display_markdown` the message is REPLACED
 # with it (answer first, approved preview in one collapsible block); with an older core the
 # answer is appended as before. The text is built by the core: nothing is decided here.
+# Version 1.2.0 (plan 010 step 14, T-51): the same text is also written as the `output` of the
+# message (Open WebUI renders `output` before `content`), in the database and live.
 
 import asyncio
 import json
 import urllib.error
 import urllib.parse
 import urllib.request
+import uuid
 
 CORE = "http://core:8000/drafts"
 KEY_FILE = "/run/secrets/core_internal_key"
@@ -71,6 +74,34 @@ class Action:
         if emitter:
             await emitter({"type": "status", "data": {"description": text, "done": done}})
 
+    async def _show_in_output(self, emitter, body, display):
+        # Open WebUI v0.13.3 renders `output` (structured items) before `content`, and the
+        # `replace` event persists only `content`: the old preview kept winning (T-51). So the
+        # same text is also written as the single `output` item of the message, in the database
+        # (in-process models API; `replace` does not touch `output`) and in the live UI
+        # (`chat:completion` with `output`, without `done`).
+        output = [
+            {
+                "type": "message",
+                "id": "msg_" + uuid.uuid4().hex,
+                "status": "completed",
+                "role": "assistant",
+                "content": [{"type": "output_text", "text": display}],
+            }
+        ]
+        chat_id = (body or {}).get("chat_id")
+        message_id = (body or {}).get("id")
+        if chat_id and message_id:
+            try:
+                from open_webui.models.chats import Chats
+
+                await Chats.upsert_message_to_chat_by_id_and_message_id(
+                    chat_id, message_id, {"content": display, "output": output}
+                )
+            except Exception:
+                pass
+        await emitter({"type": "chat:completion", "data": {"content": display, "output": output}})
+
     async def action(self, body, __user__=None, __event_emitter__=None, __event_call__=None):
         user = __user__ or {}
         chat_id = (body or {}).get("chat_id")
@@ -114,6 +145,7 @@ class Action:
         display = result.get("display_markdown")
         if isinstance(display, str) and display:
             await __event_emitter__({"type": "replace", "data": {"content": display}})
+            await self._show_in_output(__event_emitter__, body, display)
         else:
             text = "\n\n---\n\n**Risposta del cloud (nomi ripristinati su questo computer)**\n\n"
             text += str(result.get("content", ""))

@@ -124,3 +124,16 @@ def test_the_local_practice_header_leads_the_preview_and_is_not_a_block() -> Non
     assert md.startswith(header + "\n\n")
     assert decode_blocks(md) == [m["content"] for m in messages]  # not a quoted message
     assert render(_input(messages)).startswith("### Anteprima")  # absent without a practice
+
+
+def test_square_brackets_are_numeric_references_not_backslash_escapes() -> None:
+    # Open WebUI's Markdown consumed `\[S1\]` and showed `S1` (plan 010 step 14, cosmetic): the
+    # preview now uses numeric references; the payload is unchanged and the rendering reversible.
+    messages = [
+        {"role": "system", "content": "Cita come [S1] e [S2]."},
+        {"role": "user", "content": "Ciao [PERSONA_1]"},
+    ]
+    md = render(_input(messages))
+    assert "&#91;S1&#93;" in md and "\\[" not in md and "\\]" not in md
+    assert "`[PERSONA_1]`" in md
+    assert decode_blocks(md) == [m["content"] for m in messages]
